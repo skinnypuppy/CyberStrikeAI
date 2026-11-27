@@ -19,13 +19,15 @@ const TIMELINE_TYPE = {
 };
 
 function ActiveElapsed({ startedAt, seconds }) {
+    const t = useT();
     const [now, setNow] = useState(Date.now);
     useInterval(() => setNow(Date.now()), 1000);
     const currentRunSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
-    return formatElapsed(seconds + currentRunSeconds);
+    return formatElapsed(seconds + currentRunSeconds, t);
 }
 
 function CollectionNote({ id }) {
+    const t = useT();
     const [info, setInfo] = useState(null);
     useEffect(() => {
         let cancelled = false;
@@ -37,7 +39,7 @@ function CollectionNote({ id }) {
     if (!info) return null;
     return (
         <Text type="tertiary">
-            本次范围 {info.name}：可见资产 {info.member_count || 0} 个，已确认观察 {info.observed || 0} 个。项目历史观察和逐项验收分开统计，缺证据的必验项保持未完成。
+            {t('deepAssessments.collectionNote', { name: info.name, members: info.member_count || 0, observed: info.observed || 0 }, `本次范围 ${info.name}：可见资产 ${info.member_count || 0} 个，已确认观察 ${info.observed || 0} 个。项目历史观察和逐项验收分开统计，缺证据的必验项保持未完成。`)}
         </Text>
     );
 }
@@ -56,9 +58,9 @@ export default function OverviewTab({
         || (task.steps || []).filter(step => ['uncertain', 'cleanup_unconfirmed'].includes(step.status)).length;
     const activeSeconds = task.active_seconds ?? 0;
     const startedAt = isActive(task) ? Date.parse(task.run_started_at) : NaN;
-    let statusDetail = formatElapsed(activeSeconds);
+    let statusDetail = formatElapsed(activeSeconds, t);
     if (task.archived) {
-        statusDetail = '已归档';
+        statusDetail = t('deepAssessments.states.archived', null, '已归档');
     } else if (Number.isFinite(startedAt)) {
         statusDetail = <ActiveElapsed key={startedAt} startedAt={startedAt} seconds={activeSeconds} />;
     }
@@ -71,9 +73,9 @@ export default function OverviewTab({
         },
         {
             id: 'progress',
-            label: '意图完成度',
+            label: t('deepAssessments.stepProgress', null, '意图完成度'),
             value: `${progress.percent}%`,
-            detail: `${progress.done} / ${progress.total} 已结束`
+            detail: t('deepAssessments.stepProgressDetail', { done: progress.done, total: progress.total }, `${progress.done} / ${progress.total} 已结束`)
         },
         {
             id: 'rounds',
@@ -87,9 +89,9 @@ export default function OverviewTab({
         },
         {
             id: 'review',
-            label: '待核对',
+            label: t('deepAssessments.pendingReview', null, '待核对'),
             value: formatNumber(reviewCount),
-            detail: reviewCount ? '需要人工确认工具结果' : '无待核对记录'
+            detail: reviewCount ? t('deepAssessments.pendingReviewDesc', null, '需要人工确认工具结果') : t('deepAssessments.noPendingReview', null, '无待核对记录')
         }
     ];
 
@@ -131,27 +133,27 @@ export default function OverviewTab({
             {task.collection_id ? <CollectionNote id={task.collection_id} /> : null}
 
             <SectionCard
-                title="目标与测评要求"
+                title={t('deepAssessments.objectiveSection', null, '目标与测评要求')}
                 extra={(
                     <Space>
                         {canWrite && !task.archived && task.status !== 'completed' && task.status !== 'cancelled' ? (
-                            <Button size="small" onClick={onGuidance}>补充方向</Button>
+                            <Button size="small" onClick={onGuidance}>{t('deepAssessments.addGuidance', null, '补充方向')}</Button>
                         ) : null}
-                        {task.question ? <Button size="small" theme="solid" type="primary" onClick={onAnswer}>答复</Button> : null}
-                        <Button size="small" onClick={() => onGoTab?.('intents')}>查看意图</Button>
+                        {task.question ? <Button size="small" theme="solid" type="primary" onClick={onAnswer}>{t('deepAssessments.answer', null, '答复')}</Button> : null}
+                        <Button size="small" onClick={() => onGoTab?.('intents')}>{t('deepAssessments.viewIntents', null, '查看意图')}</Button>
                     </Space>
                 )}
             >
                 <KeyValueList items={briefItems} columns={1} />
                 <div className="assessment-facts-row">
-                    <Text type="tertiary">自动续跑：{task.auto_resume ? '已开启' : '已关闭'}</Text>
-                    <Text type="tertiary">并行步骤：{task.concurrency || '—'}</Text>
-                    <Text type="tertiary">人工审批：{task.hitl_policy || '系统默认'}</Text>
-                    <Text type="tertiary">最近更新：{formatDateTime(task.updated_at)}</Text>
+                    <Text type="tertiary">{t('deepAssessments.autoResume', null, '自动续跑')}：{task.auto_resume ? t('deepAssessments.enabled', null, '已开启') : t('deepAssessments.disabled', null, '已关闭')}</Text>
+                    <Text type="tertiary">{t('deepAssessments.parallelSteps', null, '并行步骤')}：{task.concurrency || '—'}</Text>
+                    <Text type="tertiary">{t('deepAssessments.hitlPolicy', null, '人工审批')}：{task.hitl_policy || t('deepAssessments.systemDefault', null, '系统默认')}</Text>
+                    <Text type="tertiary">{t('deepAssessments.lastUpdated', null, '最近更新')}：{formatDateTime(task.updated_at)}</Text>
                 </div>
                 {Array.isArray(task.guidance) && task.guidance.length ? (
                     <div className="assessment-guidance">
-                        <Text strong>人工补充</Text>
+                        <Text strong>{t('deepAssessments.manualGuidance', null, '人工补充')}</Text>
                         {task.guidance.map((note, index) => (
                             <div key={`${index}-${note.slice(0, 8)}`} className="assessment-guidance-item">
                                 <Text type="tertiary">#{index + 1}</Text>
@@ -161,24 +163,24 @@ export default function OverviewTab({
                     </div>
                 ) : null}
                 <Paragraph type="tertiary" className="assessment-hint">
-                    打开页面不会自动启动任务；自动续跑只针对服务重启前的执行，草稿、手动暂停和待核对任务不会自动开始。
+                    {t('deepAssessments.autoStartHint', null, '打开页面不会自动启动任务；自动续跑只针对服务重启前的执行，草稿、手动暂停和待核对任务不会自动开始。')}
                 </Paragraph>
             </SectionCard>
 
             <SectionCard
                 title={t('deepAssessments.activity', null, '运行记录')}
-                description="事件按时间倒序展示；运行中每 10 秒自动拉取，页面隐藏时跳过。"
+                description={t('deepAssessments.activityDesc', null, '事件按时间倒序展示；运行中每 10 秒自动拉取，页面隐藏时跳过。')}
                 extra={(
                     <Space>
-                        <Text type="tertiary" size="small">自动刷新</Text>
+                        <Text type="tertiary" size="small">{t('deepAssessments.autoRefresh', null, '自动刷新')}</Text>
                         <Switch size="small" checked={autoRefresh} onChange={value => onAutoRefreshChange?.(Boolean(value))} />
-                        <Button size="small" onClick={onRefreshEvents}>立即刷新</Button>
+                        <Button size="small" onClick={onRefreshEvents}>{t('common.refreshNow', null, '立即刷新')}</Button>
                     </Space>
                 )}
             >
                 <ErrorBanner error={eventsError} onRetry={onRefreshEvents} />
                 {shown.length === 0 ? (
-                    <Empty title="暂无运行记录" description="开始测评后，规划、执行与核对事件会显示在这里。" style={{ padding: 32 }} />
+                    <Empty title={t('deepAssessments.noActivity', null, '暂无运行记录')} description={t('deepAssessments.noActivityDesc', null, '开始测评后，规划、执行与核对事件会显示在这里。')} style={{ padding: 32 }} />
                 ) : (
                     <div className="assessment-timeline">
                         <Timeline>

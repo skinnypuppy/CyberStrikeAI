@@ -17,7 +17,7 @@ import QueueFormModal from './queue-form';
 import QueueDetailDrawer from './queue-detail';
 import LiveTasks from './live-tasks';
 import {
-    QUEUE_STATUS_FILTERS, agentModeLabel, errText, errorProp, queueStats, queueStatusView
+    agentModeLabel, errText, errorProp, queueStats, queueStatusView, queueStatusFilters
 } from './helpers';
 import './page.css';
 
@@ -93,7 +93,7 @@ export default function TasksPage() {
     const startQueue = async (record) => {
         try {
             await api.post(`/batch-tasks/${record.id}/start`);
-            toastSuccess('已开始执行');
+            toastSuccess(t('tasks.started', null, '已开始执行'));
             refresh();
         } catch (error) {
             toastError(errText(error, t('tasks.startBatchQueueFailed', null, '启动批量任务失败')));
@@ -122,7 +122,7 @@ export default function TasksPage() {
         onOk: async () => {
             try {
                 await api.post(`/batch-tasks/${record.id}/rerun`);
-                toastSuccess('已开始重跑');
+                toastSuccess(t('tasks.rerunStarted', null, '已开始重跑'));
                 refresh();
             } catch (error) {
                 toastError(errText(error, t('tasks.rerunQueueFailed', null, '重跑批量任务失败')));
@@ -170,7 +170,7 @@ export default function TasksPage() {
             title: t('batchImportModal.queueTitle', null, '任务标题'),
             dataIndex: 'title',
             render: (value, record) => {
-                const view = queueStatusView(record);
+                const view = queueStatusView(record, t);
                 return (
                     <button
                         type="button"
@@ -194,7 +194,7 @@ export default function TasksPage() {
             }
         },
         {
-            title: '进度',
+            title: t('deepAssessments.progressColumn', null, '进度'),
             dataIndex: 'progress',
             width: 190,
             render: (value, record) => {
@@ -211,7 +211,7 @@ export default function TasksPage() {
             title: t('batchImportModal.agentMode', null, '代理模式'),
             dataIndex: 'agentMode',
             width: 150,
-            render: value => <Text size="small">{agentModeLabel(value)}</Text>
+            render: value => <Text size="small">{agentModeLabel(value, t)}</Text>
         },
         {
             title: t('batchImportModal.scheduleMode', null, '调度方式'),
@@ -246,7 +246,7 @@ export default function TasksPage() {
                         </Button>
                     ) : (
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => startQueue(record)}>
-                            开始执行
+                            {t('tasks.startRun', null, '开始执行')}
                         </Button>
                     )}
                     <Button
@@ -317,7 +317,7 @@ export default function TasksPage() {
                             value={statusFilter}
                             onChange={value => { setStatusFilter(value); setPage(1); }}
                             style={{ width: 150 }}
-                            optionList={QUEUE_STATUS_FILTERS}
+                            optionList={queueStatusFilters(t)}
                         />
                     </div>
                     <DataTable

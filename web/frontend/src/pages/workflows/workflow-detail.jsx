@@ -15,7 +15,7 @@ const { Text } = Typography;
 function GraphPreview({ raw }) {
     const summary = useMemo(() => graphSummary(raw), [raw]);
     if (summary.error) {
-        return <Text type="danger" size="small">graph 解析失败：{summary.error}</Text>;
+        return <Text type="danger" size="small">{t('workflows.graphError', null, 'graph 解析失败：')}{summary.error}</Text>;
     }
     const rows = summary.nodes.map(node => ({
         id: node.id,
@@ -24,15 +24,15 @@ function GraphPreview({ raw }) {
         config: node.config || {}
     }));
     const columns = [
-        { title: '节点', dataIndex: 'id', width: 160, render: value => <code>{value}</code> },
+        { title: t('workflows.columnNode', null, '节点'), dataIndex: 'id', width: 160, render: value => <code>{value}</code> },
         {
-            title: '类型',
+            title: t('workflows.columnType', null, '类型'),
             dataIndex: 'type',
             width: 90,
             render: value => <Tag size="small" color="blue" type="light">{NODE_TYPE_LABEL[value] || value}</Tag>
         },
         {
-            title: '名称',
+            title: t('workflows.columnName', null, '名称'),
             dataIndex: 'label',
             render: (value, record) => (
                 <span className="workflow-cell-ellipsis" title={value || record.id}>{value || '—'}</span>
@@ -47,10 +47,10 @@ function GraphPreview({ raw }) {
                 rowKey="id"
                 size="small"
                 pagination={false}
-                empty={<Text type="tertiary" size="small">图内没有节点</Text>}
+                empty={<Text type="tertiary" size="small">{t('workflows.noGraphNodes', null, '图内没有节点')}</Text>}
             />
             <div className="workflow-edge-list">
-                <Text strong size="small">连线（{summary.edges.length}）</Text>
+                <Text strong size="small">{t('workflows.edgesLabel', null, '连线')}（{summary.edges.length}）</Text>
                 {summary.edges.length ? (
                     <ul className="workflow-link-list">
                         {summary.edges.map((edge, index) => (
@@ -60,7 +60,7 @@ function GraphPreview({ raw }) {
                             </li>
                         ))}
                     </ul>
-                ) : <Text type="tertiary" size="small">暂无连线</Text>}
+                ) : <Text type="tertiary" size="small">{t('workflows.noEdges', null, '暂无连线')}</Text>}
             </div>
         </div>
     );
@@ -140,8 +140,8 @@ export default function WorkflowDetailDrawer({ workflowId, visible, canWrite, ca
                         </Tag>
                         {workflow.validation_error
                             ? <Tag size="small" color="red">{t('workflows.statusInvalid', null, '校验未通过')}</Tag>
-                            : <Tag size="small" color="green" type="light">结构有效</Tag>}
-                        <Text type="tertiary" size="small">版本 {workflow.version || 0}</Text>
+                             : <Tag size="small" color="green" type="light">{t('workflows.graphValid', null, '结构有效')}</Tag>}
+                        <Text type="tertiary" size="small">{t('workflows.versionPrefix', { n: workflow.version || 0 }, `版本 ${workflow.version || 0}`)}</Text>
                     </div>
 
                     {workflow.validation_error ? (
@@ -154,7 +154,7 @@ export default function WorkflowDetailDrawer({ workflowId, visible, canWrite, ca
                             { label: t('workflows.metaId', null, 'ID'), value: <code>{workflow.id}</code> },
                             { label: t('workflows.metaName', null, '名称'), value: workflow.name || '—' },
                             { label: t('workflows.updated', null, '更新'), value: formatDateTime(workflow.updated_at) },
-                            { label: '创建', value: formatDateTime(workflow.created_at) },
+                            { label: t('workflows.createdAt', null, '创建'), value: formatDateTime(workflow.created_at) },
                             { label: t('workflows.metaDescription', null, '描述'), value: workflow.description || '—' }
                         ]}
                     />

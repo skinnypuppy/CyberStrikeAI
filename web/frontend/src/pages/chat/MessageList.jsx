@@ -101,7 +101,7 @@ function LiveRow({ live }) {
             <div className="chat-bubble">
                 <div className="chat-bubble-head">
                     <span className="chat-bubble-role">{t('chat.assistant', null, '助手')}</span>
-                    <Tag size="small" color={meta.color} shape="circle">{meta.label}</Tag>
+                    <Tag size="small" color={meta.color} shape="circle">{t(meta.key, null, meta.fallback)}</Tag>
                     {elapsed && <span className="chat-bubble-time">{elapsed}</span>}
                     {live.statusText && <span className="chat-live-status">{live.statusText}</span>}
                 </div>

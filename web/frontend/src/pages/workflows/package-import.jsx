@@ -17,7 +17,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 function base64ToFile(text) {
     const clean = String(text || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
-    if (!clean) throw new Error('粘贴内容为空');
+    if (!clean) throw new Error(t('workflows.pasteEmpty', null, '粘贴内容为空'));
     const binary = atob(clean);
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
@@ -235,12 +235,12 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
                 <TextArea
                     value={pasteText}
                     rows={3}
-                    placeholder="或粘贴工作流包 base64（.csapkg.zip）"
+                    placeholder={t('workflows.pastePackagePlaceholder', null, '或粘贴工作流包 base64（.csapkg.zip）')}
                     onChange={value => setPasteText(value)}
                 />
                 <Space>
                     <Button size="small" onClick={usePaste} disabled={!pasteText.trim()}>
-                        使用粘贴内容
+                        {t('workflows.usePastedContent', null, '使用粘贴内容')}
                     </Button>
                     {pasteError ? <Text type="danger" size="small">{pasteError}</Text> : null}
                 </Space>
@@ -271,7 +271,7 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
                             { label: t('workflows.package.summary.sourceRevision', null, '源版本'), value: workflow?.source_revision ?? '—' },
                             {
                                 label: t('workflows.package.summary.graphSize', null, '图规模'),
-                                value: `${workflow?.node_count || 0} 节点 · ${workflow?.edge_count || 0} 连线`
+                                value: t('workflows.nodesEdgesCount', { nodes: workflow?.node_count || 0, edges: workflow?.edge_count || 0 }, `${workflow?.node_count || 0} 节点 · ${workflow?.edge_count || 0} 连线`)
                             },
                             { label: t('workflows.package.summary.contentHash', null, '内容摘要'), value: shortHash(workflow?.content_hash) },
                             { label: t('workflows.package.summary.expiresAt', null, '预检有效期'), value: formatDateTime(inspection.expires_at) }
@@ -287,8 +287,8 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
                         {actions.map(item => (
                             <Radio key={item} value={item}>
                                 <span className="workflow-package-action">
-                                    <Text strong size="small">{PACKAGE_ACTIONS[item]?.label || item}</Text>
-                                    <Text type="tertiary" size="small">{PACKAGE_ACTIONS[item]?.hint || ''}</Text>
+                                    <Text strong size="small">{PACKAGE_ACTIONS[item] ? t(PACKAGE_ACTIONS[item].key, null, PACKAGE_ACTIONS[item].fallback) : item}</Text>
+                                    <Text type="tertiary" size="small">{PACKAGE_ACTIONS[item] ? t(PACKAGE_ACTIONS[item].hintKey, null, PACKAGE_ACTIONS[item].hintFallback) : ''}</Text>
                                 </span>
                             </Radio>
                         ))}

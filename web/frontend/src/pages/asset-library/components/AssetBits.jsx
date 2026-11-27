@@ -1,6 +1,6 @@
 /** 资产相关的轻量展示原子：截断文本、风险/状态/协议标签、标签列表。 */
 import { Space, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
-import { RISK_COLORS, riskLevelOf, riskLabel, STATUS_LABELS } from './assetConstants';
+import { RISK_COLORS, riskLabel, riskLevelOf, statusLabel } from './assetConstants';
 
 const { Text } = Typography;
 
@@ -20,7 +20,7 @@ export function RiskTag({ asset, size = 'small' }) {
     const level = riskLevelOf(asset);
     return (
         <Tag size={size} color={RISK_COLORS[level] || 'grey'} shape="circle">
-            {riskLabel(level)}
+            {riskLabel(level, t)}
         </Tag>
     );
 }
@@ -29,7 +29,7 @@ export function AssetStatusTag({ status, size = 'small' }) {
     const value = String(status || 'active').toLowerCase();
     return (
         <Tag size={size} color={value === 'inactive' ? 'grey' : 'green'} shape="square">
-            {STATUS_LABELS[value] || status || '—'}
+            {statusLabel(value, t) || status || '—'}
         </Tag>
     );
 }

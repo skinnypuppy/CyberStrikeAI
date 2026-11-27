@@ -227,7 +227,7 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
                 updateCards();
             });
             resize.observe(container);
-        }).catch(error => { if (!disposed) toastError(error, '图谱渲染失败'); });
+        }).catch(error => { if (!disposed) toastError(error, t('deepAssessments.graphRenderFailed', null, '图谱渲染失败')); });
 
         return () => {
             disposed = true;
@@ -240,7 +240,7 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
     }, [graphKey, chartRef]);
 
     return (
-        <div className="assessment-graph-viewport" role="group" aria-label="探索图">
+        <div className="assessment-graph-viewport" role="group" aria-label={t('deepAssessments.explorationGraph', null, '探索图')}>
             <div ref={containerRef} className="assessment-graph-canvas" />
             <div ref={layerRef} className="graph-node-layer">
                 {cards.map(card => {

@@ -21,7 +21,7 @@ import './page.css';
 
 const { Text } = Typography;
 
-const encodingLabel = { auto: '自动', 'utf-8': 'UTF-8', gbk: 'GBK', gb18030: 'GB18030' };
+const encodingLabel = { auto: 'webshell.encodingAuto', 'utf-8': 'UTF-8', gbk: 'GBK', gb18030: 'GB18030' };
 
 function statusColor(state) {
     if (state === 'online') return 'green';
@@ -316,8 +316,8 @@ export default function WebshellPage() {
                                     <Space spacing={6} wrap>
                                         <Tag size="small" color="blue">{String(selected.type || 'php').toUpperCase()}</Tag>
                                         <Tag size="small">{String(selected.method || 'post').toUpperCase()}</Tag>
-                                        <Tag size="small">{encodingLabel[selected.encoding] || '自动'}</Tag>
-                                        <Tag size="small">{selected.os === 'windows' ? 'Windows' : selected.os === 'linux' ? 'Linux' : 'OS 自动'}</Tag>
+                                        <Tag size="small">{t(encodingLabel[selected.encoding] || 'webshell.encodingAuto', null, '自动')}</Tag>
+                                        <Tag size="small">{selected.os === 'windows' ? 'Windows' : selected.os === 'linux' ? 'Linux' : t('webshell.osAuto', null, 'OS 自动')}</Tag>
                                         {selected.remark && <Text type="tertiary" size="small">{selected.remark}</Text>}
                                     </Space>
                                 </div>

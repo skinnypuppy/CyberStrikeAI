@@ -42,17 +42,17 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
     const steps = replay.data?.steps || [];
 
     const decide = (approved) => confirmAction({
-        title: approved ? '通过审批' : '拒绝审批',
+        title: t(approved ? 'workflows.approveTitle' : 'workflows.rejectTitle', null, approved ? '通过审批' : '拒绝审批'),
         content: approved
-            ? '确认通过该工作流的审批节点并继续执行？'
-            : '确认拒绝该工作流的审批节点？运行将以失败结束。',
+            ? t('workflows.approveConfirm', null, '确认通过该工作流的审批节点并继续执行？')
+            : t('workflows.rejectConfirm', null, '确认拒绝该工作流的审批节点？运行将以失败结束。'),
         okText: t('common.confirm', null, '确认'),
         danger: !approved,
         onOk: async () => {
             setBusy(true);
             try {
                 await api.post(`/workflows/runs/${encodeURIComponent(runId)}/resume`, { approved, comment });
-                toastSuccess(approved ? '已通过审批' : '已拒绝审批');
+                toastSuccess(t(approved ? 'workflows.approveDone' : 'workflows.rejectDone', null, approved ? '已通过审批' : '已拒绝审批'));
                 setComment('');
                 detail.reload({ silent: true });
                 replay.reload({ silent: true });
@@ -78,12 +78,12 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
                             <TextArea
                                 value={comment}
                                 rows={1}
-                                placeholder="审批备注（可选）"
+                                placeholder={t('hitl.commentPlaceholder', null, '审批备注（可选）')}
                                 onChange={value => setComment(value)}
                                 style={{ width: 240 }}
                             />
-                            <Button type="primary" loading={busy} onClick={() => decide(true)}>通过</Button>
-                            <Button type="danger" loading={busy} onClick={() => decide(false)}>拒绝</Button>
+                            <Button type="primary" loading={busy} onClick={() => decide(true)}>{t('workflows.approve', null, '通过')}</Button>
+                            <Button type="danger" loading={busy} onClick={() => decide(false)}>{t('workflows.reject', null, '拒绝')}</Button>
                         </>
                     ) : null}
                     <Button onClick={onClose}>{t('common.close', null, '关闭')}</Button>
@@ -96,28 +96,28 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
                     <div className="workflow-detail-tags">
                         {statusTag(run.status)}
                         <Text type="tertiary" size="small">
-                            运行 <code>{shortHash(run.id, 16)}</code>
+                            {t('workflows.runLabel', null, '运行')} <code>{shortHash(run.id, 16)}</code>
                         </Text>
                     </div>
 
                     <KeyValueList
                         columns={2}
                         items={[
-                            { label: '工作流', value: <code>{run.workflow_id}</code> },
-                            { label: '版本', value: run.workflow_version ?? '—' },
-                            { label: '会话', value: run.conversation_id || '—' },
-                            { label: '项目', value: run.project_id || '—' },
-                            { label: '开始时间', value: formatDateTime(run.started_at) },
-                            { label: '结束时间', value: formatDateTime(run.finished_at) },
+                            { label: t('workflows.workflowColumn', null, '工作流'), value: <code>{run.workflow_id}</code> },
+                            { label: t('workflows.versionColumn', null, '版本'), value: run.workflow_version ?? '—' },
+                            { label: t('hitl.conversationLabel', null, '会话'), value: run.conversation_id || '—' },
+                            { label: t('deepAssessments.project', null, '项目'), value: run.project_id || '—' },
+                            { label: t('workflows.startedAt', null, '开始时间'), value: formatDateTime(run.started_at) },
+                            { label: t('workflows.finishedAt', null, '结束时间'), value: formatDateTime(run.finished_at) },
                             run.pending_hitl_node_id
-                                ? { label: '待审批节点', value: <code>{run.pending_hitl_node_id}</code> }
+                                ? { label: t('workflows.pendingNodes', null, '待审批节点'), value: <code>{run.pending_hitl_node_id}</code> }
                                 : null,
-                            run.error ? { label: '错误', value: <Text type="danger" size="small">{run.error}</Text> } : null
+                            run.error ? { label: t('tasks.lastError', null, '错误'), value: <Text type="danger" size="small">{run.error}</Text> } : null
                         ]}
                     />
 
                     <div>
-                        <Text strong>节点执行记录（{nodeRuns.length}）</Text>
+                        <Text strong>{t('workflows.nodeRuns', null, '节点执行记录')}（{nodeRuns.length}）</Text>
                         <Timeline className="workflow-timeline">
                             {nodeRuns.length ? nodeRuns.map(node => (
                                 <Timeline.Item
@@ -135,7 +135,7 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
                                             : null}
                                     </div>
                                 </Timeline.Item>
-                            )) : <Text type="tertiary" size="small">暂无节点执行记录</Text>}
+                            )) : <Text type="tertiary" size="small">{t('workflows.noNodeRuns', null, '暂无节点执行记录')}</Text>}
                         </Timeline>
                     </div>
 

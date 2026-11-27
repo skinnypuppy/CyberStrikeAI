@@ -10,7 +10,7 @@ export function clone(value) {
 
 export function normalizeConfig(raw) {
     if (!raw || typeof raw.enabled !== 'boolean' || (raw.rules != null && !Array.isArray(raw.rules))) {
-        throw new Error('服务端返回的配置格式不正确');
+        throw new Error(latestT('toolGuard.badConfigFormat', null, '服务端返回的配置格式不正确'));
     }
     return {
         enabled: raw.enabled,
@@ -41,22 +41,22 @@ export function byteLength(text) {
 
 /** 返回 null 表示通过，否则返回 { index, field, message }。 */
 export function validateRules(config) {
-    if (!config) return { index: -1, field: '', message: '请先加载拦截配置' };
+    if (!config) return { index: -1, field: '', message: latestT('toolGuard.loadFirst', null, '请先加载拦截配置') };
     if (config.rules.length > MAX_RULES) {
-        return { index: -1, field: '', message: `最多可配置 ${MAX_RULES} 条拦截规则` };
+        return { index: -1, field: '', message: latestT('toolGuard.maxRules', { max: MAX_RULES }, `最多可配置 ${MAX_RULES} 条拦截规则`) };
     }
     for (let index = 0; index < config.rules.length; index += 1) {
         const rule = config.rules[index];
-        if (!rule.name.trim()) return { index, field: 'name', message: `第 ${index + 1} 条规则缺少名称` };
-        if (!rule.pattern.trim()) return { index, field: 'pattern', message: `第 ${index + 1} 条规则缺少匹配正则` };
+        if (!rule.name.trim()) return { index, field: 'name', message: latestT('toolGuard.ruleNameMissing', { n: index + 1 }, `第 ${index + 1} 条规则缺少名称`) };
+        if (!rule.pattern.trim()) return { index, field: 'pattern', message: latestT('toolGuard.rulePatternMissing', { n: index + 1 }, `第 ${index + 1} 条规则缺少匹配正则`) };
         if (byteLength(rule.name) > NAME_LIMIT) {
-            return { index, field: 'name', message: `第 ${index + 1} 条规则名称超过 ${NAME_LIMIT} 字节` };
+            return { index, field: 'name', message: latestT('toolGuard.ruleNameTooLong', { n: index + 1, max: NAME_LIMIT }, `第 ${index + 1} 条规则名称超过 ${NAME_LIMIT} 字节`) };
         }
         if (byteLength(rule.pattern) > TEXT_LIMIT) {
-            return { index, field: 'pattern', message: `第 ${index + 1} 条规则正则超过 ${TEXT_LIMIT} 字节` };
+            return { index, field: 'pattern', message: latestT('toolGuard.rulePatternTooLong', { n: index + 1, max: TEXT_LIMIT }, `第 ${index + 1} 条规则正则超过 ${TEXT_LIMIT} 字节`) };
         }
         if (byteLength(rule.message) > TEXT_LIMIT) {
-            return { index, field: 'message', message: `第 ${index + 1} 条规则提醒超过 ${TEXT_LIMIT} 字节` };
+            return { index, field: 'message', message: latestT('toolGuard.ruleMessageTooLong', { n: index + 1, max: TEXT_LIMIT }, `第 ${index + 1} 条规则提醒超过 ${TEXT_LIMIT} 字节`) };
         }
     }
     return null;

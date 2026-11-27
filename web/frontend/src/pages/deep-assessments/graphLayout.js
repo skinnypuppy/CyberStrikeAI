@@ -1,11 +1,11 @@
 import { graphParents } from '../../components/graph-parents.js';
 
 const RELATION_STYLES = [
-    { label: '规划与依赖', color: '#548df0', relations: ['plans', 'depends_on'] },
-    { label: '产出与证据', color: '#24aa94', relations: ['produces', 'supports', 'derives', 'reviews'] },
-    { label: '线索与引用', color: '#aa78e8', relations: ['guides', 'informs'] },
-    { label: '执行与记录', color: '#dc913a', relations: ['executes', 'records', 'summarizes'] },
-    { label: '归档与其他', color: '#8b9bb3', relations: [] }
+    { key: 'deepAssessments.graphLegendPlanning', fallback: '规划与依赖', color: '#548df0', relations: ['plans', 'depends_on'] },
+    { key: 'deepAssessments.graphLegendOutput', fallback: '产出与证据', color: '#24aa94', relations: ['produces', 'supports', 'derives', 'reviews'] },
+    { key: 'deepAssessments.graphLegendClues', fallback: '线索与引用', color: '#aa78e8', relations: ['guides', 'informs'] },
+    { key: 'deepAssessments.graphLegendExecution', fallback: '执行与记录', color: '#dc913a', relations: ['executes', 'records', 'summarizes'] },
+    { key: 'deepAssessments.graphLegendArchive', fallback: '归档与其他', color: '#8b9bb3', relations: [] }
 ];
 
 const isDetail = node => node.boundary || ['receipt', 'observation', 'memory'].includes(node.kind);

@@ -128,7 +128,7 @@ export function stateText(t, state) {
 }
 
 export function eventText(t, kind) {
-    if (!kind) return '事件';
+    if (!kind) return t?.('deepAssessments.eventFallback', null, '事件') || '事件';
     return t(`deepAssessments.workbench.events.${kind}`, null, EVENT_LABEL[kind] || kind);
 }
 
@@ -203,14 +203,15 @@ export function stepsProgress(task) {
     return countsProgress(counts, (task?.steps || []).length);
 }
 
-export function formatElapsed(seconds) {
+export function formatElapsed(seconds, t) {
     const value = Math.floor(Number(seconds));
     if (!Number.isFinite(value) || value < 0) return '—';
-    if (value < 60) return `${value} 秒`;
-    const remainder = `${Math.floor(value / 60) % 60} 分 ${value % 60} 秒`;
+    const unit = (key, vars, fallback) => (t ? t(key, vars, fallback) : fallback);
+    if (value < 60) return unit('common.secondsShort', { n: value }, `${value} 秒`);
+    const remainder = unit('common.minutesSeconds', { m: Math.floor(value / 60) % 60, s: value % 60 }, `${Math.floor(value / 60) % 60} 分 ${value % 60} 秒`);
     if (value < 3600) return remainder;
     const hours = Math.floor(value / 3600);
-    return `${hours} 小时 ${remainder}`;
+    return unit('common.hoursMinutesSeconds', { h: hours, rest: remainder }, `${hours} 小时 ${remainder}`);
 }
 
 export function truncateText(value, max = 80) {

@@ -42,7 +42,7 @@ function RelatedFacts({ vulnerability }) {
     }, [vulnerability?.project_id, vulnerability?.id]);
     if (!facts.length) return null;
     return (
-        <Section title="同一项目事实">
+        <Section title={t('vulnerabilityPage.relatedFacts', null, '同一项目事实')}>
             {facts.map(fact => (
                 <div key={fact.id} className="vulnerability-history-item">
                     <Text>{fact.summary || fact.fact_key}</Text>
@@ -52,7 +52,7 @@ function RelatedFacts({ vulnerability }) {
                             theme="borderless"
                             onClick={() => navigate(`/chat?conversation=${encodeURIComponent(fact.source_conversation_id)}`)}
                         >
-                            打开来源会话
+                            {t('assets.openSourceConversation', null, '打开来源会话')}
                         </Button>
                     ) : null}
                 </div>

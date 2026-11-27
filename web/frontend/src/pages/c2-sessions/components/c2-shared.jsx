@@ -8,18 +8,32 @@ import './c2-shared.css';
 
 const { Text } = Typography;
 
+const meta = (key, fallback) => ({ key, fallback });
+const resolve = (item, t) => (t ? t(item.key, null, item.fallback) : item.fallback);
+
 export const LISTENER_TYPES = [
     { value: 'http_beacon', label: 'HTTP Beacon' },
     { value: 'https_beacon', label: 'HTTPS Beacon' },
-    { value: 'tcp_reverse', label: 'TCP 反向' },
+    { value: 'tcp_reverse', meta: meta('c2.listeners.typeTcpReverse', 'TCP 反向') },
     { value: 'websocket', label: 'WebSocket' }
 ];
 
+export function listenerTypeLabel(value, t) {
+    const item = LISTENER_TYPES.find(item => item.value === value);
+    if (!item) return value || '—';
+    return item.meta ? resolve(item.meta, t) : item.label;
+}
+
 export const LISTENER_STATUS_LABEL = {
-    running: '运行中',
-    stopped: '已停止',
-    error: '异常'
+    running: meta('c2.listeners.running', '运行中'),
+    stopped: meta('c2.listeners.stopped', '已停止'),
+    error: meta('c2.listeners.error', '异常')
 };
+
+export function listenerStatusLabel(status, t) {
+    const item = LISTENER_STATUS_LABEL[String(status || '').toLowerCase()];
+    return item ? resolve(item, t || latestT) : (status || '—');
+}
 
 export const HEARTBEAT_TYPES = new Set(['http_beacon', 'https_beacon', 'websocket']);
 
@@ -59,34 +73,42 @@ export const TASK_TYPES = [
 ];
 
 export const TASK_STATUS_OPTIONS = [
-    { value: 'queued', label: '队列中' },
-    { value: 'sent', label: '已发送' },
-    { value: 'running', label: '执行中' },
-    { value: 'success', label: '成功' },
-    { value: 'failed', label: '失败' },
-    { value: 'cancelled', label: '已取消' }
+    { value: 'queued', meta: meta('c2.tasks.queued', '队列中') },
+    { value: 'sent', meta: meta('c2.tasks.sent', '已发送') },
+    { value: 'running', meta: meta('c2.tasks.running', '执行中') },
+    { value: 'success', meta: meta('c2.tasks.success', '成功') },
+    { value: 'failed', meta: meta('c2.tasks.failed', '失败') },
+    { value: 'cancelled', meta: meta('c2.tasks.cancelled', '已取消') }
 ];
+
+export function taskStatusOptions(t) { return TASK_STATUS_OPTIONS.map(item => ({ value: item.value, label: resolve(item.meta, t) })); }
 
 export const EVENT_LEVEL_OPTIONS = [
-    { value: 'info', label: '信息' },
-    { value: 'warn', label: '警告' },
-    { value: 'critical', label: '严重' }
+    { value: 'info', meta: meta('c2.events.info', '信息') },
+    { value: 'warn', meta: meta('c2.events.warn', '警告') },
+    { value: 'critical', meta: meta('c2.events.critical', '严重') }
 ];
 
+export function eventLevelOptions(t) { return EVENT_LEVEL_OPTIONS.map(item => ({ value: item.value, label: resolve(item.meta, t) })); }
+
 export const EVENT_CATEGORY_OPTIONS = [
-    { value: 'listener', label: '监听器' },
-    { value: 'session', label: '会话' },
-    { value: 'task', label: '任务' },
+    { value: 'listener', meta: meta('c2.events.listener', '监听器') },
+    { value: 'session', meta: meta('c2.events.session', '会话') },
+    { value: 'task', meta: meta('c2.events.task', '任务') },
     { value: 'payload', label: 'Payload' },
     { value: 'opsec', label: 'OPSEC' }
 ];
 
+export function eventCategoryOptions(t) { return EVENT_CATEGORY_OPTIONS.map(item => ({ value: item.value, label: item.meta ? resolve(item.meta, t) : item.label })); }
+
 export const SESSION_STATUS_OPTIONS = [
-    { value: 'active', label: '活跃' },
-    { value: 'sleeping', label: '休眠' },
-    { value: 'dead', label: '离线' },
-    { value: 'killed', label: '已终止' }
+    { value: 'active', meta: meta('c2.sessions.active', '活跃') },
+    { value: 'sleeping', meta: meta('c2.sessions.sleeping', '休眠') },
+    { value: 'dead', meta: meta('c2.sessions.dead', '离线') },
+    { value: 'killed', meta: meta('c2.sessions.killed', '已终止') }
 ];
+
+export function sessionStatusOptions(t) { return SESSION_STATUS_OPTIONS.map(item => ({ value: item.value, label: resolve(item.meta, t) })); }
 
 /** 任务/事件轮询间隔：需求要求 5 秒轮询。 */
 export const POLL_INTERVAL = 5000;
@@ -130,8 +152,8 @@ export function formatDurationMs(ms) {
     const value = Number(ms);
     if (!Number.isFinite(value) || value <= 0) return '—';
     if (value < 1000) return `${Math.round(value)}ms`;
-    if (value < 60_000) return `${(value / 1000).toFixed(1)}秒`;
-    return `${Math.round(value / 60_000)}分钟`;
+    if (value < 60_000) return `${(value / 1000).toFixed(1)}${latestT('tasks.durationSeconds', { n: 1 }, '秒').replace(/^\d+/, '')}`;
+    return `${Math.round(value / 60_000)}${latestT('tasks.durationMinutes', { n: 1 }, '分钟').replace(/^\d+/, '')}`;
 }
 
 export function TimeText({ value }) {

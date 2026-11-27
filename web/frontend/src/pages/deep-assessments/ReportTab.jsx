@@ -24,9 +24,9 @@ export default function ReportTab({ id, task, reloadToken }) {
             const name = await downloadFile(`/deep-assessments/${id}/report`, {
                 filename: `assessment-${fileLabel}.md`
             });
-            toastSuccess(`已下载 ${name}`);
+            toastSuccess(t('deepAssessments.reportDownloaded', { name }, `已下载 ${name}`));
         } catch (error) {
-            toastError(error, '下载失败');
+            toastError(error, t('deepAssessments.downloadFailed', null, '下载失败'));
         } finally {
             setDownloading(false);
         }
@@ -36,11 +36,11 @@ export default function ReportTab({ id, task, reloadToken }) {
         <div className="assessment-tab">
             <SectionCard
                 title={t('deepAssessments.reportTitle', null, '测评报告')}
-                description="报告按当前已保存状态生成，包含验收矩阵、证据对照与运行记录。"
+                description={t('deepAssessments.reportDesc', null, '报告按当前已保存状态生成，包含验收矩阵、证据对照与运行记录。')}
                 extra={(
                     <Space>
-                        <CopyButton text={content} label="复制 Markdown" />
-                        <Button size="small" onClick={() => resource.reload()} loading={resource.loading}>刷新</Button>
+                        <CopyButton text={content} label={t('deepAssessments.copyMarkdown', null, '复制 Markdown')} />
+                        <Button size="small" onClick={() => resource.reload()} loading={resource.loading}>{t('deepAssessments.refresh', null, '刷新')}</Button>
                         <Button size="small" theme="solid" type="primary" onClick={download} loading={downloading} disabled={!content}>
                             {t('deepAssessments.report', null, '下载报告')}
                         </Button>
@@ -53,7 +53,7 @@ export default function ReportTab({ id, task, reloadToken }) {
                         <MarkdownView content={content} />
                     </div>
                 ) : (
-                    !resource.loading ? <Empty title="报告为空" description="开始测评并保存进展后可生成报告。" style={{ padding: 40 }} /> : null
+                    !resource.loading ? <Empty title={t('deepAssessments.reportEmpty', null, '报告为空')} description={t('deepAssessments.reportEmptyDesc', null, '开始测评并保存进展后可生成报告。')} style={{ padding: 40 }} /> : null
                 )}
             </SectionCard>
         </div>

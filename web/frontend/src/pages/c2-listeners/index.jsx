@@ -13,13 +13,13 @@ import {
 } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
 import * as c2 from '../c2-sessions/components/c2-api';
-import { LISTENER_STATUS_COLOR, LISTENER_STATUS_LABEL, LISTENER_TYPES } from '../c2-sessions/components/c2-shared';
+import { LISTENER_STATUS_COLOR, listenerStatusLabel, listenerTypeLabel } from '../c2-sessions/components/c2-shared';
 import ListenerForm from './ListenerForm';
 import './page.css';
 
 const { Text } = Typography;
 
-const typeLabel = value => (LISTENER_TYPES.find(item => item.value === value)?.label || value || '—');
+const typeLabel = value => listenerTypeLabel(value);
 
 export default function C2ListenersPage() {
     const t = useT();
@@ -145,7 +145,7 @@ export default function C2ListenersPage() {
             render: (status, record) => (
                 <div className="c2-listener-status">
                     <Tag size="small" color={LISTENER_STATUS_COLOR[status] || 'grey'}>
-                        {LISTENER_STATUS_LABEL[status] || status || '—'}
+                        {listenerStatusLabel(status)}
                     </Tag>
                     {record.lastError && <Text type="danger" size="small">{record.lastError}</Text>}
                 </div>

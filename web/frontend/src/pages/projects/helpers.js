@@ -3,17 +3,26 @@
  * 仅本项目目录内使用，不进入公共模块。
  */
 
+const meta = (key, fallback) => ({ key, fallback });
+const resolve = (item, t) => (t ? t(item.key, null, item.fallback) : item.fallback);
+
 export const FACT_CATEGORIES = [
-    { value: 'target', label: 'target（目标）' },
-    { value: 'auth', label: 'auth（认证）' },
-    { value: 'infra', label: 'infra（基础设施）' },
-    { value: 'business', label: 'business（业务）' },
-    { value: 'finding', label: 'finding（发现）' },
-    { value: 'chain', label: 'chain（攻击链）' },
-    { value: 'exploit', label: 'exploit（利用）' },
-    { value: 'poc', label: 'poc（POC）' },
-    { value: 'note', label: 'note（备注）' }
+    { value: 'target', meta: meta('projects.categorytarget', 'target（目标）') },
+    { value: 'auth', meta: meta('projects.categoryauth', 'auth（认证）') },
+    { value: 'infra', meta: meta('projects.categoryinfra', 'infra（基础设施）') },
+    { value: 'business', meta: meta('projects.categorybusiness', 'business（业务）') },
+    { value: 'finding', meta: meta('projects.categoryfinding', 'finding（发现）') },
+    { value: 'chain', meta: meta('projects.categorychain', 'chain（攻击链）') },
+    { value: 'exploit', meta: meta('projects.categoryexploit', 'exploit（利用）') },
+    { value: 'poc', meta: meta('projects.categorypoc', 'poc（POC）') },
+    { value: 'note', meta: meta('projects.categorynote', 'note（备注）') }
 ];
+
+export function factCategoryOptions(t) { return FACT_CATEGORIES.map(item => ({ value: item.value, label: resolve(item.meta, t) })); }
+export function factCategoryLabel(value, t) {
+    const item = FACT_CATEGORIES.find(item => item.value === value);
+    return item ? resolve(item.meta, t) : (value || '—');
+}
 
 export const CATEGORY_LABEL = {
     target: '目标',
@@ -30,21 +39,37 @@ export const CATEGORY_LABEL = {
 };
 
 export const CONFIDENCE_OPTIONS = [
-    { value: 'tentative', label: '待确认' },
-    { value: 'confirmed', label: '已确认' },
-    { value: 'deprecated', label: '已废弃' }
+    { value: 'tentative', meta: meta('projects.confidenceTentative', '待确认') },
+    { value: 'confirmed', meta: meta('projects.confidenceConfirmed', '已确认') },
+    { value: 'deprecated', meta: meta('projects.confidenceDeprecated', '已废弃') }
 ];
+
+export function confidenceOptions(t) { return CONFIDENCE_OPTIONS.map(item => ({ value: item.value, label: resolve(item.meta, t) })); }
 
 export const CONFIDENCE_META = {
-    confirmed: { label: '已确认', color: 'green' },
-    tentative: { label: '待确认', color: 'amber' },
-    deprecated: { label: '已废弃', color: 'grey' }
+    confirmed: { key: 'projects.confidenceConfirmed', fallback: '已确认', color: 'green' },
+    tentative: { key: 'projects.confidenceTentative', fallback: '待确认', color: 'amber' },
+    deprecated: { key: 'projects.confidenceDeprecated', fallback: '已废弃', color: 'grey' }
 };
 
+export function categoryLabel(value, t) {
+    const lower = String(value || '').toLowerCase();
+    if (FACT_CATEGORIES.some(item => item.value === lower)) return factCategoryLabel(lower, t);
+    if (CATEGORY_LABEL[lower]) return t(`projects.category${lower.charAt(0).toUpperCase()}${lower.slice(1)}`, null, CATEGORY_LABEL[lower]);
+    return value || '—';
+}
+
+export function confidenceMeta(value, t) {
+    const item = CONFIDENCE_META[String(value || '').toLowerCase()];
+    return item ? { ...item, label: resolve(item, t) } : { label: value || '—', color: 'grey' };
+}
+
 export const PROJECT_STATUS = [
-    { value: 'active', label: '进行中' },
-    { value: 'archived', label: '已归档' }
+    { value: 'active', meta: meta('projects.statusActive', '进行中') },
+    { value: 'archived', meta: meta('projects.statusArchived', '已归档') }
 ];
+
+export function projectStatusOptions(t) { return PROJECT_STATUS.map(item => ({ value: item.value, label: resolve(item.meta, t) })); }
 
 /** 图谱节点配色：与后端 GraphNodeType 对齐。 */
 export const NODE_COLORS = {

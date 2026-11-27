@@ -3,6 +3,8 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
+let latestT = () => '';
+
 export const LANGUAGES = [
     { id: 'zh-CN', label: '简体中文' },
     { id: 'en-US', label: 'English' },
@@ -90,6 +92,7 @@ export function I18nProvider({ children }) {
     }, [lang]);
 
     const value = useMemo(() => ({ lang, t, ready, setLanguage }), [lang, t, ready, setLanguage]);
+    latestT = t;
     return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
@@ -100,3 +103,5 @@ export function useI18n() {
 export function useT() {
     return useContext(I18nContext).t;
 }
+
+export { latestT };

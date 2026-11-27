@@ -5,7 +5,7 @@ import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { Drawer, toastError, toastSuccess } from '../../components/ui';
 import {
-    CONFIDENCE_OPTIONS, EDGE_TYPE_HINTS, FACT_CATEGORIES, errText, formatIncomingLinks
+    confidenceOptions, factCategoryOptions, errText, formatIncomingLinks
 } from './helpers';
 
 const { Text } = Typography;
@@ -25,7 +25,7 @@ const EMPTY = {
 export default function FactFormModal({ visible, projectId, factKey, onCancel, onSaved }) {
     const t = useT();
     const [form, setForm] = useState(EMPTY);
-    const [categoryOptions, setCategoryOptions] = useState(FACT_CATEGORIES);
+    const [categoryOptions, setCategoryOptions] = useState(factCategoryOptions(t));
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [factId, setFactId] = useState('');
@@ -35,7 +35,7 @@ export default function FactFormModal({ visible, projectId, factKey, onCancel, o
     useEffect(() => {
         if (!visible) return;
         setForm(EMPTY);
-        setCategoryOptions(FACT_CATEGORIES);
+        setCategoryOptions(factCategoryOptions(t));
         setFactId('');
         setLoading(false);
         setSaving(false);
@@ -47,7 +47,7 @@ export default function FactFormModal({ visible, projectId, factKey, onCancel, o
                 if (cancelled || !fact) return;
                 const category = fact.category || 'note';
                 if (!FACT_CATEGORIES.some(item => item.value === category)) {
-                    setCategoryOptions([...FACT_CATEGORIES, { value: category, label: `${category}（自定义）` }]);
+                    setCategoryOptions([...factCategoryOptions(t), { value: category, label: t('projects.customCategoryOption', { value: category }, `${category}（自定义）`) }]);
                 }
                 setFactId(fact.id || '');
                 setForm({
@@ -167,7 +167,7 @@ export default function FactFormModal({ visible, projectId, factKey, onCancel, o
                     <Text strong size="small">{t('projects.confidence', null, '置信度')}</Text>
                     <Select
                         value={form.confidence}
-                        optionList={CONFIDENCE_OPTIONS}
+                        optionList={confidenceOptions(t)}
                         onChange={value => update({ confidence: value })}
                         style={{ width: '100%' }}
                     />
@@ -198,7 +198,7 @@ export default function FactFormModal({ visible, projectId, factKey, onCancel, o
                 <TextArea
                     value={form.body}
                     rows={10}
-                    placeholder={'## 验证步骤\n1. …\n\n```http\nGET /path HTTP/1.1\n```'}
+                    placeholder={t('projects.factBodyPlaceholder', null, '## 验证步骤\n1. …\n\n```http\nGET /path HTTP/1.1\n```')}
                     onChange={value => update({ body: value })}
                 />
                 <Text type="tertiary" size="small">
@@ -216,7 +216,7 @@ export default function FactFormModal({ visible, projectId, factKey, onCancel, o
                 />
                 <Text type="tertiary" size="small">
                     {t('projects.factLinksHint', null, '每行一条：type: source_fact_key（来源 → 当前事实）。')}
-                    {' '}常用 type：{linksHint}。
+                    {' '}{t('projects.factLinksCommonTypes', { types: linksHint }, `常用 type：${linksHint}。`) }
                 </Text>
             </div>
 

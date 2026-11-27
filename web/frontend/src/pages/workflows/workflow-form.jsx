@@ -81,7 +81,7 @@ export default function WorkflowFormModal({ visible, workflow, onCancel, onSaved
         setCheck(null);
         try {
             await api.post('/workflows/validate', { graph: parsed });
-            setCheck({ type: 'success', text: '结构校验通过' });
+            setCheck({ type: 'success', text: t('workflows.structureOk', null, '结构校验通过') });
         } catch (error) {
             setCheck({ type: 'danger', text: errText(error, t('workflows.validation.serverFailed', null, '后端图校验失败')) });
         } finally {
@@ -97,7 +97,7 @@ export default function WorkflowFormModal({ visible, workflow, onCancel, onSaved
             return;
         }
         if (!editing && !ID_PATTERN.test(id)) {
-            toastError('工作流 ID 必须以字母或数字开头，仅含字母、数字、下划线、连字符');
+            toastError(t('workflows.idPatternError', null, '工作流 ID 必须以字母或数字开头，仅含字母、数字、下划线、连字符'));
             return;
         }
         if (form.graph.trim()) {
@@ -173,7 +173,7 @@ export default function WorkflowFormModal({ visible, workflow, onCancel, onSaved
                 </div>
                 <div className="workflow-form-grid workflow-form-grid--tight">
                     <div className="workflow-form-field">
-                        <Text strong size="small">版本</Text>
+                        <Text strong size="small">{t('workflows.versionColumn', null, '版本')}</Text>
                         <InputNumber
                             value={form.version}
                             min={0}
@@ -195,8 +195,8 @@ export default function WorkflowFormModal({ visible, workflow, onCancel, onSaved
                     <Text strong size="small">graph JSON</Text>
                     <Text type="tertiary" size="small">
                         {summary.error
-                            ? `解析失败：${summary.error}`
-                            : `${summary.nodes.length} 个节点 · ${summary.edges.length} 条连线`}
+                            ? t('workflows.graphError', null, '解析失败：') + summary.error
+                            : t('workflows.nodesEdgesCount', { nodes: summary.nodes.length, edges: summary.edges.length }, `${summary.nodes.length} 个节点 · ${summary.edges.length} 条连线`)}
                     </Text>
                 </Space>
                 <TextArea
@@ -209,18 +209,18 @@ export default function WorkflowFormModal({ visible, workflow, onCancel, onSaved
                 />
                 <Space wrap>
                     <Button size="small" onClick={format}>{t('projects.formatJson', null, '格式化')}</Button>
-                    <Button size="small" onClick={insertTemplate}>插入最小模板</Button>
+                    <Button size="small" onClick={insertTemplate}>{t('workflows.insertTemplate', null, '插入最小模板')}</Button>
                     <Button
                         size="small"
                         loading={validating}
                         disabled={!canValidate}
-                        title={canValidate ? '' : '需要 workflow:execute 权限'}
+                        title={canValidate ? '' : t('workflows.needsExecutePerm', null, '需要 workflow:execute 权限')}
                         onClick={validate}
                     >
                         {t('workflows.validate', null, '校验图定义')}
                     </Button>
                     <Text type="tertiary" size="small">
-                        节点类型：{NODE_TYPES.map(item => item.label).join(' / ')}
+                        {t('workflows.nodeTypesLine', { types: NODE_TYPES.map(item => nodeTypeLabel(item.value, t)).join(' / ') }, `节点类型：${NODE_TYPES.map(item => item.label).join(' / ')}`)}
                     </Text>
                 </Space>
             </div>

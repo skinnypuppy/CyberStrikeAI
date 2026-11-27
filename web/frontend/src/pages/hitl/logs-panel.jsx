@@ -46,13 +46,13 @@ function LogDetail({ logId, onClose }) {
                             { label: t('hitl.colTool', null, '工具'), value: <Text strong>{data.toolName || '—'}</Text> },
                             {
                                 label: t('hitl.colDecision', null, '决策'),
-                                value: <Tag size="small" color={decisionColor(data.decision)}>{decisionLabel(data.decision)}</Tag>
+                                value: <Tag size="small" color={decisionColor(data.decision)}>{decisionLabel(data.decision, t)}</Tag>
                             },
-                            { label: '状态', value: decisionStatusLabel(data.status) },
-                            { label: t('hitl.colDecidedBy', null, '审批方'), value: decidedByLabel(data.decidedBy) },
-                            { label: '审批方类型', value: reviewerLabel(data.reviewer) },
+                            { label: t('hitl.fieldStatus', null, '状态'), value: decisionStatusLabel(data.status, t) },
+                            { label: t('hitl.colDecidedBy', null, '审批方'), value: decidedByLabel(data.decidedBy, t) },
+                            { label: t('hitl.fieldReviewerType', null, '审批方类型'), value: reviewerLabel(data.reviewer, t) },
                             {
-                                label: '审批引擎',
+                                label: t('hitl.auditEngineLabel', null, '审批引擎'),
                                 value: engineLabel || '—'
                             },
                             {
@@ -66,9 +66,9 @@ function LogDetail({ logId, onClose }) {
                                     )
                                     : '—'
                             },
-                            { label: '模式', value: data.mode || '—' },
-                            { label: '创建时间', value: formatHitlTime(data.createdAt) },
-                            { label: '裁决时间', value: formatHitlTime(data.decidedAt) },
+                            { label: t('hitl.fieldMode', null, '模式'), value: data.mode || '—' },
+                            { label: t('knowledgeManage.createdAt', null, '创建时间'), value: formatHitlTime(data.createdAt) },
+                            { label: t('hitl.decidedAtLabel', null, '裁决时间'), value: formatHitlTime(data.decidedAt) },
                             { label: 'ID', value: <span className="hitl-mono">{data.id}</span> },
                             { label: t('hitl.fieldComment', null, '备注'), value: data.comment || '—' }
                         ]}
@@ -111,17 +111,17 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
     const deleteSelected = useCallback(() => {
         if (!selected.length) return;
         confirmAction({
-            title: '批量删除审批日志',
-            content: `确定删除选中的 ${selected.length} 条审批日志？此操作不可恢复。`,
+            title: t('hitl.batchDeleteTitle', null, '批量删除审批日志'),
+            content: t('hitl.batchDeleteConfirm', { count: selected.length }, `确定删除选中的 ${selected.length} 条审批日志？此操作不可恢复。`),
             okText: t('common.delete', null, '删除'),
             onOk: async () => {
                 try {
                     await api.del('/hitl/logs', { body: { ids: selected } });
-                    toastSuccess(`已删除 ${selected.length} 条审批日志`);
+                    toastSuccess(t('hitl.batchDeleteSuccess', { count: selected.length }, `已删除 ${selected.length} 条审批日志`));
                     setSelected([]);
                     reload();
                 } catch (error) {
-                    toastError(error, '批量删除审批日志失败');
+                    toastError(error, t('hitl.batchDeleteFailed', null, '批量删除审批日志失败'));
                 }
             }
         });
@@ -131,18 +131,18 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
         confirmAction({
             title: t('hitl.clearAll', null, '清空审计日志'),
             content: q || decision !== 'all' || decidedBy !== 'all'
-                ? '将清空当前筛选条件下的全部已裁决日志（不会删除待审批项）。'
-                : '将清空全部已裁决审批日志（不会删除待审批项）。',
+                ? t('hitl.clearAllConfirm', null, '将清空当前筛选条件下的全部已裁决日志（不会删除待审批项）。')
+                : t('hitl.clearAllConfirmNoFilter', null, '将清空全部已裁决审批日志（不会删除待审批项）。'),
             okText: t('hitl.clearAll', null, '清空'),
             onOk: async () => {
                 try {
                     await api.del('/hitl/logs', { query, body: { all: true } });
-                    toastSuccess('审批日志已清空');
+                    toastSuccess(t('hitl.clearAllSuccess', null, '审批日志已清空'));
                     setSelected([]);
                     setPage(1);
                     reload();
                 } catch (error) {
-                    toastError(error, '清空审批日志失败');
+                    toastError(error, t('hitl.clearAllFailed', null, '清空审批日志失败'));
                 }
             }
         });
@@ -166,7 +166,7 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
             title: t('hitl.colDecision', null, '决策'),
             dataIndex: 'decision',
             width: 100,
-            render: value => <Tag size="small" color={decisionColor(value)}>{decisionLabel(value)}</Tag>
+            render: value => <Tag size="small" color={decisionColor(value)}>{decisionLabel(value, t)}</Tag>
         },
         {
             title: t('hitl.colDecidedBy', null, '审批方'),
@@ -174,7 +174,7 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
             width: 140,
             render: (value, record) => (
                 <div className="hitl-log-by">
-                    <span>{decidedByLabel(value)}</span>
+                    <span>{decidedByLabel(value, t)}</span>
                     {record.auditBackend && (
                         <span className="hitl-log-engine">{[record.auditBackend, record.auditModel].filter(Boolean).join(' · ')}</span>
                     )}
@@ -182,7 +182,7 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
             )
         },
         {
-            title: '备注',
+            title: t('hitl.fieldComment', null, '备注'),
             dataIndex: 'comment',
             render: (value, record) => (
                 <span title={value || ''}>{value || summarizePayload(parsePayload(record.payload))}</span>
@@ -279,7 +279,7 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
                             disabled={!canWrite || !selected.length}
                             onClick={deleteSelected}
                         >
-                            批量删除{selected.length ? `（${selected.length}）` : ''}
+                            {t('hitl.batchDeleteBtn', { count: selected.length }, selected.length ? `批量删除（${selected.length}）` : '批量删除')}
                         </Button>
                         <Button size="small" type="danger" theme="borderless" disabled={!canWrite || !total} onClick={clearAll}>
                             {t('hitl.clearAll', null, '清空')}

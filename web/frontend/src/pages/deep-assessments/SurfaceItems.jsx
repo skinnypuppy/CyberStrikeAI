@@ -10,10 +10,10 @@ import { useT } from '../../lib/i18n';
 const { Text } = Typography;
 const PAGE_SIZE = 20;
 const KINDS = {
-    cloud_access_key: 'AK/SK',
-    credential: '账号凭据',
-    api_token: 'API Key / Token',
-    other: '其他线索'
+    cloud_access_key: { key: 'deepAssessments.surfaceKindAccessKey', fallback: 'AK/SK' },
+    credential: { key: 'deepAssessments.surfaceKindCredential', fallback: '账号凭据' },
+    api_token: { key: 'deepAssessments.surfaceKindApiToken', fallback: 'API Key / Token' },
+    other: { key: 'deepAssessments.surfaceKindOther', fallback: '其他线索' }
 };
 
 function SurfaceItemEditor({ endpoint, item, onClose, onSaved }) {
@@ -24,8 +24,8 @@ function SurfaceItemEditor({ endpoint, item, onClose, onSaved }) {
     const title = item.id
         ? t('deepAssessments.surface.edit', null, '编辑线索')
         : t('deepAssessments.surface.add', null, '新增线索');
-    const options = Object.entries(KINDS).map(([value, label]) => ({
-        value, label: t(`deepAssessments.surface.kinds.${value}`, null, label)
+    const options = Object.entries(KINDS).map(([value, meta]) => ({
+        value, label: t(meta.key, null, meta.fallback)
     }));
 
     const submit = async ({ kind, summary = '', location = '', fact_id = '' }) => {
@@ -111,7 +111,7 @@ export default function SurfaceItems({ id, canWrite, reloadToken }) {
     const columns = [
         {
             title: t('deepAssessments.surface.kind', null, '类型'), dataIndex: 'kind', width: 135,
-            render: value => <Tag size="small">{t(`deepAssessments.surface.kinds.${value}`, null, KINDS[value] || value)}</Tag>
+            render: value => <Tag size="small">{t(`deepAssessments.surface.kinds.${value}`, null, KINDS[value]?.fallback || value)}</Tag>
         },
         { title: t('deepAssessments.surface.summary', null, '脱敏摘要'), dataIndex: 'summary' },
         { title: t('deepAssessments.surface.location', null, '发现位置'), dataIndex: 'location', render: value => value || '—' },

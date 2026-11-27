@@ -11,7 +11,7 @@ const { Text } = Typography;
 const SCOPE_EXAMPLE = {
     targets: ['https://example.com'],
     exclude: ['*.cdn.example.com'],
-    notes: '仅授权 Web 应用层测试'
+    notes: t('projects.scopeNoteAuthorizedWebOnly', null, '仅授权 Web 应用层测试')
 };
 
 export default function SettingsPanel({ project, canWrite, canDelete, onChanged, onDeleted }) {

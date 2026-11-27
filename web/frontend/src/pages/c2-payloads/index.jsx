@@ -12,7 +12,7 @@ import {
 } from '../../components/ui';
 import { formatBytes } from '../../lib/format';
 import * as c2 from '../c2-sessions/components/c2-api';
-import { LISTENER_TYPES, ONELINER_KINDS } from '../c2-sessions/components/c2-shared';
+import { ONELINER_KINDS, listenerTypeLabel } from '../c2-sessions/components/c2-shared';
 import './page.css';
 
 const { Text, Title } = Typography;
@@ -29,7 +29,7 @@ const ARCH_OPTIONS = [
     { value: '386', label: '386' }
 ];
 
-const typeLabel = value => LISTENER_TYPES.find(item => item.value === value)?.label || value || '—';
+const typeLabel = value => listenerTypeLabel(value);
 
 export default function C2PayloadsPage() {
     const t = useT();

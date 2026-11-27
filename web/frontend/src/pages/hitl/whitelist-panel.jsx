@@ -45,11 +45,11 @@ export default function WhitelistPanel({ canWrite, refreshKey = 0 }) {
         setSaving('post');
         try {
             const payload = await api.post('/hitl/tool-whitelist', { sensitiveTools: tokens });
-            toastSuccess(payload?.hitlGlobalWhitelistMerged ? '已合并到全局白名单' : '没有新增工具，白名单未变化');
+            toastSuccess(payload?.hitlGlobalWhitelistMerged ? t('hitl.mergeMerged', null, '已合并到全局白名单') : t('hitl.mergeNoChange', null, '没有新增工具，白名单未变化'));
             setText((payload?.hitlGlobalToolWhitelist || tokens).join('\n'));
             reload({ silent: true });
         } catch (err) {
-            toastError(err, '合并白名单失败');
+            toastError(err, t('hitl.mergeFailed', null, '合并白名单失败'));
         } finally {
             setSaving('');
         }
@@ -68,7 +68,7 @@ export default function WhitelistPanel({ canWrite, refreshKey = 0 }) {
                         {t('common.save', null, '保存')}
                     </Button>
                     <Button size="small" theme="light" disabled={!canWrite || !tokens.length} loading={saving === 'post'} onClick={merge}>
-                        合并追加
+                        {t('hitl.mergeAppend', null, '合并追加')}
                     </Button>
                 </Space>
             )}
@@ -76,10 +76,10 @@ export default function WhitelistPanel({ canWrite, refreshKey = 0 }) {
             <ErrorBanner error={error} onRetry={() => reload()} />
             <div className="hitl-whitelist-meta">
                 <Text type="tertiary" size="small">
-                    {`共 ${tokens.length} 项`}
-                    {data?.defaultReviewer ? ` · 默认审批方：${reviewerLabel(data.defaultReviewer)}` : ''}
+                    {t('hitl.totalItems', { count: tokens.length }, `共 ${tokens.length} 项`)}
+                    {data?.defaultReviewer ? t('hitl.currentReviewerShort', { reviewer: reviewerLabel(data.defaultReviewer) }, ` · 默认审批方：${reviewerLabel(data.defaultReviewer)}`) : ''}
                 </Text>
-                {dirty && <Tag size="small" color="amber">有未保存修改</Tag>}
+                {dirty && <Tag size="small" color="amber">{t('hitl.unsavedTag', null, '有未保存修改')}</Tag>}
             </div>
             <TextArea
                 rows={10}

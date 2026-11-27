@@ -5,12 +5,12 @@ import { useT } from '../../lib/i18n';
 import { useResource } from '../../components/hooks';
 import { ErrorBanner, KeyValueList, MarkdownView } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
-import { CATEGORY_LABEL, CONFIDENCE_META, errorProp } from './helpers';
+import { categoryLabel, confidenceMeta, errorProp } from './helpers';
 
 const { Text, Paragraph } = Typography;
 
 function ConfidenceTag({ value }) {
-    const meta = CONFIDENCE_META[String(value || '').toLowerCase()] || { label: value || '—', color: 'grey' };
+    const meta = confidenceMeta(value, t);
     return <Tag size="small" color={meta.color}>{meta.label}</Tag>;
 }
 
@@ -46,7 +46,7 @@ export default function FactDetailSheet({ projectId, factKey, visible, canWrite,
                         <Text strong>{fact.fact_key}</Text>
                         <div className="project-graph-side-tags">
                             <Tag size="small" color="cyan" type="light">
-                                {CATEGORY_LABEL[String(fact.category || '').toLowerCase()] || fact.category || '—'}
+                                {categoryLabel(fact.category, t)}
                             </Tag>
                             <ConfidenceTag value={fact.confidence} />
                             {fact.pinned ? <Tag size="small" color="blue" type="light">{t('projects.pinned', null, '置顶')}</Tag> : null}

@@ -169,7 +169,7 @@ export default function FactsPanel({
                                 theme="borderless"
                                 onClick={() => navigate(`/chat?conversation=${encodeURIComponent(record.source_conversation_id)}`)}
                             >
-                                会话
+                                {t('projects.openConversation', null, '会话')}
                             </Button>
                         ) : null}
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => onEditFact?.(record.fact_key)}>

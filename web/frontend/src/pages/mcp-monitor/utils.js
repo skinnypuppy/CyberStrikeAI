@@ -15,15 +15,15 @@ const STATUS_KEY = {
 };
 
 const STATUS_FALLBACK = {
-    pending: '等待中',
-    queued: '排队中',
-    running: '执行中',
-    completed: '已完成',
-    failed: '失败',
-    blocked: '已拦截',
-    cancelled: '已终止',
-    hard_timeout: '执行超时',
-    orphaned: '孤儿任务'
+    pending: { key: 'mcpMonitor.statusPendingText', fallback: '等待中' },
+    queued: { key: 'mcpMonitor.statusQueuedText', fallback: '排队中' },
+    running: { key: 'mcpMonitor.statusRunningText', fallback: '执行中' },
+    completed: { key: 'mcpMonitor.statusCompletedText', fallback: '已完成' },
+    failed: { key: 'mcpMonitor.statusFailedText', fallback: '失败' },
+    blocked: { key: 'mcpMonitor.statusBlockedText', fallback: '已拦截' },
+    cancelled: { key: 'mcpMonitor.statusCancelledText', fallback: '已终止' },
+    hard_timeout: { key: 'mcpMonitor.statusHardTimeoutText', fallback: '执行超时' },
+    orphaned: { key: 'mcpMonitor.statusOrphanedText', fallback: '孤儿任务' }
 };
 
 const STATUS_TAG_COLOR = {
@@ -82,9 +82,9 @@ export function formatDurationMs(ms) {
     if (value < 60_000) return `${(value / 1000).toFixed(2)} s`;
     const minutes = Math.floor(value / 60_000);
     const seconds = Math.round((value % 60_000) / 1000);
-    if (minutes < 60) return `${minutes} 分 ${seconds} 秒`;
+    if (minutes < 60) return latestT('common.minutesSeconds', { m: minutes, s: seconds }, `${minutes} 分 ${seconds} 秒`);
     const hours = Math.floor(minutes / 60);
-    return `${hours} 小时 ${minutes % 60} 分`;
+    return `${latestT('tasks.durationHours', { n: hours }, `${hours} 小时`)} ${latestT('tasks.durationMinutes', { n: minutes % 60 }, `${minutes % 60} 分`)}`;
 }
 
 /** 成功率的分子排除被拦截调用（拦截既非成功也非执行失败）。 */
@@ -128,5 +128,5 @@ export function formatBucketTooltip(point, t) {
         total: point?.total || 0,
         failed: point?.failed || 0,
         blocked: point?.blocked || 0
-    }, `${time} 总调用 ${point?.total || 0}，失败 ${point?.failed || 0}，拦截 ${point?.blocked || 0}`);
+    }, `${time} ${latestT('mcpMonitor.tooltipTotals', { total: point?.total || 0, failed: point?.failed || 0, blocked: point?.blocked || 0 }, `总调用 ${point?.total || 0}，失败 ${point?.failed || 0}，拦截 ${point?.blocked || 0}`)}`);
 }

@@ -1,19 +1,24 @@
 /** HITL 页共用：决策/审批方映射、载荷解析、审批时效文案。 */
 import { formatDateTime } from '../../lib/format';
+import { latestT } from '../../lib/i18n';
+
+const resolve = (item, t) => (t ? t(item.key, null, item.fallback) : item.fallback);
 
 export const HITL_MODES = [
-    { value: 'off', label: '关闭', hint: '不拦截工具调用' },
-    { value: 'approval', label: '审批模式', hint: '只裁决通过/拒绝' },
-    { value: 'review_edit', label: '审查编辑模式', hint: '可收窄参数后放行' }
+    { value: 'off', key: 'hitl.modeOff', fallback: '关闭', hintKey: 'hitl.modeOffHint', hintFallback: '不拦截工具调用' },
+    { value: 'approval', key: 'hitl.modeApproval', fallback: '审批模式', hintKey: 'hitl.modeApprovalHint', hintFallback: '只裁决通过/拒绝' },
+    { value: 'review_edit', key: 'hitl.modeReviewEdit', fallback: '审查编辑模式', hintKey: 'hitl.modeReviewEditHint', hintFallback: '可收窄参数后放行' }
 ];
 
-const DECISION_LABEL = { approve: '通过', reject: '拒绝' };
+export function hitlModeOptions(t) { return HITL_MODES.map(item => ({ value: item.value, label: resolve(item, t), hint: resolve({ key: item.hintKey, fallback: item.hintFallback }, t) })); }
+
+const DECISION_LABEL = { approve: { key: 'hitl.decisionApprove', fallback: '通过' }, reject: { key: 'hitl.decisionReject', fallback: '拒绝' } };
 const DECISION_COLOR = { approve: 'green', reject: 'red' };
 const DECIDED_BY_LABEL = {
-    human: '人工',
-    audit_agent: '审计 Agent',
-    system: '系统',
-    manual: '手动录入'
+    human: { key: 'hitl.reviewerHuman', fallback: '人工' },
+    audit_agent: { key: 'hitl.reviewerAuditAgent', fallback: '审计 Agent' },
+    system: { key: 'hitl.reviewerSystem', fallback: '系统' },
+    manual: { key: 'hitl.reviewerManual', fallback: '手动录入' }
 };
 
 export function normalizeMode(mode) {
@@ -22,41 +27,45 @@ export function normalizeMode(mode) {
     return ['off', 'approval', 'review_edit'].includes(value) ? value : 'off';
 }
 
-export function modeLabel(mode) {
-    const value = normalizeMode(mode);
-    const found = HITL_MODES.find(item => item.value === value);
-    return found ? found.label : value;
+export function modeLabel(mode, t) {
+    const item = HITL_MODES.find(item => item.value === normalizeMode(mode));
+    return item ? resolve(item, t) : (mode || '—');
 }
+
 
 export function reviewerValue(reviewer) {
     const value = String(reviewer || '').trim().toLowerCase();
     return value === 'audit_agent' || value === 'agent' || value === 'ai' ? 'audit_agent' : 'human';
 }
 
-export function reviewerLabel(reviewer) {
-    return reviewerValue(reviewer) === 'audit_agent' ? '审计 Agent' : '人工审批';
+export function reviewerLabel(reviewer, t) {
+    const tt = t || latestT;
+    return reviewerValue(reviewer) === 'audit_agent' ? tt('hitl.reviewerAuditAgentLine', null, '审计 Agent 审批') : tt('hitl.reviewerHumanLine', null, '人工审批');
 }
 
-export function decisionLabel(decision) {
+export function decisionLabel(decision, t) {
     const value = String(decision || '').trim().toLowerCase();
-    return DECISION_LABEL[value] || value || '—';
+    const item = DECISION_LABEL[value];
+    return item ? resolve(item, t) : (value || '—');
 }
 
 export function decisionColor(decision) {
     return DECISION_COLOR[String(decision || '').toLowerCase()] || 'grey';
 }
 
-export function decidedByLabel(value) {
+export function decidedByLabel(value, t) {
     const key = String(value || '').trim().toLowerCase();
-    return DECIDED_BY_LABEL[key] || value || '—';
+    const item = DECIDED_BY_LABEL[key];
+    return item ? resolve(item, t) : (value || '—');
 }
 
-export function decisionStatusLabel(status) {
+export function decisionStatusLabel(status, t) {
+    const tt = t || latestT;
     const key = String(status || '').trim().toLowerCase();
-    if (key === 'pending') return '待审批';
-    if (key === 'decided') return '已裁决';
-    if (key === 'timeout') return '超时自动拒绝';
-    if (key === 'cancelled') return '已取消';
+    if (key === 'pending') return tt('hitl.statusPendingLabel', null, '待审批');
+    if (key === 'decided') return tt('hitl.statusDecidedLabel', null, '已裁决');
+    if (key === 'timeout') return tt('hitl.statusTimeoutLabel', null, '超时自动拒绝');
+    if (key === 'cancelled') return tt('hitl.statusCancelledLabel', null, '已取消');
     return status || '—';
 }
 
@@ -91,10 +100,10 @@ export function payloadArguments(payload) {
 export function contextBlocks(payload) {
     if (!payload || typeof payload !== 'object') return [];
     return [
-        { key: 'userMessage', label: '用户消息', value: payload.userMessage },
-        { key: 'thinking', label: '思考', value: payload.thinking },
-        { key: 'reasoningChain', label: '推理链', value: payload.reasoningChain },
-        { key: 'planning', label: '计划', value: payload.planning }
+        { key: 'userMessage', keyName: 'hitl.ctxUserMessage', fallbackName: '用户消息', value: payload.userMessage },
+        { key: 'thinking', keyName: 'hitl.ctxThinking', fallbackName: '思考', value: payload.thinking },
+        { key: 'reasoningChain', keyName: 'hitl.ctxReasoningChain', fallbackName: '推理链', value: payload.reasoningChain },
+        { key: 'planning', keyName: 'hitl.ctxPlanning', fallbackName: '计划', value: payload.planning }
     ].filter(item => String(item.value || '').trim());
 }
 
@@ -110,13 +119,13 @@ export function approvalDeadlineText(payload) {
     const approval = payload?.hitlApproval;
     if (!approval || typeof approval !== 'object') return '';
     const timeoutSeconds = Number(approval.timeoutSeconds) || 0;
-    if (timeoutSeconds <= 0) return '无超时限制';
+    if (timeoutSeconds <= 0) return latestT('hitl.noTimeout', null, '无超时限制');
     const expiresAt = approval.expiresAt ? new Date(approval.expiresAt) : null;
     if (expiresAt && Number.isFinite(expiresAt.getTime())) {
-        if (expiresAt.getTime() <= Date.now()) return `已于 ${formatDateTime(expiresAt)} 到期`;
-        return `${formatDateTime(expiresAt)} 截止`;
+        if (expiresAt.getTime() <= Date.now()) return latestT('hitl.expiredAt', { time: formatDateTime(expiresAt) }, `已于 ${formatDateTime(expiresAt)} 到期`);
+            return latestT('hitl.deadlineAt', { time: formatDateTime(expiresAt) }, `${formatDateTime(expiresAt)} 截止`);
     }
-    return `${timeoutSeconds} 秒内需裁决`;
+    return latestT('hitl.urgentWithin', { n: timeoutSeconds }, `${timeoutSeconds} 秒内需裁决`);
 }
 
 export function formatHitlTime(value) {
@@ -133,8 +142,8 @@ export function parseToolTokens(text) {
 
 export function summarizePayload(payload) {
     const parts = [];
-    if (payload?.userMessage) parts.push('用户消息');
-    if (payload?.thinking) parts.push('思考');
-    if (payload?.executionResult) parts.push('执行结果');
+    if (payload?.userMessage) parts.push(latestT('hitl.ctxUserMessage', null, '用户消息'));
+    if (payload?.thinking) parts.push(latestT('hitl.ctxThinking', null, '思考'));
+    if (payload?.executionResult) parts.push(latestT('hitl.fieldExecutionResultShort', null, '执行结果'));
     return parts.length ? parts.join(' · ') : '—';
 }

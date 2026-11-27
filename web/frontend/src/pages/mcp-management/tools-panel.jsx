@@ -105,7 +105,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
             render: value => <span className="mcp-management-mono mcp-management-tool-name">{value}</span>
         },
         {
-            title: '来源',
+            title: t('mcpManagement.colSource', null, '来源'),
             dataIndex: 'is_external',
             width: 180,
             render: (value, record) => (
@@ -160,11 +160,11 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
             extra={(
                 <Space spacing={8}>
                     {dirtyKeys.length > 0 && (
-                        <Tag size="small" color="amber">{`未保存 ${dirtyKeys.length} 项`}</Tag>
+                        <Tag size="small" color="amber">{t('mcpManagement.unsavedTag', { count: dirtyKeys.length }, `未保存 ${dirtyKeys.length} 项`)}</Tag>
                     )}
                     {dirtyKeys.length > 0 && (
                         <Button size="small" theme="borderless" onClick={resetDrafts} disabled={saving}>
-                            放弃修改
+                            {t('mcpManagement.discardChanges', null, '放弃修改')}
                         </Button>
                     )}
                     <Button size="small" icon={<IconRefresh />} theme="borderless" onClick={() => list.reload()} loading={list.loading}>
@@ -211,7 +211,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
                             checked={includeExternal}
                             onChange={event => { setIncludeExternal(event.target.checked); setPage(1); }}
                         >
-                            包含外部 MCP 工具
+                            {t('mcpManagement.includeExternal', null, '包含外部 MCP 工具')}
                         </Checkbox>
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => setAllOnPage(true)}>
                             {t('mcp.selectAll', null, '全选')}
@@ -223,7 +223,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
                 )}
             />
             <p className="mcp-management-hint">
-                保存只提交本次改动的工具项；应用后由后端重新注册 MCP 工具。直接注册（未写入 config.yaml）的工具切换不会落盘。
+                {t('mcpManagement.toolsNote', null, '保存只提交本次改动的工具项；应用后由后端重新注册 MCP 工具。直接注册（未写入 config.yaml）的工具切换不会落盘。')}
             </p>
         </SectionCard>
     );

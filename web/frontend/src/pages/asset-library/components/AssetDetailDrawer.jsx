@@ -50,8 +50,8 @@ export default function AssetDetailDrawer({ asset, visible, onClose, onEdit, onD
         { label: t('assets.project', null, '所属项目'), value: asset.project_name || asset.project_id || '—' },
         { label: t('assets.status', null, '状态'), value: <AssetStatusTag status={asset.status} /> },
         { label: t('assets.riskLevel', null, '风险等级'), value: <RiskTag asset={asset} /> },
-        { label: t('assets.environment', null, '环境'), value: environmentLabel(asset.environment) || '—' },
-        { label: t('assets.criticality', null, '重要性'), value: criticalityLabel(asset.criticality) || '—' },
+        { label: t('assets.environment', null, '环境'), value: environmentLabel(asset.environment, t) || '—' },
+        { label: t('assets.criticality', null, '重要性'), value: criticalityLabel(asset.criticality, t) || '—' },
         {
             label: t('assets.location', null, '地区'),
             value: [asset.country, asset.province, asset.city].filter(Boolean).join(' / ') || '—'
@@ -70,9 +70,9 @@ export default function AssetDetailDrawer({ asset, visible, onClose, onEdit, onD
         { label: t('assets.firstSeen', null, '首次发现'), value: formatDateTime(asset.first_seen_at) },
         { label: t('assets.lastSeen', null, '最近发现'), value: formatDateTime(asset.last_seen_at) },
         { label: t('assets.lastScan', null, '上次扫描'), value: formatDateTime(asset.last_scan_at) },
-        { label: '创建时间', value: formatDateTime(asset.created_at) },
-        { label: '更新时间', value: formatDateTime(asset.updated_at) },
-        { label: '资产 ID', value: <Text copyable={{ content: asset.id }} size="small">{asset.id}</Text> }
+        { label: t('knowledgeManage.createdAt', null, '创建时间'), value: formatDateTime(asset.created_at) },
+        { label: t('knowledgeManage.columnUpdated', null, '更新时间'), value: formatDateTime(asset.updated_at) },
+        { label: t('assets.detailAssetId', null, '资产 ID'), value: <Text copyable={{ content: asset.id }} size="small">{asset.id}</Text> }
     ];
 
     return (
@@ -108,16 +108,16 @@ export default function AssetDetailDrawer({ asset, visible, onClose, onEdit, onD
                     <Text type="tertiary" size="small">
                         {t('assets.relatedVulnerabilities', null, '相关漏洞')}：
                         {Number(asset.vulnerability_count || 0)}
-                        {asset.risk_level ? `（${riskLabel(asset.risk_level)}）` : ''}
+                        {asset.risk_level ? `（${riskLabel(asset.risk_level, t)}）` : ''}
                     </Text>
                 </Space>
             </div>
             <Divider margin="12px" />
             <KeyValueList items={items} columns={2} />
             <Divider margin="12px" />
-            <Text strong>项目事实</Text>
+            <Text strong>{t('assets.projectFacts', null, '项目事实')}</Text>
             {facts.length === 0 ? (
-                <Text type="tertiary" size="small">还没有关联到这条资产的项目事实。</Text>
+                <Text type="tertiary" size="small">{t('assets.noProjectFacts', null, '还没有关联到这条资产的项目事实。')}</Text>
             ) : facts.map(fact => (
                 <div key={fact.id} className="asset-library-detail-target">
                     <Text>{fact.summary || fact.fact_key}</Text>
@@ -128,12 +128,12 @@ export default function AssetDetailDrawer({ asset, visible, onClose, onEdit, onD
                                 theme="borderless"
                                 onClick={() => navigate(`/chat?conversation=${encodeURIComponent(fact.source_conversation_id)}`)}
                             >
-                                打开来源会话
+                                {t('assets.openSourceConversation', null, '打开来源会话')}
                             </Button>
                         ) : null}
                         {fact.project_id ? (
                             <Button size="small" theme="borderless" onClick={() => navigate(`/projects/${fact.project_id}?tab=facts`)}>
-                                项目事实
+                                {t('assets.projectFacts', null, '项目事实')}
                             </Button>
                         ) : null}
                     </Space>

@@ -2,8 +2,9 @@
  * 资产 CSV/JSON 导入解析与 CSV 导出。
  * 旧版支持 .xlsx/.csv；新前端不引入表格库，改为 CSV/JSON 文本与文件上传统一解析。
  */
+import { latestT } from '../../../lib/i18n';
 import {
-    CRITICALITY_LABELS, ENVIRONMENT_LABELS, EXPORT_COLUMNS, IMPORT_COLUMNS,
+    CRITICALITY_LABELS, ENVIRONMENT_LABELS, exportColumns, IMPORT_COLUMNS,
     IMPORT_HEADER_ALIASES, MAX_IMPORT_ROWS, STATUS_LABELS,
     criticalityLabel, environmentLabel, riskLabel, statusLabel
 } from './assetConstants';
@@ -75,12 +76,12 @@ export function parseCsv(text) {
     return rows.filter(columns => columns.some(value => String(value ?? '').trim() !== ''));
 }
 
-function localizedEnum(value, labels, fallback = '') {
+function localizedEnum(value, labels, fallback = '', t) {
     const raw = String(value ?? '').trim();
     if (!raw) return fallback;
     const lower = raw.toLowerCase();
     if (labels[lower]) return lower;
-    const matched = Object.entries(labels).find(([, label]) => label === raw);
+    const matched = Object.entries(labels).find(([, item]) => item.fallback === raw || (t ? t(item.key, null, item.fallback) : item.fallback) === raw);
     return matched ? matched[0] : null;
 }
 
@@ -90,14 +91,14 @@ function resolveProject(value, projects) {
     const lower = raw.toLowerCase();
     const project = (projects || []).find(item => String(item.id).toLowerCase() === lower
         || String(item.name || '').trim().toLowerCase() === lower);
-    if (!project) return { projectId: '', projectName: '', error: `项目不存在或无权访问：${raw}` };
+    if (!project) return { projectId: '', projectName: '', error: latestT('assets.importProjectNotFound', { name: raw }, `项目不存在或无权访问：${raw}`) };
     return { projectId: project.id, projectName: project.name, error: '' };
 }
 
 function buildRecord(values, rowNumber, { projects, projectId, source }) {
     const fail = message => ({ rowNumber, values, asset: null, error: message });
     const target = values.target || values.host || values.domain || values.ip || '';
-    if (!target) return fail('缺少目标地址');
+    if (!target) return fail(latestT('assets.importTargetRequired', null, '缺少目标地址'));
     let parsed;
     try {
         parsed = parseAssetTarget(target);
@@ -106,26 +107,26 @@ function buildRecord(values, rowNumber, { projects, projectId, source }) {
     }
     const rawPort = String(values.port ?? '').trim();
     const port = rawPort === '' ? Number(parsed.port || 0) : Number(rawPort);
-    if (!Number.isInteger(port) || port < 0 || port > 65535) return fail('端口必须在 0–65535 之间');
+    if (!Number.isInteger(port) || port < 0 || port > 65535) return fail(latestT('assets.importPortInvalid', null, '端口必须在 0–65535 之间'));
     const ip = String(values.ip || parsed.ip || '').trim().toLowerCase();
-    if (ip && !isIPv4(ip) && !isIPv6(ip)) return fail('IP 地址格式无效');
+    if (ip && !isIPv4(ip) && !isIPv6(ip)) return fail(latestT('assets.importIpInvalid', null, 'IP 地址格式无效'));
     const rawDomain = String(values.domain || parsed.domain || '').trim();
     const domain = rawDomain ? normalizeDomain(rawDomain) : '';
-    if (rawDomain && !domain) return fail('域名格式无效');
+    if (rawDomain && !domain) return fail(latestT('assets.importDomainInvalid', null, '域名格式无效'));
     const protocol = String(values.protocol || parsed.protocol || '').trim().toLowerCase();
-    if (protocol && !/^[a-z][a-z0-9+.-]{0,31}$/.test(protocol)) return fail('协议格式无效');
-    const status = localizedEnum(values.status, STATUS_LABELS, 'active');
-    if (!status) return fail('状态仅支持 active 或 inactive');
-    const environment = localizedEnum(values.environment, ENVIRONMENT_LABELS, '');
-    if (environment === null) return fail('环境值无效');
-    const criticality = localizedEnum(values.criticality, CRITICALITY_LABELS, '');
-    if (criticality === null) return fail('重要性值无效');
+    if (protocol && !/^[a-z][a-z0-9+.-]{0,31}$/.test(protocol)) return fail(latestT('assets.importProtocolInvalid', null, '协议格式无效'));
+    const status = localizedEnum(values.status, STATUS_LABELS, 'active', latestT);
+    if (!status) return fail(latestT('assets.importStatusInvalid', null, '状态仅支持 active 或 inactive'));
+    const environment = localizedEnum(values.environment, ENVIRONMENT_LABELS, '', latestT);
+    if (environment === null) return fail(latestT('assets.importEnvironmentInvalid', null, '环境值无效'));
+    const criticality = localizedEnum(values.criticality, CRITICALITY_LABELS, '', latestT);
+    if (criticality === null) return fail(latestT('assets.importCriticalityInvalid', null, '重要性值无效'));
     const project = resolveProject(values.project || projectId, projects);
     if (project.error) return fail(project.error);
-    if (projectId !== undefined && project.projectId !== projectId) return fail('该行的项目与当前资产范围不一致');
+    if (projectId !== undefined && project.projectId !== projectId) return fail(latestT('assets.importProjectMismatch', null, '该行的项目与当前资产范围不一致'));
     const tags = splitTags(values.tags);
-    if (tags.length > 30) return fail('标签最多 30 个');
-    if (tags.some(tag => Array.from(tag).length > 64)) return fail('单个标签最多 64 个字符');
+    if (tags.length > 30) return fail(latestT('assets.importTooManyTags', null, '标签最多 30 个'));
+    if (tags.some(tag => Array.from(tag).length > 64)) return fail(latestT('assets.importTagTooLong', null, '单个标签最多 64 个字符'));
     const asset = {
         host: String(values.host || parsed.host || '').trim(),
         ip,
@@ -149,7 +150,7 @@ function buildRecord(values, rowNumber, { projects, projectId, source }) {
     };
     const oversized = Object.keys(FIELD_LIMITS)
         .find(key => Array.from(String(asset[key] || '')).length > FIELD_LIMITS[key]);
-    if (oversized) return fail(`字段 ${oversized} 内容过长`);
+    if (oversized) return fail(latestT('assets.importFieldTooLong', { field: oversized }, `字段 ${oversized} 内容过长`));
     const invalid = validateAssetPayload(asset);
     if (invalid) return fail(invalid);
     return { rowNumber, values, asset, projectName: project.projectName, error: '' };
@@ -161,7 +162,7 @@ function markDuplicates(records) {
         if (record.error || !record.asset) return record;
         const key = assetDedupKey(record.asset);
         if (seen.has(key)) {
-            return { ...record, error: `与第 ${seen.get(key)} 行重复` };
+            return { ...record, error: latestT('assets.importDuplicateRow', { row: seen.get(key) }, `与第 ${seen.get(key)} 行重复`) };
         }
         seen.set(key, record.rowNumber);
         return record;
@@ -171,11 +172,11 @@ function markDuplicates(records) {
 /** CSV 文本 → 导入行（含逐行校验）。 */
 export function recordsFromCsv(text, options = {}) {
     const matrix = parseCsv(text);
-    if (matrix.length < 2) throw new Error('文件中没有可导入的数据');
+    if (matrix.length < 2) throw new Error(latestT('assets.importNoData', null, '文件中没有可导入的数据'));
     const headers = matrix[0].map(columnForHeader);
-    if (!headers.some(Boolean)) throw new Error('未识别到模板字段，请检查表头');
+    if (!headers.some(Boolean)) throw new Error(latestT('assets.importUnknownHeaders', null, '未识别到模板字段，请检查表头'));
     const dataRows = matrix.slice(1);
-    if (dataRows.length > MAX_IMPORT_ROWS) throw new Error(`数据不能超过 ${MAX_IMPORT_ROWS} 行`);
+    if (dataRows.length > MAX_IMPORT_ROWS) throw new Error(latestT('assets.importTooManyRows', { max: MAX_IMPORT_ROWS }, `数据不能超过 ${MAX_IMPORT_ROWS} 行`));
     const records = dataRows.map((row, index) => {
         const values = {};
         headers.forEach((column, columnIndex) => {
@@ -192,12 +193,12 @@ export function recordsFromJson(text, options = {}) {
     try {
         parsed = JSON.parse(String(text ?? ''));
     } catch (error) {
-        throw new Error('JSON 解析失败：' + error.message);
+        throw new Error(latestT('assets.importJsonFailed', { message: error.message }, 'JSON 解析失败：' + error.message));
     }
     const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.assets) ? parsed.assets : [parsed]);
     const items = list.filter(item => item && typeof item === 'object');
-    if (!items.length) throw new Error('文件中没有可导入的数据');
-    if (items.length > MAX_IMPORT_ROWS) throw new Error(`数据不能超过 ${MAX_IMPORT_ROWS} 行`);
+    if (!items.length) throw new Error(latestT('assets.importNoData', null, '文件中没有可导入的数据'));
+    if (items.length > MAX_IMPORT_ROWS) throw new Error(latestT('assets.importTooManyRows', { max: MAX_IMPORT_ROWS }, `数据不能超过 ${MAX_IMPORT_ROWS} 行`));
     const records = items.map((item, index) => {
         const values = {
             target: item.target || item.host || item.domain || item.ip || '',
@@ -228,18 +229,19 @@ function exportValue(asset, key) {
     if (key === 'target') return assetTargetLabel(asset);
     if (key === 'project') return asset.project_name || asset.project_id || '';
     if (key === 'tags') return (asset.tags || []).join(',');
-    if (key === 'status') return statusLabel(asset.status);
-    if (key === 'environment') return environmentLabel(asset.environment);
-    if (key === 'criticality') return criticalityLabel(asset.criticality);
-    if (key === 'risk_level') return riskLabel(asset.risk_level);
+    if (key === 'status') return statusLabel(asset.status, latestT);
+    if (key === 'environment') return environmentLabel(asset.environment, latestT);
+    if (key === 'criticality') return criticalityLabel(asset.criticality, latestT);
+    if (key === 'risk_level') return riskLabel(asset.risk_level, latestT);
     if (key === 'vulnerability_count') return Number(asset.vulnerability_count || 0);
     return asset[key] ?? '';
 }
 
 export function assetsToCsv(assets) {
-    const rows = [EXPORT_COLUMNS.map(([, label]) => csvCell(label)).join(',')];
+    const columns = exportColumns(latestT);
+    const rows = [columns.map(([, label]) => csvCell(label)).join(',')];
     (assets || []).forEach(asset => {
-        rows.push(EXPORT_COLUMNS.map(([key]) => csvCell(exportValue(asset, key))).join(','));
+        rows.push(columns.map(([key]) => csvCell(exportValue(asset, key))).join(','));
     });
     return `\uFEFF${rows.join('\r\n')}`;
 }

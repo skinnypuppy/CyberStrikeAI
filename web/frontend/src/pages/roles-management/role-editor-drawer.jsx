@@ -5,6 +5,7 @@ import {
 import { IconSearch } from '@douyinfe/semi-icons';
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
+import { useT } from '../../lib/i18n';
 import { useDebounced } from '../../components/hooks';
 import { Drawer, toastError, toastSuccess } from '../../components/ui';
 
@@ -50,6 +51,7 @@ function normalizeTools(list) {
 const TOOL_PAGE_SIZE = 20;
 
 export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
+    const t = useT();
     const { hasPermission } = useAuth();
     const canReadTools = hasPermission('mcp:read') || hasPermission('config:read');
     const canReadWorkflows = hasPermission('workflow:read');
@@ -195,7 +197,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
     const handleSave = async () => {
         const trimmedName = name.trim();
         if (!trimmedName) {
-            setNameError('请输入角色名称');
+            setNameError(t('roles.nameRequired', null, '请输入角色名称'));
             return;
         }
         setNameError('');
@@ -230,10 +232,10 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
             } else {
                 await api.post('/roles', payload);
             }
-            toastSuccess('角色已保存');
+            toastSuccess(t('rbac.roleSaved', null, '角色已保存'));
             onSaved?.();
         } catch (error) {
-            toastError(error, '保存角色失败');
+            toastError(error, t('rbac.roleSaveFailed', null, '保存角色失败'));
         } finally {
             setSaving(false);
         }
@@ -243,11 +245,11 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
 
     return (
         <Drawer
-            title={isEdit ? `编辑角色：${role.name}` : '新建角色'}
+            title={isEdit ? t('roles.editNamed', { name: role.name }, `编辑角色：${role.name}`) : t('rbac.createRole', null, '新建角色')}
             visible={visible}
             onCancel={onCancel}
             onOk={handleSave}
-            okText="保存"
+            okText={t('common.save', null, '保存')}
             confirmLoading={saving}
             width={760}
         >
@@ -255,7 +257,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                 <div className="cs-role-editor-grid">
                     <div className="cs-role-field">
                         <label className="cs-role-field-label" htmlFor="cs-role-name-input">
-                            <span className="cs-role-field-required">角色名称</span>
+                            <span className="cs-role-field-required">{t('rbac.roleName', null, '角色名称')}</span>
                         </label>
                         <Input
                             id="cs-role-name-input"
@@ -265,51 +267,51 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                 if (nameError) setNameError('');
                             }}
                             disabled={isDefaultRole}
-                            placeholder="例如：Web应用扫描"
+                            placeholder={t('roles.namePlaceholder', null, '例如：Web应用扫描')}
                             validateStatus={nameError ? 'error' : 'default'}
                         />
                         {nameError && <Text type="danger" size="small">{nameError}</Text>}
-                        {isDefaultRole && <span className="cs-role-field-hint">默认角色名称不可修改。</span>}
+                        {isDefaultRole && <span className="cs-role-field-hint">{t('roles.defaultNameLocked', null, '默认角色名称不可修改。')}</span>}
                     </div>
 
                     <div className="cs-role-field">
-                        <label className="cs-role-field-label" htmlFor="cs-role-icon-input">角色图标</label>
+                        <label className="cs-role-field-label" htmlFor="cs-role-icon-input">{t('roles.iconLabel', null, '角色图标')}</label>
                         <div className="cs-role-icon-input-row">
                             <span className="cs-role-icon-badge" aria-hidden="true">{previewIcon}</span>
                             <Input
                                 id="cs-role-icon-input"
                                 value={icon}
                                 onChange={setIcon}
-                                placeholder="Emoji，如 🔍"
+                                placeholder={t('roles.iconPlaceholder', null, 'Emoji，如 🔍')}
                             />
                         </div>
                     </div>
                 </div>
 
                 <div className="cs-role-field">
-                    <label className="cs-role-field-label" htmlFor="cs-role-desc-input">角色描述</label>
+                    <label className="cs-role-field-label" htmlFor="cs-role-desc-input">{t('roles.descLabel', null, '角色描述')}</label>
                     <Input
                         id="cs-role-desc-input"
                         value={description}
                         onChange={setDescription}
-                        placeholder="简要说明该角色的职责与适用场景"
+                        placeholder={t('roles.descPlaceholder', null, '简要说明该角色的职责与适用场景')}
                     />
                 </div>
 
                 <div className="cs-role-field">
-                    <label className="cs-role-field-label" htmlFor="cs-role-prompt-input">用户提示词</label>
+                    <label className="cs-role-field-label" htmlFor="cs-role-prompt-input">{t('roles.promptLabel', null, '用户提示词')}</label>
                     <TextArea
                         id="cs-role-prompt-input"
                         value={userPrompt}
                         onChange={setUserPrompt}
                         autosize={{ minRows: 5, maxRows: 14 }}
-                        placeholder="追加到用户消息前的角色提示词（留空则不额外追加）"
+                        placeholder={t('roles.promptPlaceholder', null, '追加到用户消息前的角色提示词（留空则不额外追加）')}
                     />
                 </div>
 
                 <div className="cs-role-editor-workflow-grid">
                     <div className="cs-role-field">
-                        <span className="cs-role-field-label">绑定工作流</span>
+                        <span className="cs-role-field-label">{t('roles.bindWorkflow', null, '绑定工作流')}</span>
                         {canReadWorkflows ? (
                             <Select
                                 value={workflowId || undefined}
@@ -322,27 +324,27 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                 loading={workflowsLoading}
                                 filter
                                 showClear
-                                placeholder="不绑定工作流"
+                                placeholder={t('roles.noWorkflow', null, '不绑定工作流')}
                                 style={{ width: '100%' }}
                             />
                         ) : (
                             <Input
                                 value={workflowId}
                                 onChange={setWorkflowId}
-                                placeholder="不绑定工作流（缺少 workflow:read 权限，可手动输入 ID 或留空）"
+                                placeholder={t('roles.noWorkflowNoPerm', null, '不绑定工作流（缺少 workflow:read 权限，可手动输入 ID 或留空）')}
                             />
                         )}
                     </div>
 
                     <div className="cs-role-field">
-                        <span className="cs-role-field-label">工作流策略</span>
+                        <span className="cs-role-field-label">{t('roles.workflowPolicy', null, '工作流策略')}</span>
                         <Select
                             value={workflowPolicy || 'auto'}
                             onChange={val => setWorkflowPolicy(val || 'auto')}
                             disabled={!workflowId}
                             optionList={[
-                                { value: 'auto', label: '自动触发（默认）' },
-                                { value: 'off', label: '关闭自动触发' }
+                                { value: 'auto', label: t('roles.policyAuto', null, '自动触发（默认）') },
+                                { value: 'off', label: t('roles.policyOff', null, '关闭自动触发') }
                             ]}
                             style={{ width: '100%' }}
                         />
@@ -350,34 +352,34 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                 </div>
 
                 <div className="cs-role-field">
-                    <span className="cs-role-field-label">关联工具</span>
+                    <span className="cs-role-field-label">{t('roles.linkedTools', null, '关联工具')}</span>
                     {isDefaultRole ? (
                         <Banner
                             type="info"
                             fullMode={false}
                             closeIcon={null}
-                            title="默认角色使用所有工具"
-                            description="默认角色会自动使用 MCP 管理中启用的所有工具，无需单独配置。"
+                            title={t('roles.defaultAllToolsTitle', null, '默认角色使用所有工具')}
+                            description={t('roles.defaultAllToolsDesc', null, '默认角色会自动使用 MCP 管理中启用的所有工具，无需单独配置。')}
                         />
                     ) : canReadTools ? (
                         <div className="cs-role-tools-panel">
                             <div className="cs-role-tools-header">
                                 <Space wrap>
                                     {selectedTools.length > 0 ? (
-                                        <Tag color="blue">已勾选 {selectedTools.length} 个工具</Tag>
+                                        <Tag color="blue">{t('roles.selectedToolsTag', { n: selectedTools.length }, `已勾选 ${selectedTools.length} 个工具`)}</Tag>
                                     ) : (
-                                        <Tag color="grey">未限制（默认使用全部已启用工具）</Tag>
+                                        <Tag color="grey">{t('roles.unlimitedToolsTag', null, '未限制（默认使用全部已启用工具）')}</Tag>
                                     )}
                                 </Space>
                                 {selectedTools.length > 0 && (
                                     <Button size="small" theme="borderless" type="danger" onClick={() => setSelectedTools([])}>
-                                        清空（使用全部）
+                                        {t('roles.clearTools', null, '清空（使用全部）')}
                                     </Button>
                                 )}
                             </div>
 
                             {selectedTools.length > 0 && (
-                                <div className="cs-role-tools-selected" aria-label="已勾选工具列表">
+                                <div className="cs-role-tools-selected" aria-label={t('roles.selectedToolsAria', null, '已勾选工具列表')}>
                                     {selectedTools.map(toolKey => (
                                         <Tag
                                             key={toolKey}
@@ -396,7 +398,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                     prefix={<IconSearch />}
                                     value={toolSearch}
                                     onChange={setToolSearch}
-                                    placeholder="搜索工具名称或描述"
+                                    placeholder={t('skillsManage.searchPlaceholder', null, '搜索工具名称或描述')}
                                     showClear
                                     style={{ width: 240 }}
                                 />
@@ -407,13 +409,13 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                         value={toolScope}
                                         onChange={e => setToolScope(e.target.value)}
                                     >
-                                        <Radio value="all">全部工具</Radio>
-                                        <Radio value="selected">仅已勾选 ({selectedTools.length})</Radio>
+                                        <Radio value="all">{t('roles.allTools', null, '全部工具')}</Radio>
+                                        <Radio value="selected">{t('roles.selectedOnly', null, '仅已勾选')} ({selectedTools.length})</Radio>
                                     </RadioGroup>
                                     {toolScope === 'all' && toolList.length > 0 && (
                                         <>
-                                            <Button size="small" onClick={selectCurrentPage}>全选本页</Button>
-                                            <Button size="small" onClick={deselectCurrentPage}>取消本页</Button>
+                                            <Button size="small" onClick={selectCurrentPage}>{t('roles.selectPage', null, '全选本页')}</Button>
+                                            <Button size="small" onClick={deselectCurrentPage}>{t('roles.deselectPage', null, '取消本页')}</Button>
                                         </>
                                     )}
                                 </Space>
@@ -426,13 +428,13 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                             type="warning"
                                             fullMode={false}
                                             closeIcon={null}
-                                            description="加载工具列表失败，请稍后重试。"
+                                            description={t('roles.toolsLoadFailed', null, '加载工具列表失败，请稍后重试。')}
                                         />
                                     )}
                                     <Spin spinning={toolsLoading}>
                                         <div className="cs-role-tools-list">
                                             {toolList.length === 0 && !toolsLoading ? (
-                                                <Empty description="没有匹配的工具" style={{ padding: 24 }} />
+                                                <Empty description={t('roles.noMatchingTools', null, '没有匹配的工具')} style={{ padding: 24 }} />
                                             ) : (
                                                 toolList.map(tool => {
                                                     const key = getToolKey(tool);
@@ -459,7 +461,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                                                         <Tag size="small" color="cyan">{tool.external_mcp}</Tag>
                                                                     )}
                                                                     {tool.enabled === false && (
-                                                                        <Tag size="small" color="orange">MCP 未启用</Tag>
+                                                                        <Tag size="small" color="orange">{t('roles.mcpDisabled', null, 'MCP 未启用')}</Tag>
                                                                     )}
                                                                 </div>
                                                                 {tool.description && (
@@ -476,7 +478,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                     </Spin>
                                     {toolTotal > TOOL_PAGE_SIZE && (
                                         <div className="cs-role-tools-footer">
-                                            <Text type="tertiary" size="small">共 {toolTotal} 个工具</Text>
+                                            <Text type="tertiary" size="small">{t('assets.scanAssetCount', { count: toolTotal }, `共 ${toolTotal} 个工具`)}</Text>
                                             <Pagination
                                                 size="small"
                                                 total={toolTotal}
@@ -490,7 +492,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                             ) : (
                                 <div className="cs-role-tools-list">
                                     {filteredSelectedTools.length === 0 ? (
-                                        <Empty description="暂无已勾选工具" style={{ padding: 24 }} />
+                                        <Empty description={t('roles.noSelectedTools', null, '暂无已勾选工具')} style={{ padding: 24 }} />
                                     ) : (
                                         filteredSelectedTools.map(key => (
                                             <div
@@ -516,7 +518,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                                 </div>
                             )}
                             <span className="cs-role-field-hint">
-                                留空工具列表表示不限制（使用 MCP 管理中全部已启用工具）；MCP 全局开关请在 MCP 管理中调整。
+                                {t('roles.toolsHint', null, '留空工具列表表示不限制（使用 MCP 管理中全部已启用工具）；MCP 全局开关请在 MCP 管理中调整。')}
                             </span>
                         </div>
                     ) : (
@@ -524,10 +526,10 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                             <Input
                                 value={manualToolsText}
                                 onChange={setManualToolsText}
-                                placeholder="toolName, mcpName::toolName（留空表示不限制）"
+                                placeholder={t('roles.toolsPlaceholder', null, 'toolName, mcpName::toolName（留空表示不限制）')}
                             />
                             <span className="cs-role-field-hint">
-                                当前账号缺少工具列表读取权限，可直接按逗号分隔填写工具 key。
+                                {t('roles.noToolsPermHint', null, '当前账号缺少工具列表读取权限，可直接按逗号分隔填写工具 key。')}
                             </span>
                         </>
                     )}
@@ -535,10 +537,10 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
 
                 <div className="cs-role-switch-row">
                     <div>
-                        <Text strong>启用此角色</Text>
-                        <div className="cs-role-field-hint">停用后该角色不会出现在对话角色选择器中。</div>
+                        <Text strong>{t('roles.enableRole', null, '启用此角色')}</Text>
+                        <div className="cs-role-field-hint">{t('roles.disableHint', null, '停用后该角色不会出现在对话角色选择器中。')}</div>
                     </div>
-                    <Switch checked={enabled} onChange={setEnabled} aria-label="启用此角色" />
+                    <Switch checked={enabled} onChange={setEnabled} aria-label={t('roles.enableRole', null, '启用此角色')} />
                 </div>
             </div>
         </Drawer>

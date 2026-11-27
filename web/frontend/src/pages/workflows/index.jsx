@@ -138,7 +138,7 @@ export default function WorkflowsPage() {
                         <span className="workflow-name-sub">
                             <code>{record.id}</code>
                             {' · '}
-                            {summary.error ? '图解析失败' : `${summary.nodes.length} 节点 / ${summary.edges.length} 连线`}
+                            {summary.error ? t('workflows.graphParseFailed', null, '图解析失败') : t('workflows.nodesEdgesSummary', { nodes: summary.nodes.length, edges: summary.edges.length }, `${summary.nodes.length} 节点 / ${summary.edges.length} 连线`)}
                         </span>
                     </button>
                 );
@@ -160,7 +160,7 @@ export default function WorkflowsPage() {
             )
         },
         {
-            title: '版本',
+            title: t('workflows.versionColumn', null, '版本'),
             dataIndex: 'version',
             width: 80,
             render: value => <Text size="small">v{value ?? 0}</Text>
@@ -252,7 +252,7 @@ export default function WorkflowsPage() {
                         />
                         <Space spacing={6}>
                             <Switch checked={includeDisabled} onChange={setIncludeDisabled} size="small" />
-                            <Text size="small">显示已禁用</Text>
+                            <Text size="small">{t('workflows.showDisabled', null, '显示已禁用')}</Text>
                         </Space>
                     </div>
                     <DataTable

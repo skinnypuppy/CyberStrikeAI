@@ -15,7 +15,7 @@ const TYPE_OPTIONS = [
     { value: 'asp', label: 'ASP' },
     { value: 'aspx', label: 'ASPX' },
     { value: 'jsp', label: 'JSP' },
-    { value: 'custom', label: '自定义' }
+    { value: 'custom', key: 'webshell.custom', fallback: '自定义' }
 ];
 
 const METHOD_OPTIONS = [
@@ -24,14 +24,14 @@ const METHOD_OPTIONS = [
 ];
 
 const ENCODING_OPTIONS = [
-    { value: 'auto', label: '自动检测' },
+    { value: 'auto', key: 'webshell.detectAuto', fallback: '自动检测' },
     { value: 'utf-8', label: 'UTF-8' },
-    { value: 'gbk', label: 'GBK（中文 Windows）' },
+    { value: 'gbk', key: 'webshell.gbk', fallback: 'GBK（中文 Windows）' },
     { value: 'gb18030', label: 'GB18030' }
 ];
 
 const OS_OPTIONS = [
-    { value: 'auto', label: '自动（按 Shell 类型推断）' },
+    { value: 'auto', key: 'webshell.osAutoDetect', fallback: '自动（按 Shell 类型推断）' },
     { value: 'linux', label: 'Linux / Unix' },
     { value: 'windows', label: 'Windows' }
 ];
@@ -147,17 +147,17 @@ export default function ConnectionForm({ visible, record, projects, submitting, 
                 </div>
                 <div className="webshell-form-row">
                     <Form.Input field="cmd_param" label={t('webshell.cmdParam', null, '命令参数名')} placeholder="cmd" />
-                    <Form.Select field="encoding" label={t('webshell.encoding', null, '响应编码')} optionList={ENCODING_OPTIONS} style={{ width: '100%' }} />
+                    <Form.Select field="encoding" label={t('webshell.encoding', null, '响应编码')} optionList={ENCODING_OPTIONS.map(item => ({ value: item.value, label: item.key ? t(item.key, null, item.fallback) : item.label }))} style={{ width: '100%' }} />
                 </div>
                 <div className="webshell-form-row">
-                    <Form.Select field="os" label={t('webshell.os', null, '目标系统')} optionList={OS_OPTIONS} style={{ width: '100%' }} />
+                    <Form.Select field="os" label={t('webshell.os', null, '目标系统')} optionList={OS_OPTIONS.map(item => ({ value: item.value, label: item.key ? t(item.key, null, item.fallback) : item.label }))} style={{ width: '100%' }} />
                     <Form.Select
                         field="project_id"
                         label={t('webshell.project', null, '所属项目')}
                         optionList={activeProjectOptions(projects, t, { currentId: record?.project_id || '' })}
                         showClear
                         style={{ width: '100%' }}
-                        placeholder="可选"
+                        placeholder={t('webshell.optional', null, '可选')}
                     />
                 </div>
                 <Form.Input field="remark" label={t('webshell.remark', null, '备注')} placeholder={t('webshell.remarkPlaceholder', null, '便于识别的备注名')} />

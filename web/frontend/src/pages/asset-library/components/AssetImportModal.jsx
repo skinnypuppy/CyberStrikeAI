@@ -85,7 +85,7 @@ export default function AssetImportModal({ visible, projects, defaultProjectId, 
         const name = String(file.name || '');
         const extension = name.split('.').pop().toLowerCase();
         if (!['csv', 'json', 'txt'].includes(extension)) {
-            setError('仅支持 .csv / .json / .txt 文件');
+            setError(t('assets.importFileType', null, '仅支持 .csv / .json / .txt 文件'));
             return;
         }
         if (file.size > 100 * 1024 * 1024) {
@@ -118,7 +118,7 @@ export default function AssetImportModal({ visible, projects, defaultProjectId, 
                 created: Number(result?.created || 0),
                 updated: Number(result?.updated || 0),
                 skipped
-            }, `导入完成：新增 ${Number(result?.created || 0)} 条，更新 ${Number(result?.updated || 0)} 条，跳过 ${skipped} 条`));
+            }, t('assets.bulkImportDone', { created: Number(result?.created || 0), updated: Number(result?.updated || 0), skipped }, `导入完成：新增 ${Number(result?.created || 0)} 条，更新 ${Number(result?.updated || 0)} 条，跳过 ${skipped} 条`)));
             if (conflicts) {
                 toastWarning(t('assets.importProjectConflicts', { count: conflicts }, `已跳过 ${conflicts} 条归属不同的重复资产。`));
             }
@@ -198,7 +198,7 @@ export default function AssetImportModal({ visible, projects, defaultProjectId, 
                         <Text strong>
                             {t('assets.importPreviewSummary', {
                                 total: records.length, valid: valid.length, invalid
-                            }, `共 ${records.length} 行，${valid.length} 行有效，${invalid} 行需修正`)}
+                            }, t('assets.importPreview', { total: records.length, valid: valid.length, invalid }, `共 ${records.length} 行，${valid.length} 行有效，${invalid} 行需修正`))}
                         </Text>
                         <Table
                             columns={PREVIEW_COLUMNS(t)}

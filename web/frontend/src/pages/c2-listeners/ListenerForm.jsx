@@ -96,7 +96,7 @@ export default function ListenerForm({ visible, record, projects, profiles, subm
                     <Form.Select
                         field="type"
                         label={t('c2.listeners.type', null, '类型')}
-                        optionList={LISTENER_TYPES}
+                        optionList={LISTENER_TYPES.map(item => ({ value: item.value, label: item.meta ? t(item.meta.key, null, item.meta.fallback) : item.label }))}
                         disabled={Boolean(record)}
                         style={{ width: '100%' }}
                     />
@@ -139,11 +139,11 @@ export default function ListenerForm({ visible, record, projects, profiles, subm
                     <Form.Input field="remark" label={t('c2.listeners.remark', null, '备注')} placeholder={t('c2.listeners.placeholderRemarkLong', null, '可选的备注说明')} />
                 </div>
                 <div className="c2-form-row">
-                    <Form.Input field="default_sleep" label="默认 Sleep（秒）" placeholder="5" />
-                    <Form.Input field="default_jitter" label="默认 Jitter（%）" placeholder="0" />
+                    <Form.Input field="default_sleep" label={t('c2.listeners.defaultSleep', null, '默认 Sleep（秒）')} placeholder="5" />
+                    <Form.Input field="default_jitter" label={t('c2.listeners.defaultJitter', null, '默认 Jitter（%）')} placeholder="0" />
                 </div>
                 <div className="c2-form-row">
-                    <Form.Input field="max_concurrent_tasks" label="单会话并发任务上限（0 不限）" placeholder="0" />
+                    <Form.Input field="max_concurrent_tasks" label={t('c2.listeners.maxConcurrentTasks', null, '单会话并发任务上限（0 不限）')} placeholder="0" />
                     {type === 'tcp_reverse' && (
                         <Form.Switch
                             field="allow_legacy_shell"

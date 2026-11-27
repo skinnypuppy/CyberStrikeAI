@@ -22,35 +22,35 @@ export default function SkillsMonitorPage() {
     const rate = total > 0 ? success / total : null;
 
     const clearAll = () => confirmAction({
-        title: '清空所有技能调用统计？',
-        content: '只影响统计计数，不删除技能文件。',
+        title: t('skillsMonitor.clearAllTitle', null, '清空所有技能调用统计？'),
+        content: t('skillsMonitor.clearAllDesc', null, '只影响统计计数，不删除技能文件。'),
         onOk: async () => {
             await api.del('/skills/stats');
-            toastSuccess('统计已清空');
+            toastSuccess(t('skillsMonitor.cleared', null, '统计已清空'));
             stats.reload();
         }
     });
 
     const clearOne = name => confirmAction({
-        title: `清空「${name}」的统计？`,
+        title: t('skillsMonitor.clearOneTitle', { name }, `清空「${name}」的统计？`),
         onOk: async () => {
             await api.del(`/skills/${encodeURIComponent(name)}/stats`);
-            toastSuccess('已清空');
+            toastSuccess(t('skillsMonitor.clearedOne', null, '已清空'));
             stats.reload();
         }
     });
 
     const columns = [
-        { title: '技能', dataIndex: 'skill_name', render: value => <Text strong>{value}</Text> },
-        { title: '调用次数', dataIndex: 'total_calls', width: 120, render: value => formatNumber(value || 0) },
-        { title: '成功', dataIndex: 'success_calls', width: 100, render: value => formatNumber(value || 0) },
+        { title: t('skillsManage.columnSkill', null, '技能'), dataIndex: 'skill_name', render: value => <Text strong>{value}</Text> },
+        { title: t('skillsMonitor.colCalls', null, '调用次数'), dataIndex: 'total_calls', width: 120, render: value => formatNumber(value || 0) },
+        { title: t('skillsMonitor.colSuccess', null, '成功'), dataIndex: 'success_calls', width: 100, render: value => formatNumber(value || 0) },
         {
-            title: '失败', dataIndex: 'failed_calls', width: 100,
+            title: t('skillsMonitor.colFailed', null, '失败'), dataIndex: 'failed_calls', width: 100,
             render: value => (Number(value) > 0 ? <Text type="danger">{formatNumber(value)}</Text> : '0')
         },
-        { title: '最后调用', dataIndex: 'last_call_time', width: 180, render: value => value || '—' },
+        { title: t('skillsMonitor.colLastCall', null, '最后调用'), dataIndex: 'last_call_time', width: 180, render: value => value || '—' },
         {
-            title: '操作', width: 110, render: (_, record) => (
+            title: t('common.actions', null, '操作'), width: 110, render: (_, record) => (
                 canDelete && Number(record.total_calls) > 0
                     ? <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => clearOne(record.skill_name)}>清空</Button>
                     : null
@@ -62,24 +62,24 @@ export default function SkillsMonitorPage() {
         <div>
             <PageHeader
                 title={t('skills.monitorTitle', null, '技能状态')}
-                description={stats.data?.skills_dir ? `技能目录：${stats.data.skills_dir}` : '统计技能被调用的次数、成功率与最近使用时间。'}
+                description={stats.data?.skills_dir ? t('skillsMonitor.dirLabel', { dir: stats.data.skills_dir }, `技能目录：${stats.data.skills_dir}`) : t('skillsMonitor.description', null, '统计技能被调用的次数、成功率与最近使用时间。')}
                 extra={(
                     <Space>
-                        <Button icon={<IconRefresh />} onClick={() => stats.reload()} loading={stats.loading}>刷新</Button>
-                        {canDelete && <Button type="danger" theme="light" onClick={clearAll}>清空全部统计</Button>}
+                        <Button icon={<IconRefresh />} onClick={() => stats.reload()} loading={stats.loading}>{t('common.refresh', null, '刷新')}</Button>
+                        {canDelete && <Button type="danger" theme="light" onClick={clearAll}>{t('skillsMonitor.clearAllBtn', null, '清空全部统计')}</Button>}
                     </Space>
                 )}
             />
             <StatGrid
                 columns={4}
                 metrics={[
-                    { id: 'skills', label: '技能总数', value: formatNumber(stats.data?.total_skills || 0), loading: stats.loading },
-                    { id: 'calls', label: '调用总数', value: formatNumber(total), loading: stats.loading },
-                    { id: 'success', label: '成功次数', value: formatNumber(success), loading: stats.loading },
+                    { id: 'skills', label: t('skillsMonitor.statSkills', null, '技能总数'), value: formatNumber(stats.data?.total_skills || 0), loading: stats.loading },
+                    { id: 'calls', label: t('skillsMonitor.statCalls', null, '调用总数'), value: formatNumber(total), loading: stats.loading },
+                    { id: 'success', label: t('skillsMonitor.statSuccess', null, '成功次数'), value: formatNumber(success), loading: stats.loading },
                     { id: 'rate', label: '成功率', value: rate === null ? '—' : formatPercent(rate), tone: rate !== null && rate < 0.8 ? 'warning' : 'success', loading: stats.loading }
                 ]}
             />
-            <SectionCard title="按技能统计">
+            <SectionCard title={t('skillsMonitor.bySkill', null, '按技能统计')}>
                 <ErrorBanner error={stats.error} onRetry={() => stats.reload()} />
                 <DataTable columns={columns} dataSource={rows} rowKey="skill_name" loading={stats.loading} pagination={{ pageSize: 20 }} />
             </SectionCard>

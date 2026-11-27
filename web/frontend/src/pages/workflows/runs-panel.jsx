@@ -31,7 +31,7 @@ export default function RunsPanel({ canExecute }) {
 
     const columns = [
         {
-            title: '运行',
+            title: t('workflows.runLabel', null, '运行'),
             dataIndex: 'id',
             width: 190,
             render: value => (
@@ -41,13 +41,13 @@ export default function RunsPanel({ canExecute }) {
             )
         },
         {
-            title: '工作流',
+            title: t('workflows.workflowColumn', null, '工作流'),
             dataIndex: 'workflow_id',
             width: 200,
             render: value => <Text size="small"><code>{value}</code></Text>
         },
         {
-            title: '会话',
+            title: t('hitl.conversationLabel', null, '会话'),
             dataIndex: 'conversation_id',
             width: 220,
             render: value => <Text type="tertiary" size="small"><code>{value || '—'}</code></Text>
@@ -62,13 +62,13 @@ export default function RunsPanel({ canExecute }) {
             }
         },
         {
-            title: '待审批节点',
+            title: t('workflows.pendingNodes', null, '待审批节点'),
             dataIndex: 'pending_hitl_node_id',
             width: 160,
             render: value => (value ? <code>{value}</code> : <Text type="tertiary">—</Text>)
         },
         {
-            title: '开始时间',
+            title: t('workflows.startedAt', null, '开始时间'),
             dataIndex: 'started_at',
             width: 165,
             render: value => <Text size="small">{formatDateTime(value)}</Text>
@@ -91,7 +91,7 @@ export default function RunsPanel({ canExecute }) {
         <>
             <SectionCard
                 title={t('workflows.runsPending', null, '待审批运行')}
-                description={`等待审批（awaiting_hitl）的工作流运行，每 15 秒自动刷新。${canExecute ? ' 可直接在此通过或拒绝。' : ''}`}
+                description={t('workflows.pendingRunsDescFull', { canExecute: canExecute ? t('workflows.pendingRunsCanExecute', null, ' 可直接在此通过或拒绝。') : '' }, `等待审批（awaiting_hitl）的工作流运行，每 15 秒自动刷新。${canExecute ? ' 可直接在此通过或拒绝。' : ''}`)}
                 extra={(
                     <Button icon={<IconRefresh />} theme="borderless" loading={pending.loading} onClick={() => pending.reload()}>
                         {t('common.refresh', null, '刷新')}
@@ -105,7 +105,7 @@ export default function RunsPanel({ canExecute }) {
                     rowKey="id"
                     loading={pending.loading}
                     pagination={{ pageSize: 10 }}
-                    emptyText="当前没有等待审批的工作流运行"
+                    emptyText={t('workflows.noPendingRuns', null, '当前没有等待审批的工作流运行')}
                 />
             </SectionCard>
 

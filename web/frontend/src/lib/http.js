@@ -2,6 +2,8 @@
  * HTTP 访问层：统一注入会话令牌、解析错误、处理 401 失效。
  * 所有页面只通过这里访问 /api，不直接调用 fetch。
  */
+import { latestT } from './i18n';
+
 export const AUTH_STORAGE_KEY = 'cyberstrike-auth';
 
 export function readStoredAuth() {
@@ -70,17 +72,21 @@ function buildUrl(path, query) {
     return qs ? `${url}${url.includes('?') ? '&' : '?'}${qs}` : url;
 }
 
+function requestFailed(status) {
+    return latestT('http.requestFailed', { status }, `请求失败（HTTP ${status}）`);
+}
+
 async function readError(response) {
     const contentType = response.headers.get('content-type') || '';
     try {
         if (contentType.includes('application/json')) {
             const payload = await response.json();
-            return { message: payload.error || payload.message || `请求失败（HTTP ${response.status}）`, payload };
+            return { message: payload.error || payload.message || requestFailed(response.status), payload };
         }
         const text = await response.text();
-        return { message: text?.slice(0, 300) || `请求失败（HTTP ${response.status}）`, payload: text };
+        return { message: text?.slice(0, 300) || requestFailed(response.status), payload: text };
     } catch (error) {
-        return { message: `请求失败（HTTP ${response.status}）`, payload: null };
+        return { message: requestFailed(response.status), payload: null };
     }
 }
 
@@ -106,8 +112,8 @@ export async function request(path, options = {}) {
     try {
         response = await fetch(buildUrl(path, query), { method, headers: finalHeaders, body: payload, signal: controller.signal });
     } catch (error) {
-        if (error.name === 'AbortError') throw new ApiError('请求已取消', { path });
-        throw new ApiError('网络连接失败，请检查服务状态', { path });
+        if (error.name === 'AbortError') throw new ApiError(latestT('http.requestCancelled', null, '请求已取消'), { path });
+        throw new ApiError(latestT('http.networkError', null, '网络连接失败，请检查服务状态'), { path });
     } finally {
         if (timer) clearTimeout(timer);
         if (signal) signal.removeEventListener('abort', abort);
@@ -180,7 +186,7 @@ export function postStream(path, body, { onEvent, onError, onClose, signal } = {
                 const { message } = await readError(response);
                 throw new ApiError(message, { status: response.status, path });
             }
-            if (!response.body) throw new ApiError('服务端未返回流式响应', { path });
+            if (!response.body) throw new ApiError(latestT('http.noStreamResponse', null, '服务端未返回流式响应'), { path });
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             let buffer = '';

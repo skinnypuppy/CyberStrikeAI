@@ -9,7 +9,7 @@ import {
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { IconChevronDown, IconChevronUp, IconCopy, IconInbox, IconRefresh } from '@douyinfe/semi-icons';
-import { useT } from '../lib/i18n';
+import { useT, latestT } from '../lib/i18n';
 import { SEVERITY_LABEL, SEVERITY_ORDER, severityColor, statusColor } from '../lib/format';
 import { errorMessage } from '../lib/http';
 
@@ -153,11 +153,12 @@ export function ErrorBanner({ error, onRetry }) {
 }
 
 export function SeverityTag({ severity, size = 'small' }) {
+    const t = useT();
     const key = String(severity || '').toLowerCase();
     return (
         <Tag size={size} color={severityColor(key)} shape="circle" className="cs-severity-tag"
             data-severity={SEVERITY_ORDER.includes(key) ? key : undefined}>
-            {SEVERITY_LABEL[key] || severity || '—'}
+            {t(`severity.${key}`, null, SEVERITY_LABEL[key] || severity || '—')}
         </Tag>
     );
 }
@@ -236,8 +237,8 @@ export function confirmAction({ title, content, okText, danger = true, onOk }) {
     Modal.confirm({
         title,
         content,
-        okText: okText || '确定',
-        cancelText: '取消',
+        okText: okText || latestT('common.ok', null, '确定'),
+        cancelText: latestT('common.cancel', null, '取消'),
         okButtonProps: danger ? { type: 'danger' } : undefined,
         onOk
     });

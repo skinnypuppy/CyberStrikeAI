@@ -1,30 +1,44 @@
 /** 工作流页私有工具：图解析、节点字典、运行状态、工作流包错误码映射。 */
+import { latestT } from '../../lib/i18n';
+
+const resolve = (item, t) => (t ? t(item.key, null, item.fallback) : item.fallback);
 
 export const NODE_TYPES = [
-    { value: 'start', label: '开始' },
-    { value: 'tool', label: '工具' },
+    { value: 'start', key: 'workflows.nodeTypeStart', fallback: '开始' },
+    { value: 'tool', key: 'workflows.nodeTypeTool', fallback: '工具' },
     { value: 'agent', label: 'Agent' },
-    { value: 'condition', label: '条件' },
-    { value: 'hitl', label: '审批' },
-    { value: 'output', label: '输出' },
-    { value: 'end', label: '结束' }
+    { value: 'condition', key: 'workflows.nodeTypeCondition', fallback: '条件' },
+    { value: 'hitl', key: 'workflows.nodeTypeHitl', fallback: '审批' },
+    { value: 'output', key: 'workflows.nodeTypeOutput', fallback: '输出' },
+    { value: 'end', key: 'workflows.nodeTypeEnd', fallback: '结束' }
 ];
 
-export const NODE_TYPE_LABEL = Object.fromEntries(NODE_TYPES.map(item => [item.value, item.label]));
+export function nodeTypeLabel(value, t) {
+    const item = NODE_TYPES.find(item => item.value === value);
+    if (!item) return value || '—';
+    return item.key ? resolve(item, t) : item.label;
+}
+
+export const NODE_TYPE_LABEL = Object.fromEntries(NODE_TYPES.map(item => [item.value, item.key ? item.fallback : item.label]));
 
 export const RUN_STATUS = {
-    running: { label: '执行中', color: 'blue' },
-    awaiting_hitl: { label: '等待审批', color: 'amber' },
-    completed: { label: '已完成', color: 'green' },
-    failed: { label: '失败', color: 'red' },
-    cancelled: { label: '已取消', color: 'grey' },
-    pending: { label: '待执行', color: 'amber' }
+    running: { key: 'tasks.statusRunning', fallback: '执行中', color: 'blue' },
+    awaiting_hitl: { key: 'tasks.statusAwaitingHitl', fallback: '等待审批', color: 'amber' },
+    completed: { key: 'tasks.statusCompleted', fallback: '已完成', color: 'green' },
+    failed: { key: 'tasks.statusFailed', fallback: '失败', color: 'red' },
+    cancelled: { key: 'tasks.statusCancelled', fallback: '已取消', color: 'grey' },
+    pending: { key: 'tasks.statusPending', fallback: '待执行', color: 'amber' }
 };
+
+export function runStatusLabel(t, status) {
+    const item = RUN_STATUS[String(status || '').toLowerCase()];
+    return item ? resolve(item, t) : (status || '—');
+}
 
 export const GRAPH_TEMPLATE = {
     nodes: [
-        { id: 'start', type: 'start', label: '开始', position: { x: 80, y: 140 }, config: {} },
-        { id: 'out', type: 'output', label: '输出', position: { x: 380, y: 140 }, config: { output_key: 'result' } }
+        { id: 'start', type: 'start', label: latestT('workflows.nodeTypeStart', null, '开始'), position: { x: 80, y: 140 }, config: {} },
+        { id: 'out', type: 'output', label: latestT('workflows.nodeTypeOutput', null, '输出'), position: { x: 380, y: 140 }, config: { output_key: 'result' } }
     ],
     edges: [{ id: 'e1', source: 'start', target: 'out', label: '' }],
     config: {}
@@ -53,10 +67,10 @@ export const PACKAGE_ERROR_KEYS = {
 };
 
 export const PACKAGE_ACTIONS = {
-    create: { label: '创建导入', hint: '导入后会创建一个新的本地工作流。' },
-    keep_existing: { label: '保留本地版本', hint: '不修改当前本地工作流；导入记录会保留。' },
-    overwrite: { label: '覆盖本地版本', hint: '替换名称、描述、图定义和启用状态；需要再次确认。' },
-    rename: { label: '另存为新 ID', hint: '保留当前本地工作流，并以新的 ID 创建副本。' }
+    create: { key: 'workflows.importCreate', fallback: '创建导入', hintKey: 'workflows.importCreateHint', hintFallback: '导入后会创建一个新的本地工作流。' },
+    keep_existing: { key: 'workflows.importKeep', fallback: '保留本地版本', hintKey: 'workflows.importKeepHint', hintFallback: '不修改当前本地工作流；导入记录会保留。' },
+    overwrite: { key: 'workflows.importOverwrite', fallback: '覆盖本地版本', hintKey: 'workflows.importOverwriteHint', hintFallback: '替换名称、描述、图定义和启用状态；需要再次确认。' },
+    rename: { key: 'workflows.importRename', fallback: '另存为新 ID', hintKey: 'workflows.importRenameHint', hintFallback: '保留当前本地工作流，并以新的 ID 创建副本。' }
 };
 
 export const CONFLICT_ACTIONS = {
@@ -70,10 +84,10 @@ export function allowedActions(conflictState) {
 }
 
 export function parseGraph(raw) {
-    if (!raw || !String(raw).trim()) return { graph: null, error: '图定义不能为空' };
+    if (!raw || !String(raw).trim()) return { graph: null, error: latestT('workflows.graphRequired', null, '图定义不能为空') };
     try {
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return { graph: null, error: '图定义必须是 JSON 对象' };
+        if (!parsed || typeof parsed !== 'object') return { graph: null, error: latestT('workflows.graphMustBeObject', null, '图定义必须是 JSON 对象') };
         return {
             graph: {
                 nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
@@ -83,7 +97,7 @@ export function parseGraph(raw) {
             error: null
         };
     } catch (error) {
-        return { graph: null, error: error.message || 'JSON 解析失败' };
+        return { graph: null, error: error.message || latestT('common.importJsonFailed', null, 'JSON 解析失败') };
     }
 }
 
