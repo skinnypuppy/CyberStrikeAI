@@ -29,6 +29,7 @@ import (
 	"cyberstrike-ai/internal/mcp"
 	"cyberstrike-ai/internal/mcp/builtin"
 	"cyberstrike-ai/internal/monitor"
+	"cyberstrike-ai/internal/pluginhub"
 
 	"cyberstrike-ai/internal/robot"
 	"cyberstrike-ai/internal/security"
@@ -77,6 +78,7 @@ type App struct {
 	c2Handler          *handler.C2Handler        // C2 REST（与 Manager 生命周期同步）
 	storageHandler     *handler.StorageHandler   // 运行空间占用统计与垃圾清理
 	auditSvc           *audit.Service
+	pluginHub          *pluginhub.Manager
 }
 
 // New 创建新应用
@@ -98,8 +100,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 
-	// CORS中间件
+	// CORS 与 Gzip 压缩中间件
 	router.Use(corsMiddleware(cfg.Server.CORSAllowedOrigins))
+	router.Use(gzipMiddleware())
 
 	// 初始化数据库
 	dbPath := cfg.Database.Path
@@ -223,6 +226,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	var knowledgeHandler *handler.KnowledgeHandler
 
 	var knowledgeDBConn *database.DB
+	if !cfg.Knowledge.Enabled {
+		knowledge.RegisterTaxonomyTool(mcpServer, log.Logger)
+	}
 	log.Logger.Debug("检查知识库配置", zap.Bool("enabled", cfg.Knowledge.Enabled))
 	if cfg.Knowledge.Enabled {
 		// 确定知识库数据库路径
@@ -478,6 +484,8 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	if err := agentHandler.InitDeepAssessments(configHandler.RuntimeConfigSnapshot); err != nil {
 		return nil, fmt.Errorf("initialize deep assessments: %w", err)
 	}
+	mcpServer.SetSurfaceIngest(agentHandler.IngestMCPSurface)
+	externalMCPMgr.SetSurfaceIngest(agentHandler.IngestMCPSurface)
 	configHandler.SetDB(db)
 	configHandler.SetToolGuard(toolGuard)
 	configHandler.SetAudit(auditSvc)
@@ -519,7 +527,13 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	openAPIHandler := handler.NewOpenAPIHandler(db, log.Logger, conversationHandler, agentHandler)
 
 	// 创建 App 实例（部分字段稍后填充）
+	pluginHub, err := pluginhub.New(db, cfg.Plugins, configDir, log.Logger)
+	if err != nil {
+		return nil, fmt.Errorf("initialize plugin runtime: %w", err)
+	}
+	pluginHub.ConfigureServices(authManager, configHandler.RuntimeConfigSnapshot)
 	app := &App{
+		pluginHub:          pluginHub,
 		config:             cfg,
 		configDir:          configDir,
 		logger:             log,
@@ -628,7 +642,8 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	})
 
 	updateHandler := handler.NewUpdateHandler(configDir, log.Logger, auditSvc,
-		app.updateRestart(configDir), updateActivation, configHandler.UpdateSource, configHandler.SetUpdateSource)
+		app.updateRestart(configDir), updateActivation, configHandler.UpdateSource, configHandler.SetUpdateSource).
+		WithUpdateConfig(configHandler.GetUpdateConfig, configHandler.SetUpdateConfig)
 
 	// 设置路由（使用 App 实例以便动态获取 handler）
 	setupRoutes(
@@ -742,7 +757,25 @@ func (a *App) RunWithContext(ctx context.Context) error {
 		return tlsErr
 	}
 
-	srv := &http.Server{Addr: addr, Handler: a.router}
+	var mainHandler http.Handler = a.router
+	if a.pluginHub != nil {
+		var pluginTLS *tls.Config
+		if tlsMode != mainTLSOff {
+			pluginTLS, tlsErr = ensureMainTLSConfigCerts(tlsMode, tlsConf, certFile, keyFile)
+			if tlsErr != nil {
+				return fmt.Errorf("初始化插件监听证书: %w", tlsErr)
+			}
+		}
+		if err := a.pluginHub.StartServices(a.config.Server.Host, a.config.Server.Port, pluginTLS); err != nil {
+			a.logger.Warn("Plugin model gateway unavailable", zap.Error(err))
+		}
+		defer a.pluginHub.CloseServices()
+		mainHandler = a.pluginHub.WebHandler(mainHandler)
+		if err := a.pluginHub.Start(ctx); err != nil {
+			a.logger.Warn("Plugin runtime unavailable", zap.Error(err))
+		}
+	}
+	srv := &http.Server{Addr: addr, Handler: mainHandler}
 	var mainMux *mainServerMux
 	httpRedirect := config.ServerHTTPRedirectEnabled(&a.config.Server)
 	if tlsMode != mainTLSOff {
@@ -828,6 +861,13 @@ func (a *App) Shutdown() {
 }
 
 func (a *App) shutdown() {
+	if a.pluginHub != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 32*time.Second)
+		if err := a.pluginHub.Close(ctx); err != nil {
+			a.logger.Warn("Could not finish plugin runtime cleanup", zap.Error(err))
+		}
+		cancel()
+	}
 	if a.agentHandler != nil {
 		a.agentHandler.ShutdownTasks()
 	}
@@ -950,6 +990,13 @@ func (a *App) RestartRobotConnections() {
 }
 
 // setupRoutes 设置路由
+func pluginAwarePlatformAuth(manager *security.AuthManager, proxy config.PluginProxyConfig) gin.HandlerFunc {
+	if proxy.Effective().Mode == "port" {
+		return security.AuthMiddlewareWithoutCookie(manager)
+	}
+	return security.AuthMiddleware(manager)
+}
+
 func setupRoutes(
 	router *gin.Engine,
 	authHandler *handler.AuthHandler,
@@ -983,6 +1030,7 @@ func setupRoutes(
 	openAPIHandler *handler.OpenAPIHandler,
 	updateHandler *handler.UpdateHandler,
 ) {
+	platformAuth := pluginAwarePlatformAuth(authManager, app.config.Plugins.Proxy)
 	// API路由
 	api := router.Group("/api")
 
@@ -991,12 +1039,12 @@ func setupRoutes(
 	loginRL := security.NewRateLimiter(10, 1*time.Minute)
 	{
 		authRoutes.POST("/login", security.RateLimitMiddleware(loginRL), authHandler.Login)
-		authRoutes.POST("/logout", security.AuthMiddleware(authManager), authHandler.Logout)
-		authRoutes.POST("/change-password", security.AuthMiddleware(authManager), security.RequirePermission("auth:self"), authHandler.ChangePassword)
-		authRoutes.GET("/validate", updateHandler.SetBootHeader, security.AuthMiddleware(authManager), authHandler.Validate)
-		authRoutes.POST("/robot-binding-code", security.AuthMiddleware(authManager), security.RequirePermission("auth:self"), robotHandler.CreateRobotBindingCode)
-		authRoutes.GET("/robot-bindings", security.AuthMiddleware(authManager), security.RequirePermission("auth:self"), robotHandler.ListMyRobotBindings)
-		authRoutes.DELETE("/robot-bindings/:id", security.AuthMiddleware(authManager), security.RequirePermission("auth:self"), robotHandler.DeleteMyRobotBinding)
+		authRoutes.POST("/logout", platformAuth, authHandler.Logout)
+		authRoutes.POST("/change-password", platformAuth, security.RequirePermission("auth:self"), authHandler.ChangePassword)
+		authRoutes.GET("/validate", updateHandler.SetBootHeader, platformAuth, authHandler.Validate)
+		authRoutes.POST("/robot-binding-code", platformAuth, security.RequirePermission("auth:self"), robotHandler.CreateRobotBindingCode)
+		authRoutes.GET("/robot-bindings", platformAuth, security.RequirePermission("auth:self"), robotHandler.ListMyRobotBindings)
+		authRoutes.DELETE("/robot-bindings/:id", platformAuth, security.RequirePermission("auth:self"), robotHandler.DeleteMyRobotBinding)
 	}
 
 	// 机器人回调（无需登录，供企业微信/钉钉/飞书服务器调用）
@@ -1012,7 +1060,7 @@ func setupRoutes(
 	}
 
 	protected := api.Group("")
-	protected.Use(security.AuthMiddleware(authManager))
+	protected.Use(platformAuth)
 	protected.Use(security.RBACMiddlewareWithDenyHook(app.db, func(c *gin.Context, reason, permission string) {
 		if auditSvc != nil {
 			auditSvc.Record(c, audit.Entry{
@@ -1022,6 +1070,7 @@ func setupRoutes(
 			})
 		}
 	}))
+	handler.NewPluginHandler(app.db, auditSvc, app.pluginHub).Register(protected)
 	{
 		protected.GET("/rbac/me", rbacHandler.Me)
 		protected.GET("/rbac/metadata", rbacHandler.Metadata)
@@ -1128,6 +1177,7 @@ func setupRoutes(
 		protected.PUT("/deep-assessments/:id/surface-items/:itemId", agentHandler.DeepAssessmentSurfaceItems)
 		protected.GET("/deep-assessments/:id/facts", agentHandler.DeepAssessmentFacts)
 		protected.GET("/deep-assessments/:id/acceptance", agentHandler.DeepAssessmentAcceptance)
+		protected.GET("/deep-assessments/:id/coverage", agentHandler.DeepAssessmentCoverage)
 		protected.GET("/deep-assessments/:id/acceptance/sources", agentHandler.DeepAssessmentAcceptanceSources)
 		protected.PUT("/deep-assessments/:id/acceptance/:criterion", agentHandler.SaveDeepAssessmentAcceptance)
 		protected.GET("/deep-assessments/:id/evidence-path", agentHandler.DeepAssessmentEvidencePath)
@@ -1201,10 +1251,12 @@ func setupRoutes(
 		protected.POST("/config/test-typesafe", configHandler.TestTypeSafe)
 		protected.POST("/config/test-audit-model", configHandler.TestAuditModel)
 		protected.POST("/config/test-vision", configHandler.TestVision)
+		protected.POST("/config/test-embedding", configHandler.TestEmbedding)
 		protected.POST("/config/list-models", configHandler.ListModels)
 
 		// 系统更新（保持本安装自身源码最新：查看、检查、应用、进度、回滚、接入、更新源）
 		protected.GET("/system/update", updateHandler.GetStatus)
+		protected.GET("/system/update/branches", updateHandler.Branches)
 		protected.GET("/system/update/job", updateHandler.Job)
 		protected.POST("/system/update/check", updateHandler.Check)
 		protected.POST("/system/update/apply", updateHandler.Apply)
@@ -1415,6 +1467,8 @@ func setupRoutes(
 		protected.GET("/projects/:id/conversations", projectHandler.ListProjectConversations)
 		protected.GET("/projects/:id", projectHandler.GetProject)
 		protected.PUT("/projects/:id", projectHandler.UpdateProject)
+		protected.GET("/projects/:id/lessons", projectHandler.ListLessons)
+		protected.POST("/projects/:id/lessons/extract", projectHandler.ExtractLessons)
 		protected.DELETE("/projects/:id", projectHandler.DeleteProject)
 		protected.GET("/projects/:id/fact-graph", projectHandler.GetFactGraph)
 		protected.GET("/projects/:id/fact-edges", projectHandler.ListFactEdges)
@@ -1553,7 +1607,9 @@ func setupRoutes(
 	protected.GET("/openapi/spec", openAPIHandler.GetOpenAPISpec)
 
 	// 静态文件（前端为 React + Semi Design 单页应用，构建产物在 web/static/app）
-	router.Static("/static", "./web/static")
+	// 带内容哈希的 Vite 产物使用长期不可变缓存，减少跨境与高延迟链路重复下载。
+	staticGroup := router.Group("/static", staticCacheControlMiddleware())
+	staticGroup.Static("/", "./web/static")
 
 	// API 文档已并入单页应用路由（#/api-docs），保留旧地址跳转
 	router.GET("/api-docs", func(c *gin.Context) {

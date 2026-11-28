@@ -7,6 +7,7 @@ import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
 import { consumeRetestAutosend, peekRetestAutosend } from '../../lib/retest';
+import { consumeAgentHandoff, peekAgentHandoff } from '../../lib/agent-handoff';
 import { useDebounced, useInterval, useLocalStorage, useResource } from '../../components/hooks';
 import { toastError, toastSuccess, toastWarning } from '../../components/ui';
 import ProjectFormModal from '../projects/project-form';
@@ -112,10 +113,12 @@ export default function Page() {
     const narrow = useMediaQuery('(max-width: 900px)');
 
     const detailSeq = useRef(0);
+    const detailAbortRef = useRef(null);
+    const detailInFlightRef = useRef({ id: '', active: false });
     const hitlSeq = useRef(0);
     const planSeq = useRef(0);
-    const activeTask = useResource(async () => {
-        const payload = await api.get('/agent-loop/tasks');
+    const activeTask = useResource(async ({ signal } = {}) => {
+        const payload = await api.get('/agent-loop/tasks', null, { signal });
         return { id: conversationId, running: Array.isArray(payload?.tasks) && payload.tasks.some(task => task.conversationId === conversationId) };
     }, [conversationId, canReadTasks], { skip: !conversationId || !canReadTasks });
     const backgroundRunning = canReadTasks && activeTask.data?.id === conversationId && activeTask.data.running;
@@ -123,14 +126,14 @@ export default function Page() {
     const lastActive = useRef(null);
 
     const conversations = useResource(
-        async () => ({
+        async ({ signal } = {}) => ({
             ...(await api.get('/conversations', {
                 limit: PAGE_SIZE,
                 offset: (page - 1) * PAGE_SIZE,
                 search: debouncedSearch || undefined,
                 project_id: projectGroup,
                 group_by_project: 1
-            })),
+            }, { signal })),
             projectGroup, page, search: debouncedSearch
         }),
         [page, debouncedSearch, projectGroup]
@@ -139,8 +142,8 @@ export default function Page() {
     const reloadConversations = useRef(conversations.reload);
     useEffect(() => { reloadConversations.current = conversations.reload; }, [conversations.reload]);
 
-    const projectsResource = useResource(() => api.get('/projects', { limit: 200 }), []);
-    const rolesResource = useResource(() => api.get('/roles'), [canReadRoles], { skip: !canReadRoles });
+    const projectsResource = useResource(({ signal } = {}) => api.get('/projects', { limit: 200 }, { signal }), []);
+    const rolesResource = useResource(({ signal } = {}) => api.get('/roles', null, { signal }), [canReadRoles], { skip: !canReadRoles });
     const projects = useMemo(() => (
         Array.isArray(projectsResource.data?.projects) ? projectsResource.data.projects : []
     ), [projectsResource.data]);
@@ -182,16 +185,31 @@ export default function Page() {
         setPage(1);
     }, []);
 
-    const loadDetail = useCallback(async (id, { silent = false } = {}) => {
-        const seq = ++detailSeq.current;
+    const loadDetail = useCallback(async (id, { silent = false, force = false } = {}) => {
         if (!id) {
+            detailAbortRef.current?.abort();
+            detailAbortRef.current = null;
+            detailInFlightRef.current = { id: '', active: false };
             setDetail(EMPTY_DETAIL);
             return null;
         }
+        // 后台任务轮询期间，若同会话已有请求在途则跳过，避免慢网/大历史场景下 detailSeq 互相作废导致无限转圈。
+        if (silent && !force && detailInFlightRef.current.active && detailInFlightRef.current.id === id) {
+            return null;
+        }
+        detailAbortRef.current?.abort();
+        const controller = new AbortController();
+        detailAbortRef.current = controller;
+        detailInFlightRef.current = { id, active: true };
+        const seq = ++detailSeq.current;
         if (!silent) setDetail(prev => ({ ...prev, loading: true, error: null }));
         try {
-            const payload = await api.get(`/conversations/${encodeURIComponent(id)}`, { include_process_details: 1 });
-            if (seq !== detailSeq.current || conversationRef.current !== id) return null;
+            const payload = await api.get(
+                `/conversations/${encodeURIComponent(id)}`,
+                { include_process_details: 'summary' },
+                { signal: controller.signal }
+            );
+            if (controller.signal.aborted || seq !== detailSeq.current || conversationRef.current !== id) return null;
             setDetail({
                 conversation: payload || null,
                 messages: Array.isArray(payload?.messages) ? payload.messages : [],
@@ -200,11 +218,23 @@ export default function Page() {
             });
             return payload;
         } catch (error) {
+            if (controller.signal.aborted) return null;
             if (seq === detailSeq.current && conversationRef.current === id) {
                 setDetail(prev => ({ ...prev, loading: false, error }));
             }
             return null;
+        } finally {
+            if (detailAbortRef.current === controller) {
+                detailAbortRef.current = null;
+                detailInFlightRef.current = { id: '', active: false };
+            }
         }
+    }, []);
+
+    useEffect(() => () => {
+        detailAbortRef.current?.abort();
+        detailAbortRef.current = null;
+        detailInFlightRef.current = { id: '', active: false };
     }, []);
 
     const refreshHitl = useCallback(async () => {
@@ -279,6 +309,9 @@ export default function Page() {
         boundByRun.current = null;
         if (newlyBound || isStreaming(conversationId)) return;
         resetRun();
+        detailAbortRef.current?.abort();
+        detailAbortRef.current = null;
+        detailInFlightRef.current = { id: '', active: false };
         detailSeq.current++;
         hitlSeq.current++;
         planSeq.current++;
@@ -305,7 +338,7 @@ export default function Page() {
 
     useEffect(() => {
         if (lastActive.current === conversationId && !backgroundRunning) {
-            loadDetail(conversationId, { silent: true });
+            loadDetail(conversationId, { silent: true, force: true });
             reloadConversations.current?.({ silent: true });
         }
         lastActive.current = backgroundRunning ? conversationId : null;
@@ -555,6 +588,43 @@ export default function Page() {
     }, [conversationId, detail.conversation, detail.error, sending, backgroundRunning, checkingRun,
         roleResolved, canWrite, canExecute, mode, model, resetRun, role, run, t, updateComposer]);
 
+    // 插件平台等功能页一键交接给 CSAI Agent：打开新对话时自动发出或回填任务提示词。
+    useEffect(() => {
+        if (conversationId) return;
+        const entry = peekAgentHandoff();
+        if (!entry) return;
+        const message = String(entry.prompt || '').trim();
+        if (!message) {
+            consumeAgentHandoff();
+            return;
+        }
+        if (sending || backgroundRunning || checkingRun || model.waitingForChannel || !roleResolved) return;
+        consumeAgentHandoff();
+        if (canWrite && canExecute && entry.autoSend !== false) {
+            setDetail(prev => ({
+                ...prev,
+                messages: [
+                    ...(prev.messages || []),
+                    { id: `local-${Date.now()}`, role: 'user', content: message, createdAt: new Date().toISOString() }
+                ]
+            }));
+            resetRun();
+            updateComposer('', () => ({ draft: '', attachments: [] }));
+            pendingRoleRef.current = role;
+            run.send({
+                message,
+                mode,
+                projectId: newProjectId,
+                role,
+                ...model.request,
+                hitl: canDecideHitl ? draftHitl || undefined : undefined
+            });
+            return;
+        }
+        updateComposer('', current => ({ ...current, draft: message }));
+    }, [conversationId, sending, backgroundRunning, checkingRun, model, roleResolved,
+        canWrite, canExecute, canDecideHitl, draftHitl, mode, newProjectId, resetRun, role, run, updateComposer]);
+
     // 手动打开复测分支或自动发送被中断时：把服务端保存的 pending_prompt 回填输入框。
     useEffect(() => {
         const conversation = detail.conversation;
@@ -630,6 +700,10 @@ export default function Page() {
         />
     );
 
+    const retryDetail = useCallback(() => (
+        conversationId ? loadDetail(conversationId, { force: true }) : null
+    ), [conversationId, loadDetail]);
+
     return (
         <div className="chat-page">
             {!narrow && <aside className="chat-sidebar">{sidebar}</aside>}
@@ -655,7 +729,7 @@ export default function Page() {
                         live={live}
                         loading={detail.loading || Boolean(conversationId && !detail.conversation && !detail.error)}
                         error={detail.error}
-                        onRetry={() => (conversationId ? loadDetail(conversationId) : null)}
+                        onRetry={retryDetail}
                         canDelete={canDelete}
                         onDeleteTurn={deleteTurn}
                     />

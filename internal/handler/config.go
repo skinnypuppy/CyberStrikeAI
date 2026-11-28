@@ -299,61 +299,51 @@ type ToolConfigInfo struct {
 
 // GetConfig 获取当前配置
 func (h *ConfigHandler) GetConfig(c *gin.Context) {
+	includeToolsStr := strings.ToLower(strings.TrimSpace(c.DefaultQuery("include_tools", "1")))
+	includeTools := includeToolsStr != "0" && includeToolsStr != "false" && includeToolsStr != "no"
+
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	// 获取工具列表（包含内部和外部工具）
-	// 首先从配置文件获取工具
-	configToolMap := make(map[string]bool)
-	tools := make([]ToolConfigInfo, 0, len(h.config.Security.Tools))
-
-	for _, tool := range h.config.Security.Tools {
-		configToolMap[tool.Name] = true
-		info := ToolConfigInfo{
-			Name:        tool.Name,
-			Description: h.pickToolDescription(tool.ShortDescription, tool.Description),
-			Enabled:     tool.Enabled,
-			IsExternal:  false,
-		}
-		tools = append(tools, info)
-	}
-
-	// 从MCP服务器获取所有已注册的工具（包括直接注册的工具，如知识检索工具）
-	if h.mcpServer != nil {
-		mcpTools := h.mcpServer.GetAllTools()
-		for _, mcpTool := range mcpTools {
-			if configToolMap[mcpTool.Name] {
-				continue
-			}
-			description := h.pickToolDescription(mcpTool.ShortDescription, mcpTool.Description)
+	// 仅在读锁内快速拷贝内存配置快照，避免在持有锁期间执行外部 MCP 网络探测或扫盘。
+	var tools []ToolConfigInfo
+	var mcpServer *mcp.Server
+	var externalMCPMgr *mcp.ExternalMCPManager
+	pickDesc := h.pickToolDescription
+	if includeTools {
+		configToolMap := make(map[string]bool, len(h.config.Security.Tools))
+		tools = make([]ToolConfigInfo, 0, len(h.config.Security.Tools))
+		for _, tool := range h.config.Security.Tools {
+			configToolMap[tool.Name] = true
 			tools = append(tools, ToolConfigInfo{
-				Name:        mcpTool.Name,
-				Description: description,
-				Enabled:     true,
+				Name:        tool.Name,
+				Description: pickDesc(tool.ShortDescription, tool.Description),
+				Enabled:     tool.Enabled,
 				IsExternal:  false,
 			})
 		}
-	}
-
-	// 获取外部MCP工具（走缓存，持锁期间通常不阻塞）
-	if h.externalMCPMgr != nil {
-		ctx := context.Background()
-		externalTools := h.getExternalMCPTools(ctx)
-		for _, toolInfo := range externalTools {
-			tools = append(tools, toolInfo)
+		mcpServer = h.mcpServer
+		externalMCPMgr = h.externalMCPMgr
+		if mcpServer != nil {
+			for _, mcpTool := range mcpServer.GetAllTools() {
+				if configToolMap[mcpTool.Name] {
+					continue
+				}
+				tools = append(tools, ToolConfigInfo{
+					Name:        mcpTool.Name,
+					Description: pickDesc(mcpTool.ShortDescription, mcpTool.Description),
+					Enabled:     true,
+					IsExternal:  false,
+				})
+			}
 		}
 	}
 
-	subAgentCount := len(h.config.MultiAgent.SubAgents)
+	yamlSubAgents := append(h.config.MultiAgent.SubAgents[:0:0], h.config.MultiAgent.SubAgents...)
 	agentsDir := strings.TrimSpace(h.config.AgentsDir)
 	if agentsDir == "" {
 		agentsDir = "agents"
 	}
 	if !filepath.IsAbs(agentsDir) {
 		agentsDir = filepath.Join(filepath.Dir(h.configPath), agentsDir)
-	}
-	if load, err := agents.LoadMarkdownAgentsDir(agentsDir); err == nil {
-		subAgentCount = len(agents.MergeYAMLAndMarkdown(h.config.MultiAgent.SubAgents, load.SubAgents))
 	}
 	effectiveRuntime := config.EffectiveRuntimeForChannel(h.config.MultiAgent.Runtime, h.config.OpenAI)
 	builtinAlwaysVisible := builtin.GetAllBuiltinTools()
@@ -364,7 +354,7 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 		Enabled:                      h.config.MultiAgent.Enabled,
 		RobotDefaultAgentMode:        config.NormalizeRobotAgentMode(h.config.MultiAgent),
 		BatchUseMultiAgent:           h.config.MultiAgent.BatchUseMultiAgent,
-		SubAgentCount:                subAgentCount,
+		SubAgentCount:                len(yamlSubAgents),
 		Orchestration:                config.NormalizeMultiAgentOrchestration(h.config.MultiAgent.Orchestration),
 		PlanExecuteLoopMaxIterations: h.config.MultiAgent.PlanExecuteLoopMaxIterations,
 		ModelRetryMaxRetries:         h.config.MultiAgent.Runtime.ModelRetryMaxRetries,
@@ -401,7 +391,7 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 		}
 	}
 
-	response, err := maskedConfigResponse(GetConfigResponse{
+	respModel := GetConfigResponse{
 		Proxy:        h.config.Proxy,
 		AgentRuntime: h.config.AgentRuntime,
 		AI:           h.config.AI,
@@ -422,7 +412,21 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 
 		ContextWindowDefaults: windowDefaults,
 		ImageInputDefaults:    imageDefaults,
-	})
+	}
+	h.mu.RUnlock()
+
+	// 锁外执行外部 MCP 工具读取（绑定请求 Context，客户端切页断开立即中止）与子代理目录扫描。
+	if includeTools && externalMCPMgr != nil {
+		externalTools := h.getExternalMCPToolsWithManager(c.Request.Context(), externalMCPMgr, pickDesc)
+		if len(externalTools) > 0 {
+			respModel.Tools = append(respModel.Tools, externalTools...)
+		}
+	}
+	if load, err := agents.LoadMarkdownAgentsDir(agentsDir); err == nil {
+		respModel.MultiAgent.SubAgentCount = len(agents.MergeYAMLAndMarkdown(yamlSubAgents, load.SubAgents))
+	}
+
+	response, err := maskedConfigResponse(respModel)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置序列化失败"})
 		return
@@ -959,6 +963,10 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 	}
 
 	if req.Vision != nil {
+		if req.Vision.Enabled && strings.TrimSpace(req.Vision.Model) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "启用视觉分析时请填写视觉模型名称"})
+			return
+		}
 		h.config.Vision = *req.Vision
 		h.logger.Info("更新 Vision 配置",
 			zap.Bool("enabled", h.config.Vision.Enabled),
@@ -1369,6 +1377,7 @@ type TestOpenAIRequest struct {
 	APIKey              string            `json:"api_key"`
 	Model               string            `json:"model"`
 	Headers             map[string]string `json:"headers,omitempty"`
+	ContextWindow       int               `json:"context_window,omitempty"`
 	MaxTotalTokens      int               `json:"max_total_tokens,omitempty"`
 	MaxCompletionTokens int               `json:"max_completion_tokens,omitempty"`
 	ContextProfile      string            `json:"context_profile,omitempty"`
@@ -1392,6 +1401,10 @@ func probeModelContext(ctx context.Context, provider, baseURL, apiKey, model str
 }
 
 func addModelContextToResponse(resp gin.H, info modelmeta.ContextInfo, maxTotalTokens, maxCompletionTokens int, contextProfile string) {
+	addModelContextToResponseWithConfigured(resp, info, 0, maxTotalTokens, maxCompletionTokens, contextProfile)
+}
+
+func addModelContextToResponseWithConfigured(resp gin.H, info modelmeta.ContextInfo, configuredWindow, maxTotalTokens, maxCompletionTokens int, contextProfile string) {
 	if info.Backend != "" {
 		resp["context_backend"] = info.Backend
 	}
@@ -1419,8 +1432,15 @@ func addModelContextToResponse(resp gin.H, info modelmeta.ContextInfo, maxTotalT
 		}
 	}
 	resp["context_profile"] = profile
+	isLocal := profile == "local" || profile == "local_auto"
+	effectiveWindow := info.ContextWindow
+	usedFallbackWindow := false
+	if effectiveWindow <= 0 && !info.RuntimeUnknown && !isLocal && configuredWindow > 0 {
+		effectiveWindow = configuredWindow
+		usedFallbackWindow = true
+	}
 	oa := config.OpenAIConfig{
-		ContextWindow:       info.ContextWindow,
+		ContextWindow:       effectiveWindow,
 		ContextProfile:      profile,
 		MaxTotalTokens:      maxTotalTokens,
 		MaxCompletionTokens: maxCompletionTokens,
@@ -1428,11 +1448,17 @@ func addModelContextToResponse(resp gin.H, info modelmeta.ContextInfo, maxTotalT
 	if profile == "local_auto" && info.RuntimeUnknown {
 		oa.ContextWindow = 0
 	}
-	if info.ContextWindow > 0 || profile != "" {
+	if effectiveWindow > 0 || profile != "" {
 		resp["effective_max_total_tokens"] = oa.EffectiveMaxTotalTokens()
 	}
-	warnings := append([]string(nil), info.Warnings...)
-	if info.ContextWindow > 0 && maxTotalTokens > info.ContextWindow {
+	warnings := make([]string, 0, len(info.Warnings)+2)
+	for _, w := range info.Warnings {
+		if usedFallbackWindow && w == modelmeta.WarningContextUnknown {
+			continue
+		}
+		warnings = append(warnings, w)
+	}
+	if effectiveWindow > 0 && maxTotalTokens > effectiveWindow {
 		warnings = append(warnings, modelmeta.WarningBudgetExceedsWindow)
 	}
 	warnings = append(warnings, oa.ContextBudgetWarnings()...)
@@ -1494,7 +1520,7 @@ func (h *ConfigHandler) DetectContext(c *gin.Context) {
 	}
 	info := probeModelContext(c.Request.Context(), req.Provider, baseURL, req.APIKey, req.Model, resolvedHeaders)
 	resp := gin.H{"success": true, "model": req.Model}
-	addModelContextToResponse(resp, info, req.MaxTotalTokens, req.MaxCompletionTokens, req.ContextProfile)
+	addModelContextToResponseWithConfigured(resp, info, req.ContextWindow, req.MaxTotalTokens, req.MaxCompletionTokens, req.ContextProfile)
 	c.JSON(http.StatusOK, resp)
 }
 
@@ -1545,7 +1571,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 	// Identify local servers before the completion so the first connection
 	// test already uses the output-limit field supported by that backend.
 	metadata := gin.H{}
-	addModelContextToResponse(metadata, probeModelContext(c.Request.Context(), req.Provider, baseURL, req.APIKey, req.Model, resolvedHeaders), req.MaxTotalTokens, req.MaxCompletionTokens, req.ContextProfile)
+	addModelContextToResponseWithConfigured(metadata, probeModelContext(c.Request.Context(), req.Provider, baseURL, req.APIKey, req.Model, resolvedHeaders), req.ContextWindow, req.MaxTotalTokens, req.MaxCompletionTokens, req.ContextProfile)
 	detectedProfile, _ := metadata["context_profile"].(string)
 	maxTokensField := (config.OpenAIConfig{ContextProfile: detectedProfile}).OutputLimitField()
 	payload := map[string]interface{}{
@@ -1897,6 +1923,71 @@ func (h *ConfigHandler) TestVision(c *gin.Context) {
 	})
 }
 
+// TestEmbeddingRequest 测试知识库嵌入模型连接；embedding.api_key/base_url 留空时可传 openai 段作回退。
+type TestEmbeddingRequest struct {
+	ChannelID string                 `json:"channel_id,omitempty"`
+	Embedding config.EmbeddingConfig `json:"embedding"`
+	OpenAI    config.OpenAIConfig    `json:"openai,omitempty"`
+}
+
+// TestEmbedding 测试知识库 Embedding 模型 API 连接。
+func (h *ConfigHandler) TestEmbedding(c *gin.Context) {
+	var req TestEmbeddingRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		return
+	}
+	mainKey, mainErr := h.resolveProbeSecret(req.OpenAI.APIKey, req.ChannelID, req.OpenAI.BaseURL, "openai")
+	if mainErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": mainErr.Error()})
+		return
+	}
+	req.OpenAI.APIKey = mainKey
+
+	embedKey, embedErr := h.resolveProbeSecret(req.Embedding.APIKey, "", req.Embedding.BaseURL, "knowledgeEmbedding")
+	if embedErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": embedErr.Error()})
+		return
+	}
+	req.Embedding.APIKey = embedKey
+
+	effectiveKey := strings.TrimSpace(req.Embedding.APIKey)
+	if effectiveKey == "" {
+		effectiveKey = strings.TrimSpace(req.OpenAI.APIKey)
+	}
+	if effectiveKey == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key 不能为空（可填写嵌入模型 API Key 或复用默认通道）"})
+		return
+	}
+	if strings.TrimSpace(req.Embedding.Model) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "嵌入模型名称不能为空"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	modelName, dims, err := knowledge.ProbeEmbedding(ctx, &config.KnowledgeConfig{
+		Embedding: req.Embedding,
+	}, &req.OpenAI, h.logger)
+	latency := time.Since(start)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"error":   "连接失败: " + err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success":    true,
+		"model":      modelName,
+		"dimensions": dims,
+		"latency_ms": latency.Milliseconds(),
+	})
+}
+
 // ApplyConfig 应用配置（重新加载并重启相关服务）
 func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 	// 先检查是否需要动态初始化知识库（在锁外执行，避免阻塞其他请求）
@@ -2163,10 +2254,18 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 // SetUpdateSource 记录一键更新的更新源（单个仓库地址；空 = 回到官方仓库）。
 // 走与其他设置相同的写入路径：备份旧文件、按 YAML 文档只改 update 段、原子落盘。
 func (h *ConfigHandler) SetUpdateSource(repo string) error {
+	return h.SetUpdateConfig(config.UpdateConfig{Repo: repo})
+}
+
+// SetUpdateConfig 记录一键更新的仓库地址和目标分支（留空分别回到官方仓库/默认分支）。
+func (h *ConfigHandler) SetUpdateConfig(cfg config.UpdateConfig) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	previous := h.config.Update
-	h.config.Update = config.UpdateConfig{Repo: strings.TrimSpace(repo)}
+	h.config.Update = config.UpdateConfig{
+		Repo:   strings.TrimSpace(cfg.Repo),
+		Branch: strings.TrimSpace(cfg.Branch),
+	}
 	if err := h.saveConfig(); err != nil {
 		h.config.Update = previous
 		return err
@@ -2179,6 +2278,13 @@ func (h *ConfigHandler) UpdateSource() string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.config.Update.Repo
+}
+
+// GetUpdateConfig 读当前配置的更新源仓库和目标分支。
+func (h *ConfigHandler) GetUpdateConfig() config.UpdateConfig {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.config.Update
 }
 
 // saveConfig 保存配置到文件
@@ -2339,56 +2445,67 @@ func updateMCPConfig(doc *yaml.Node, cfg config.MCPConfig) {
 	setIntInMap(mcpNode, "port", cfg.Port)
 }
 
-// updateUpdateSourceConfig 写入一键更新的更新源（update 段的单个 repo 字段）。
-// 留空时把整段删掉，而不是留下一个空的 update: 块——"没有配置"应当就是文件里没有这一段，
-// 运行时按官方仓库处理。
+// updateUpdateSourceConfig 写入一键更新的更新源（update 段的 repo 与可选 branch 字段）。
+// 两项均留空时把整段删掉，运行时按官方仓库默认分支处理。
 func updateUpdateSourceConfig(doc *yaml.Node, cfg config.UpdateConfig) {
 	root := doc.Content[0]
 	repo := strings.TrimSpace(cfg.Repo)
-	if repo == "" {
+	branch := strings.TrimSpace(cfg.Branch)
+	if repo == "" && branch == "" {
 		removeKeyFromMap(root, "update")
 		return
 	}
 	node := ensureMap(root, "update")
-	setStringInMap(node, "repo", repo)
+	if repo != "" {
+		setStringInMap(node, "repo", repo)
+	} else {
+		removeKeyFromMap(node, "repo")
+	}
+	if branch != "" {
+		setStringInMap(node, "branch", branch)
+	} else {
+		removeKeyFromMap(node, "branch")
+	}
 }
 
 func updateVisionConfig(doc *yaml.Node, cfg config.VisionConfig) {
 	root := doc.Content[0]
 	visionNode := ensureMap(root, "vision")
 	setBoolInMap(visionNode, "enabled", cfg.Enabled)
-	if strings.TrimSpace(cfg.APIKey) != "" {
-		setStringInMap(visionNode, "api_key", cfg.APIKey)
-	} else {
-		setStringInMap(visionNode, "api_key", "")
-	}
-	if strings.TrimSpace(cfg.BaseURL) != "" {
-		setStringInMap(visionNode, "base_url", cfg.BaseURL)
-	} else {
-		setStringInMap(visionNode, "base_url", "")
-	}
-	setStringInMap(visionNode, "model", cfg.Model)
-	if strings.TrimSpace(cfg.Provider) != "" {
-		setStringInMap(visionNode, "provider", cfg.Provider)
-	}
+	setStringInMap(visionNode, "api_key", strings.TrimSpace(cfg.APIKey))
+	setStringInMap(visionNode, "base_url", strings.TrimSpace(cfg.BaseURL))
+	setStringInMap(visionNode, "model", strings.TrimSpace(cfg.Model))
+	setStringInMap(visionNode, "provider", strings.TrimSpace(cfg.Provider))
 	if cfg.TimeoutSeconds > 0 {
 		setIntInMap(visionNode, "timeout_seconds", cfg.TimeoutSeconds)
+	} else {
+		removeKeyFromMap(visionNode, "timeout_seconds")
 	}
 	if cfg.MaxImageBytes > 0 {
 		setIntInMap(visionNode, "max_image_bytes", int(cfg.MaxImageBytes))
+	} else {
+		removeKeyFromMap(visionNode, "max_image_bytes")
 	}
 	if cfg.MaxDimension > 0 {
 		setIntInMap(visionNode, "max_dimension", cfg.MaxDimension)
+	} else {
+		removeKeyFromMap(visionNode, "max_dimension")
 	}
 	if cfg.JPEGQuality > 0 {
 		setIntInMap(visionNode, "jpeg_quality", cfg.JPEGQuality)
+	} else {
+		removeKeyFromMap(visionNode, "jpeg_quality")
 	}
 	if cfg.MaxPayloadBytes > 0 {
 		setIntInMap(visionNode, "max_payload_bytes", int(cfg.MaxPayloadBytes))
+	} else {
+		removeKeyFromMap(visionNode, "max_payload_bytes")
 	}
 	setIntInMap(visionNode, "skip_preprocess_below_bytes", int(cfg.SkipPreprocessBelowBytes))
 	if strings.TrimSpace(cfg.Detail) != "" {
-		setStringInMap(visionNode, "detail", cfg.Detail)
+		setStringInMap(visionNode, "detail", strings.TrimSpace(cfg.Detail))
+	} else {
+		removeKeyFromMap(visionNode, "detail")
 	}
 }
 
@@ -2542,14 +2659,10 @@ func updateKnowledgeConfig(doc *yaml.Node, cfg config.KnowledgeConfig) {
 
 	// 更新嵌入配置
 	embeddingNode := ensureMap(knowledgeNode, "embedding")
-	setStringInMap(embeddingNode, "provider", cfg.Embedding.Provider)
-	setStringInMap(embeddingNode, "model", cfg.Embedding.Model)
-	if cfg.Embedding.BaseURL != "" {
-		setStringInMap(embeddingNode, "base_url", cfg.Embedding.BaseURL)
-	}
-	if cfg.Embedding.APIKey != "" {
-		setStringInMap(embeddingNode, "api_key", cfg.Embedding.APIKey)
-	}
+	setStringInMap(embeddingNode, "provider", strings.TrimSpace(cfg.Embedding.Provider))
+	setStringInMap(embeddingNode, "model", strings.TrimSpace(cfg.Embedding.Model))
+	setStringInMap(embeddingNode, "base_url", strings.TrimSpace(cfg.Embedding.BaseURL))
+	setStringInMap(embeddingNode, "api_key", strings.TrimSpace(cfg.Embedding.APIKey))
 
 	// 更新检索配置
 	retrievalNode := ensureMap(knowledgeNode, "retrieval")

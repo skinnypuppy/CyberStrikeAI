@@ -93,10 +93,13 @@ function summarizeTest(t, payload) {
     ];
 }
 
-function summarizeContext(t, payload, fallbackWindow) {
+function summarizeContext(t, payload, fallbackWindow, fallbackSource) {
     const source = payload.context_source;
     const sourceKey = source?.replace(/^omlx_models_(?=max_model_len|context_length|max_context_length|context_window)/, 'openai_models_');
     const backend = payload.context_backend;
+    const fallbackLabel = fallbackSource === 'configured'
+        ? t('settingsProbe.windowConfigured', null, '手动配置')
+        : t('settingsProbe.windowDefault', null, '默认值');
     return [
         ...summarizeTest(t, payload),
         { label: t('settingsProbe.window', null, '上下文窗口'), value: payload.context_window || fallbackWindow || '—' },
@@ -108,14 +111,14 @@ function summarizeContext(t, payload, fallbackWindow) {
         },
         {
             label: t('settingsProbe.source', null, '窗口信息来源'),
-            value: fallbackWindow ? t('settingsProbe.windowDefault', null, '默认值') : (source ? t('settingsProbe.sources.' + sourceKey, null, source) : '—')
+            value: fallbackWindow ? fallbackLabel : (source ? t('settingsProbe.sources.' + sourceKey, null, source) : '—')
         },
         { label: t('settingsProbe.profile', null, '上下文配置'), value: profileLabel(t, payload.context_profile) },
         { label: t('settingsProbe.effectiveBudget', null, '实际可用上下文令牌数'), value: payload.effective_max_total_tokens ?? '—' }
     ];
 }
 
-function ProbeOutput({ state, defaultWindow, model, onModelChange, disabled }) {
+function ProbeOutput({ state, defaultWindow, defaultWindowSource, model, onModelChange, disabled }) {
     const t = useT();
     const pickerLabelId = useId();
     const { key, payload, error } = state;
@@ -157,16 +160,11 @@ function ProbeOutput({ state, defaultWindow, model, onModelChange, disabled }) {
         );
     }
 
-    if (key === 'audit' || key === 'image') {
+    if (key === 'audit') {
         return (
             <div className="settings-probe-result">
                 {payload.success ? (
-                    <KeyValueList
-                        columns={3}
-                        items={summarizeTest(t, payload).map((item, index) => key === 'image' && index === 0
-                            ? { ...item, value: <Tag color="green">{t('settingsProbe.imageReadSuccess', null, '图片读取成功')}</Tag> }
-                            : item)}
-                    />
+                    <KeyValueList columns={3} items={summarizeTest(t, payload)} />
                 ) : (
                     <Banner type="danger" bordered closeIcon={null} description={payload.error || t('settingsBasic.testFailed', null, '连接失败')} />
                 )}
@@ -182,7 +180,7 @@ function ProbeOutput({ state, defaultWindow, model, onModelChange, disabled }) {
         .filter(code => !fallbackWindow || code !== 'context_window_unknown');
     return (
         <div className="settings-probe-result">
-            <KeyValueList columns={3} items={summarizeContext(t, payload, fallbackWindow)} />
+            <KeyValueList columns={3} items={summarizeContext(t, payload, fallbackWindow, defaultWindowSource)} />
             {warnings.length > 0 && (
                 <Banner
                     type="warning"
@@ -211,6 +209,7 @@ function ProbeOutput({ state, defaultWindow, model, onModelChange, disabled }) {
 export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const t = useT();
     const channelLabelId = useId();
+    const imageModeLabelId = useId();
     const channels = config.ai?.channels || NO_CHANNELS;
     const channelIds = Object.keys(channels);
     const defaultId = config.ai?.default_channel;
@@ -230,8 +229,14 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const defaultWindow = sameModelEndpoint && form.context_profile === baseline.context_profile
         ? config.context_window_defaults?.[legacy ? '' : channelId]
         : listedModel?.context_window;
+    const isLocalProfile = ['local', 'local_auto'].includes(String(form.context_profile || '').trim().toLowerCase());
     const needsDefaultWindow = Boolean(form.model.trim()) && !form.context_window;
     const useDefaultWindow = needsDefaultWindow && !Object.hasOwn(draft, 'context_window');
+    const explicitWindow = numberValue(form.context_window);
+    const probeFallbackWindow = explicitWindow > 0
+        ? explicitWindow
+        : (useDefaultWindow ? (isLocalProfile ? (defaultWindow || 0) : (defaultWindow || DEFAULT_FORM_CONTEXT_WINDOW)) : 0);
+    const probeFallbackSource = explicitWindow > 0 ? 'configured' : (probeFallbackWindow > 0 ? 'default' : '');
     const matchesServerDefault = defaultWindow === DEFAULT_FORM_CONTEXT_WINDOW;
     const dirty = Object.keys(draft).length > 0;
     const [busy, setBusy] = useState('');
@@ -239,7 +244,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState(null);
     const [applyPending, setApplyPending] = useState(false);
-    const locked = !canWrite || saving || busy === 'image' || busy === 'list';
+    const locked = !canWrite || saving || busy === 'list';
     const channelOptions = legacy
         ? [{ value: MAIN_CHANNEL, label: t('settingsProbe.mainChannel', null, '主模型通道') }]
         : modelChannelOptions(Object.entries(channels));
@@ -381,6 +386,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
         api_key: form.api_key,
         model: form.model,
         headers: form.headers,
+        context_window: probeFallbackWindow || undefined,
         max_total_tokens: numberValue(form.max_total_tokens),
         max_completion_tokens: numberValue(form.max_completion_tokens),
         context_profile: form.context_profile
@@ -568,7 +574,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                 <label className="settings-field">
                     <Space spacing={6}>
                         <Text type="tertiary" size="small">{t('settingsBasic.model', null, '模型')}</Text>
-                        {(imageEnabled || state.key === 'image' && state.payload?.success) && (
+                        {imageEnabled && (
                             <Tag size="small" color="green">{t('settingsProbe.imageInputSupported', null, '支持图片')}</Tag>
                         )}
                     </Space>
@@ -594,6 +600,28 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                         style={{ width: '100%' }}
                     />
                 </label>
+                <div className="settings-field">
+                    <Text id={imageModeLabelId} type="tertiary" size="small">图片输入能力</Text>
+                    <Select
+                        value={imageMode || ''}
+                        onChange={value => update('image_input', value)}
+                        disabled={locked}
+                        aria-labelledby={imageModeLabelId}
+                        optionList={[
+                            {
+                                value: '',
+                                label: imageDefault === true
+                                    ? '自动识别（支持图片）'
+                                    : imageDefault === false
+                                        ? '自动识别（仅文本）'
+                                        : '自动识别'
+                            },
+                            { value: 'enabled', label: '启用（该模型原生支持识图）' },
+                            { value: 'disabled', label: '禁用（仅文本 / 走下方独立视觉模型）' }
+                        ]}
+                        style={{ width: '100%' }}
+                    />
+                </div>
                 {TOKEN_LIMITS.map(([field, key, fallback]) => {
                     const isWindow = field === 'context_window';
                     const showDefault = isWindow && useDefaultWindow;
@@ -641,18 +669,6 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                     {t('settingsBasic.test', null, '测试连接')}
                 </Button>
                 <Button
-                    loading={busy === 'image'}
-                    disabled={locked || !!busy}
-                    onClick={() => run('image', '/config/test-openai', { ...probeBody(), test_image: true })}
-                >
-                    {t('settingsProbe.testImage', null, '测试图片')}
-                </Button>
-                {!imageEnabled && state.key === 'image' && state.payload?.success && (
-                    <Button type="tertiary" disabled={locked || !!busy} onClick={() => update('image_input', 'enabled')}>
-                        {t('settingsProbe.enableImageInput', null, '为此通道启用图片')}
-                    </Button>
-                )}
-                <Button
                     loading={busy === 'context'}
                     disabled={locked || !!busy}
                     onClick={() => run('context', '/config/detect-context', probeBody())}
@@ -676,11 +692,19 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             </Space>
             <ProbeOutput
                 state={state}
-                defaultWindow={useDefaultWindow ? defaultWindow : 0}
+                defaultWindow={probeFallbackWindow}
+                defaultWindowSource={probeFallbackSource}
                 model={form.model}
                 onModelChange={value => update('model', value)}
                 disabled={locked}
             />
+            {!imageEnabled && (
+                <div className="settings-image-fallback-tip">
+                    <Hint>
+                        当前通道未启用原生图片输入。若所选模型本身不支持识图，可开启下方「视觉分析（analyze_image）」由独立视觉模型代为识别截图与验证码；若模型通过中转接口实际支持识图，可将「图片输入能力」切换为「启用」。
+                    </Hint>
+                </div>
+            )}
 
             <Collapse className="settings-audit-model">
                 <Collapse.Panel itemKey="audit-model" header={(

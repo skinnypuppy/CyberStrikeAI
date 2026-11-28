@@ -21,6 +21,7 @@ import (
 )
 
 type Config struct {
+	Plugins      PluginsConfig         `yaml:"plugins,omitempty" json:"-"`
 	Proxy        ProxyConfig           `yaml:"proxy,omitempty" json:"proxy"`
 	Version      string                `yaml:"version,omitempty" json:"version,omitempty"` // 前端显示的版本号，如 v1.3.3
 	Server       ServerConfig          `yaml:"server"`
@@ -56,11 +57,13 @@ type Config struct {
 	Update       UpdateConfig          `yaml:"update,omitempty" json:"update,omitempty"`
 }
 
-// UpdateConfig 一键更新的更新源（可选）：一个仓库地址，更新跟随该仓库的默认分支。
-// 留空即官方仓库（internal/update.DefaultRepoURL），跟随镜像或自己的二开只需改这一处。
+// UpdateConfig 一键更新的更新源（可选）：仓库地址与目标分支。
+// 仓库留空即官方仓库（internal/update.DefaultRepoURL）；分支留空即跟随该仓库的默认分支。
 type UpdateConfig struct {
 	// Repo 更新源仓库地址（https/http/ssh/git/file:// 或本机绝对路径）；留空 = 官方仓库。
 	Repo string `yaml:"repo,omitempty" json:"repo,omitempty"`
+	// Branch 目标分支名（如 main、feat/plugin-capability-platform）；留空 = 跟随仓库默认分支。
+	Branch string `yaml:"branch,omitempty" json:"branch,omitempty"`
 }
 
 type EnsureLocalConfigResult struct {
@@ -155,6 +158,8 @@ func (c MultiAgentConfig) SubAgentUserContextMaxRunesEffective() int {
 
 // AgentTuningConfig optional Pi middleware and Deep / supervisor tuning.
 type AgentTuningConfig struct {
+	// PromptCachePrefixSplit sends the stable role prompt and per-run context in separate Pi request fields.
+	PromptCachePrefixSplit bool `yaml:"prompt_cache_prefix_split,omitempty" json:"prompt_cache_prefix_split,omitempty"`
 	// PatchToolCalls inserts placeholder tool results for dangling assistant tool_calls (nil = enabled).
 	PatchToolCalls *bool `yaml:"patch_tool_calls,omitempty" json:"patch_tool_calls,omitempty"`
 	// ToolSearch enables dynamictool/toolsearch: hide tail tools until model calls tool_search (reduces prompt tools).
@@ -169,6 +174,9 @@ type AgentTuningConfig struct {
 	PlantaskEnable bool `yaml:"plantask_enable,omitempty" json:"plantask_enable,omitempty"`
 	// PlantaskRelDir relative to skills_dir for per-conversation task boards (default .pi/plantask).
 	PlantaskRelDir string `yaml:"plantask_rel_dir,omitempty" json:"plantask_rel_dir,omitempty"`
+	// PromptGuardToolResults frames untrusted tool output with a per-message nonce.
+	// Nil or false keeps the existing result text, including spill notices.
+	PromptGuardToolResults *bool `yaml:"prompt_guard_tool_results,omitempty" json:"prompt_guard_tool_results,omitempty"`
 	// Reduction truncates/offloads large tool outputs (uses the host output store).
 	ReductionEnable            bool     `yaml:"reduction_enable,omitempty" json:"reduction_enable,omitempty"`
 	ReductionRootDir           string   `yaml:"reduction_root_dir,omitempty" json:"reduction_root_dir,omitempty"`                         // 非空：落盘根目录（默认 tmp/reduction）；其下按 projects/{id} 或 conversations/{id} 隔离
@@ -332,6 +340,10 @@ func (c AgentTuningConfig) PlanExecuteKeepLastStepsEffective() int {
 		return c.PlanExecuteKeepLastSteps
 	}
 	return 8
+}
+
+func (c AgentTuningConfig) PromptGuardToolResultsEnabled() bool {
+	return c.PromptGuardToolResults != nil && *c.PromptGuardToolResults
 }
 
 func (c AgentTuningConfig) ReductionMaxLengthForTruncEffective() int {
@@ -1561,6 +1573,9 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("解析配置文件失败: %w", err)
 	}
 	if err := cfg.Proxy.Validate(); err != nil {
+		return nil, err
+	}
+	if err := cfg.Plugins.Validate(); err != nil {
 		return nil, err
 	}
 	if err := cfg.Agent.validateTaskTimeout(); err != nil {
