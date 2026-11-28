@@ -31,17 +31,17 @@ CyberStrikeAI is an open-source cybersecurity agent workbench built with **Go + 
 
 ## Workbench preview
 
-| Dashboard (Risk distribution & live metrics) | Deep Assessments (Dark theme · Goals & progress) |
+| Dashboard (Risk distribution & live metrics) | Deep assessments (Dark theme · Goals & progress) |
 | :---: | :---: |
-| ![Dashboard](images/dashboard.png) | ![Deep Assessments Dark Theme](images/dark.png) |
+| ![Dashboard](images/dashboard.png) | ![Deep assessments](images/deep-assessments.png) |
 
-| Deep Assessments · Exploration Graph (Intents, facts, findings & archive) | Chat Console (Project groups, tool receipts & summary) |
+| Chat console (Project groups, tool receipts & summary) | Vulnerability Management (Domain/host tree & severity overview) |
 | :---: | :---: |
-| ![Exploration Graph](images/deep-assessment-graph.png) | ![Chat Console](images/web-console.png) |
+| ![Chat console](images/chat-console.png) | ![Vulnerability Management](images/vulnerability-management.png) |
 
-| Vulnerability Management (Domain/host tree & severity overview) | MCP & Tool Management (External MCP status & built-in tools) |
+| MCP & Tool Management (External MCP status & built-in tools) | Skills Management (Skill library, versions & operations) |
 | :---: | :---: |
-| ![Vulnerability Management](images/vulnerability-management.png) | ![MCP Management](images/mcp-management.png) |
+| ![MCP Management](images/mcp-management.png) | ![Skills Management](images/skills-management.png) |
 
 <a id="quick-start"></a>
 
