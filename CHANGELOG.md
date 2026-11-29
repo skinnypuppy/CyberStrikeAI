@@ -1,15 +1,13 @@
 # Changelog
 
-## 2026-11-29 · English Translation & Multi-Locale i18n (Complete)
+## 2026-11-29 · English Translation (Complete)
 
-Full localization of the web console, from the first locale work through completion:
+Full English localization of the web console, from the first translation work through completion:
 
-- **2026-10-05 — Russian UI locale (#341):** added a `ru-RU` language pack and a Русский entry in the language switcher; dates follow the selected locale and untranslated strings fall back to English.
 - **2026-10-16 — Documentation:** translated the four remaining guides to English and aligned the bilingual navigation (`docs/en-US` / `docs/zh-CN`).
-- **2026-10-29 — Arabic UI locale with RTL:** added Modern Standard Arabic (`ar-SA`) as a selectable language with full key/placeholder parity, `dir="rtl"` handling, and an ar-SA → en-US → zh-CN fallback chain.
 - **2026-11-27 — Full English frontend translation:** completed `en-US.json` (0 Chinese values) and added ~950 keys to `en-US`/`zh-CN`; converted hardcoded Chinese literals across every page module to `t()` calls per `CONTRACT.md`; added a module-level `latestT` so non-React helpers (HTTP errors, `confirmAction`, CSV/YAML validators) resolve locale-aware text; all 89 changed source files pass the esbuild bundle check.
 - **2026-11-27 — Docs & screenshots:** replaced the workbench preview screenshots with new English UI images and added the "English translation complete" bullet to the README key highlights.
-- **2026-11-29 — Role metadata & stability fixes:** built-in role names/descriptions now use `roleNames` / `roleDescriptions` (en-US/ru-RU/ar-SA translated, zh-CN keeps the original), so the chat role selector and roles-management table have no leftover Chinese; the app no longer renders until i18n resources finish loading (removes the first-paint FOUC flicker); the role editor drawer is marked `translate="no"` so browser auto-translation cannot corrupt functional data (AI prompts, role identifiers); fixed the API docs page going blank because `TryPanel` was missing `useT()`, and translated the "Clear result" button.
+- **2026-11-29 — Role metadata & stability fixes:** built-in role names/descriptions are now translated (English, with zh-CN keeping the original), so the chat role selector and roles-management table have no leftover Chinese; the app no longer renders until i18n resources finish loading (removes the first-paint FOUC flicker); the role editor drawer is marked `translate="no"` so browser auto-translation cannot corrupt functional data (AI prompts, role identifiers); fixed the API docs page going blank because `TryPanel` was missing `useT()`, and translated the "Clear result" button.
 - Rebuilt the `web/static/app` frontend bundles and translated this changelog to English.
 
 ## 2026-11-19 · Frontend Migration to React + Semi Design
