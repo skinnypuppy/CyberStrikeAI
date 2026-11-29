@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-29 · 角色管理与 API 文档国际化修复
+
+- 内置角色的名称与描述接入 `roleNames` / `roleDescriptions` 词条（en-US/ru-RU/ar-SA 提供翻译，zh-CN 保留原文），
+  对话角色选择器与角色管理表格不再残留中文。
+- 国际化资源加载完成前不渲染页面，消除首屏中文闪烁（FOUC）；角色编辑抽屉标记 `translate="no"`，
+  避免浏览器自动翻译破坏功能性数据（AI 提示词、角色标识等）。
+- 修复 API 文档页 `TryPanel` 缺少 `useT()` 导致页面空白的问题，并翻译「清空结果」按钮。
+- 重新构建 `web/static/app` 前端产物。
+
 ## 2026-11-19 · 前端整体迁移到 React + Semi Design
 
 - Web 界面重写为 Vite 构建的 React 19 单页应用，组件统一使用 Semi Design；页面按 `#/<页面 id>` 路由，
