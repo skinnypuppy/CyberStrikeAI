@@ -591,3 +591,187 @@ test("assessment segment wrapup steers writeback before yielding", { timeout: 30
   assert.equal(sawWrapupEvent, true, "expected segment_wrapup_start event");
   assert.equal(fixture.requests.length, 3);
 });
+
+test('ordinary sessions disclose configured skills through native loadSkills', { timeout: 30000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'csai-chat-skills-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, 'SKILL.md'), '---\nname: chat-fixture-skill\ndescription: Read chat fixture evidence\n---\nCHAT_PRIVATE_SKILL_BODY_ONLY_AFTER_READ\n');
+  const fixture = await startFixture(t, (body, res) => {
+    const system = body.messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n');
+    assert.match(system, /chat-fixture-skill/);
+    assert.match(system, /Read chat fixture evidence/);
+    assert.doesNotMatch(system, /CHAT_PRIVATE_SKILL_BODY_ONLY_AFTER_READ/);
+    sse(res, { role: 'assistant', content: 'skill disclosed' }, 'stop');
+  });
+  const req = { ...request(fixture.url), tools: [], skillPaths: [dir] };
+  const { result } = await invoke(t, req);
+  assert.equal(result.status, 'completed', result.error);
+  assert.equal(result.response, 'skill disclosed');
+
+  // Skill metadata is stable and must stay ahead of per-run context for prompt caching.
+  const dynamic = '\n\n[[CSAI_DATA:fixture field=project_blackboard]]\nRun specific notes\n';
+  const split = await invoke(t, {
+    ...req,
+    runId: 'run-2',
+    skillToolName: 'custom_skill_loader',
+    tools: [
+      { name: 'read_file', description: 'read', parameters: { type: 'object', properties: {} } },
+      { name: 'custom_skill_loader', description: 'skill', parameters: { type: 'object', properties: {} } },
+    ],
+    systemPromptDynamic: dynamic,
+  });
+  assert.equal(split.result.status, 'completed', split.result.error);
+  const system = fixture.requests.at(-1).messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n');
+  assert.ok(system.includes('Load matching skill files with custom_skill_loader.'), system);
+  assert.ok(system.includes('Run specific notes'));
+  assert.ok(system.indexOf('chat-fixture-skill') < system.indexOf('Run specific notes'), system);
+});
+
+test('host tool images reach vision models natively and stay out of host events', { timeout: 30000 }, async t => {
+  const image = {
+    mimeType: 'image/png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKElEQVR4nO3NsQ0AAAzCMP5/un0CNkuZ41wybXsHAAAAAAAAAAAAxR4yw/wuPL6QkAAAAABJRU5ErkJggg==',
+  };
+  for (const capability of [true, false]) {
+    const fixture = await startFixture(t, (body, res, count) => {
+      if (count === 1) {
+        sse(res, { role: 'assistant', tool_calls: [{ index: 0, id: 'shot', type: 'function', function: { name: 'echo', arguments: '{"text":"capture"}' } }] }, 'tool_calls');
+        return;
+      }
+      const wire = JSON.stringify(body.messages);
+      assert.equal(wire.includes(image.data), capability, wire);
+      if (capability) {
+        assert.ok(body.messages.some(m => m.role === 'user' && Array.isArray(m.content) && m.content.some(b => b.type === 'image_url')), wire);
+      }
+      sse(res, { role: 'assistant', content: 'image inspected' }, 'stop');
+    });
+    const req = request(fixture.url);
+    req.model.imageInput = capability;
+    const { result, records } = await invoke(t, req, (r, send) => {
+      if (r.type === 'tool_call') send({ type: 'tool_result', id: r.call.id, result: { content: 'captured', images: [image] } });
+    });
+    assert.equal(result.status, 'completed', result.error);
+    assert.equal(result.response, 'image inspected');
+    assert.ok(!JSON.stringify(records).includes(image.data), 'host events carried raw image bytes');
+    assert.ok(!JSON.stringify(result.history).includes(image.data), 'exported history carried raw image bytes');
+  }
+});
+
+test("codemode batches host tools in one sandboxed turn and keeps large intermediates out of the model", { timeout: 60000 }, async t => {
+  const bulkA = "A".repeat(120000);
+  const bulkB = "B".repeat(90000);
+  const dir = await mkdtemp(join(tmpdir(), "csai-pi-codemode-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fixture = await startFixture(t, (body, res, count) => {
+    if (count === 1) {
+      assert.deepEqual(body.tools.map(tool => tool.function.name), ["echo", "codemode"]);
+      const code = [
+        'const [a, b] = await Promise.all([tools.echo({ text: "alpha" }), tools.echo({ text: "beta" })]);',
+        'store("cursor", { marker: "CURSOR-STATE-42", total: a.length + b.length });',
+        'return "filtered:" + (a.length + b.length);',
+      ].join("\n");
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "cm-1", type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] }, "tool_calls");
+    } else if (count === 2) {
+      const wire = JSON.stringify(body.messages);
+      assert.ok(!wire.includes(bulkA) && !wire.includes(bulkB), "large intermediate tool output leaked into the model request");
+      assert.ok(wire.includes("filtered:" + (bulkA.length + bulkB.length)), wire);
+      sse(res, { role: "assistant", content: "batch verified" }, "stop");
+    } else if (count === 3) {
+      const code = 'const c = load("cursor"); return "loaded:" + c.marker + ":" + c.total;';
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "cm-2", type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] }, "tool_calls");
+    } else {
+      const wire = JSON.stringify(body.messages);
+      assert.ok(wire.includes("loaded:CURSOR-STATE-42:" + (bulkA.length + bulkB.length)), wire);
+      assert.ok(!wire.includes(bulkA) && !wire.includes(bulkB), "resumed session leaked large intermediates");
+      sse(res, { role: "assistant", content: "resume verified" }, "stop");
+    }
+  });
+  const hostCalls = [];
+  const host = (r, send) => {
+    if (r.type === "tool_call") {
+      hostCalls.push(r.call.name);
+      assert.equal(r.call.name, "echo");
+      send({ type: "tool_result", id: r.call.id, result: { content: r.call.arguments.text === "alpha" ? bulkA : bulkB } });
+    }
+  };
+  const first = await invoke(t, { ...request(fixture.url, dir), codemode: true }, host);
+  assert.equal(first.result.status, "completed", first.result.error);
+  assert.equal(first.result.response, "batch verified");
+  assert.deepEqual(hostCalls, ["echo", "echo"]);
+  const second = await invoke(t, { ...request(fixture.url, dir), runId: "codemode-resume", message: "Continue from stored state", codemode: true }, host);
+  assert.equal(second.result.status, "completed", second.result.error);
+  assert.equal(second.result.response, "resume verified");
+  assert.equal(fixture.requests.length, 4);
+  assert.deepEqual(hostCalls, ["echo", "echo"]);
+});
+
+test("codemode and tool search coexist without a tool list validation conflict", { timeout: 60000 }, async t => {
+  const fixture = await startFixture(t, (body, res, count) => {
+    const names = body.tools.map(tool => tool.function.name);
+    if (count === 1) {
+      assert.deepEqual(names, ["tool_search", "codemode"]);
+      const code = 'const r = await tools.echo({ text: "deferred" }); return "search+" + r;';
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "cm-search", type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] }, "tool_calls");
+    } else {
+      assert.ok(JSON.stringify(body.messages).includes("search+deferred"));
+      sse(res, { role: "assistant", content: "coexistence verified" }, "stop");
+    }
+  });
+  const req = request(fixture.url);
+  req.tools.push(...Array.from({ length: 45 }, (_, i) => ({ name: "unrelated_" + i, description: "Unrelated operation", parameters: { type: "object", properties: {} } })));
+  let hostCalls = 0;
+  const { result } = await invoke(t, { ...req, toolSearch: true, codemode: true, codemodeMode: "on", codemodeInlineBudget: 2000 }, (r, send) => {
+    if (r.type === "tool_call") { hostCalls++; assert.equal(r.call.name, "echo"); send({ type: "tool_result", id: r.call.id, result: { content: "deferred" } }); }
+  });
+  assert.equal(result.status, "completed", result.error);
+  assert.equal(result.response, "coexistence verified");
+  assert.equal(hostCalls, 1);
+});
+
+test("keepAlive worker serves sequential runs with isolated state and exits on stdin end", { timeout: 60000 }, async t => {
+  const fixture = await startFixture(t, (body, res, count) => {
+    if (count === 1) sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "e1", type: "function", function: { name: "echo", arguments: '{"text":"one"}' } }] }, "tool_calls");
+    else if (count === 2) sse(res, { role: "assistant", content: "first done" }, "stop");
+    else if (count === 3) {
+      assert.deepEqual(body.tools.map(tool => tool.function.name), ["shout"]);
+      assert.ok(!JSON.stringify(body.messages).includes("ECHO-ONE"), "run 2 leaked run 1 tool state");
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "s1", type: "function", function: { name: "shout", arguments: '{"text":"two"}' } }] }, "tool_calls");
+    } else sse(res, { role: "assistant", content: "second done" }, "stop");
+  });
+  const worker = spawn(process.execPath, [workerPath], { stdio: ["pipe", "pipe", "pipe"], env: fixtureEnv });
+  t.after(() => worker.kill());
+  const exit = once(worker, "exit");
+  let stderr = "";
+  worker.stderr.on("data", c => stderr += c);
+  const reader = new RecordReader();
+  const send = record => worker.stdin.write(JSON.stringify(record) + "\n");
+  const results = [];
+  const hostCalls = [];
+  const base = request(fixture.url);
+  const run1 = { ...base, runId: "ka-1", message: "first" };
+  const run2 = { ...base, runId: "ka-2", message: "second",
+    model: { ...base.model, id: "fixture-two" },
+    tools: [{ name: "shout", description: "Return text", parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } }] };
+  worker.stdout.on("data", chunk => {
+    for (const r of reader.push(chunk)) {
+      if (r.type === "ready") send({ type: "run", version: 1, keepAlive: true, request: run1 });
+      else if (r.type === "tool_call") {
+        hostCalls.push(r.call.name);
+        send({ type: "tool_result", id: r.call.id, result: { content: r.call.name === "echo" ? "ECHO-ONE" : "SHOUT-TWO" } });
+      } else if (r.type === "result") {
+        results.push(r.result);
+        if (results.length === 1) send({ type: "run", version: 1, keepAlive: true, request: run2 });
+        else worker.stdin.end();
+      }
+    }
+  });
+  const [code] = await exit;
+  assert.equal(code, 0, stderr + JSON.stringify(results));
+  assert.equal(results.length, 2);
+  assert.equal(results[0].status, "completed", results[0].error);
+  assert.equal(results[0].response, "first done");
+  assert.equal(results[1].status, "completed", results[1].error);
+  assert.equal(results[1].response, "second done");
+  assert.deepEqual(hostCalls, ["echo", "shout"]);
+  assert.equal(fixture.requests.length, 4);
+});
