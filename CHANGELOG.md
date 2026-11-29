@@ -1,156 +1,148 @@
 # Changelog
 
-## 2026-11-29 · 角色管理与 API 文档国际化修复
+## 2026-11-29 · Role Management & API Docs i18n Fixes
 
-- 内置角色的名称与描述接入 `roleNames` / `roleDescriptions` 词条（en-US/ru-RU/ar-SA 提供翻译，zh-CN 保留原文），
-  对话角色选择器与角色管理表格不再残留中文。
-- 国际化资源加载完成前不渲染页面，消除首屏中文闪烁（FOUC）；角色编辑抽屉标记 `translate="no"`，
-  避免浏览器自动翻译破坏功能性数据（AI 提示词、角色标识等）。
-- 修复 API 文档页 `TryPanel` 缺少 `useT()` 导致页面空白的问题，并翻译「清空结果」按钮。
-- 重新构建 `web/static/app` 前端产物。
+- Built-in role names and descriptions now use the `roleNames` / `roleDescriptions` entries (en-US/ru-RU/ar-SA translated, zh-CN keeps the original), so the chat role selector and the roles-management table no longer contain leftover Chinese.
+- The page no longer renders until i18n resources finish loading, eliminating the first-paint Chinese flicker (FOUC); the role editor drawer is marked `translate="no"` so browser auto-translation cannot corrupt functional data (AI prompts, role identifiers, etc.).
+- Fixed the API docs page going blank because `TryPanel` was missing `useT()`, and translated the "Clear result" button.
+- Rebuilt the `web/static/app` frontend bundles.
 
-## 2026-11-19 · 前端整体迁移到 React + Semi Design
+## 2026-11-19 · Frontend Migration to React + Semi Design
 
-- Web 界面重写为 Vite 构建的 React 19 单页应用，组件统一使用 Semi Design；页面按 `#/<页面 id>` 路由，
-  深链接（会话、漏洞、项目、测评、设置分区、MCP 执行、HITL 审批）保持可分享。
-- 服务端不再渲染业务模板：`GET /` 直接返回 `web/static/app/index.html`，`/api-docs` 302 到 `/#/api-docs`，
-  API 文档改为应用内 OpenAPI 浏览器（含在线调试）。
-- 复用既有 REST 接口、`cyberstrike-auth` 会话令牌、`cyberstrike-theme` 主题偏好与 `web/static/i18n` 词条；
-  新增 `src/lib/http.js` 统一注入令牌、错误与 SSE 解析，`components/ui.jsx` 统一页面骨架、表格、指标卡、
-  Markdown/JSON 视图与抽屉。
-- 30 个业务页面 + API 文档全部由 React 组件实现，覆盖对话流式回复与内联审批、深度测评图谱与验收、
-  资产/漏洞/项目/任务/工作流、WebShell 与 C2、MCP 与 HITL、知识与技能、角色与平台权限、系统设置。
-- 新增 `internal/app/spa_test.go` 校验构建产物与入口路由；CI 增加 `frontend-build.yml`，
-  `self-update.yml` 的前端回归改为构建校验，移除依赖旧模板的 `task-ui.yml` 与浏览器夹具测试。
+- The web UI was rewritten as a Vite-built React 19 single-page app, with components unified on Semi Design; pages route by `#/<page id>`, and deep links (conversations, vulnerabilities, projects, assessments, settings sections, MCP execution, HITL approvals) remain shareable.
+- The server no longer renders business templates: `GET /` returns `web/static/app/index.html` directly, `/api-docs` 302-redirects to `/#/api-docs`, and the API docs became an in-app OpenAPI browser (with online testing).
+- Reuses the existing REST endpoints, the `cyberstrike-auth` session token, the `cyberstrike-theme` theme preference, and the `web/static/i18n` entries; adds `src/lib/http.js` to unify token injection, errors, and SSE parsing, and `components/ui.jsx` to unify page skeletons, tables, metric cards, Markdown/JSON views, and drawers.
+- All 30 business pages + API docs are implemented as React components, covering streaming chat replies with inline approvals, the deep-assessment graph and acceptance, assets/vulnerabilities/projects/tasks/workflows, WebShell and C2, MCP and HITL, knowledge and skills, roles and platform permissions, and system settings.
+- Added `internal/app/spa_test.go` to validate build artifacts and entry routes; CI adds `frontend-build.yml`, `self-update.yml`'s frontend regression switches to build validation, and the old-template-dependent `task-ui.yml` and browser fixture tests are removed.
 
-## 2026-11-15 · 深度测评工作台与完整链路
+## 2026-11-15 · Deep Assessment Workbench & Full Chain
 
-- 探索图增加主链路/执行记录两种视图，跨页引用和原始上下游分页导航；归档按真实分支分组，重新引用后重新计冷却轮次，漏洞与人工线索保持可见，旧归档链接继续可读。
-- 详情默认展示运行概览：规划/验收阶段、活跃意图、工具活动、Pi 原生会话状态、队列数量、最近进展和下次唤醒；无变化时不重建正文，保留定向补充草稿和阅读位置。
-- 增加单条意图暂停、继续、优先级和定向补充。独立取消执行上下文，补充持久化后通过 Pi 原生 steer 只发送到目标会话；手动暂停不会被整任务继续或规划器绕过。
-- 测评报告补齐当前账号可读的关联漏洞、全部独立复核记录、已保存回执摘录和来源链接；原有批量任务行为保持不变。
+- The exploration graph adds two views (main chain / execution log), cross-page references, and paginated navigation of original upstream/downstream; archives are grouped by real branch, re-referencing restarts the cooldown count, vulnerabilities and manual leads stay visible, and old archive links remain readable.
+- Details show a run overview by default: planning/acceptance stages, active intents, tool activity, Pi native session state, queue size, recent progress, and next wakeup; the body is not rebuilt when nothing changed, preserving targeted-supplement drafts and reading position.
+- Added per-intent pause, resume, priority, and targeted supplements. Execution context is cancelled independently; after a supplement is persisted it is sent only to the target session via Pi native steer; a manual pause is not overridden by whole-task continuation or the planner.
+- Assessment reports now include the associated vulnerabilities readable by the current account, all independent review records, saved receipt excerpts, and source links; existing batch-task behavior is unchanged.
 
-## 2026-11-15 · 深度测评开始与整任务暂停
+## 2026-11-15 · Deep Assessment Start & Whole-Task Pause
 
-- 开始/继续统一续接原 Pi 会话；暂停同时取消本测评的规划与执行步骤、清除自动重试安排，阻止晚到重试及后台恢复队列覆盖手动暂停。
-- 修复正常取消被一律记为结果不明的问题：资源清理后或手动开始时，按同任务、步骤、会话和工具的终态执行回执自动核对。已取消调用保留为错误回执，不计作成功证据；远端未确认和无可靠回执的调用仍需核对。
-- 列表与详情保留开始、暂停入口，待核对状态可直接查看相关步骤及回执；概览展示实际状态和重启恢复设置，避免将历史路线误认为正在执行。原批量任务保持不变。
+- Start/resume uniformly continue the original Pi session; pause simultaneously cancels this assessment's planning and execution steps, clears auto-retry schedules, and prevents late retries and the background recovery queue from overriding a manual pause.
+- Fixed normal cancellation being always recorded as "result unknown": after resource cleanup or on manual start, execution receipts are auto-reconciled by the terminal state of the same task, step, session, and tool. Cancelled calls are kept as error receipts and not counted as success evidence; calls unconfirmed by the remote or without a reliable receipt still require reconciliation.
+- The list and details keep start/pause entries; pending-reconciliation states can directly view the relevant steps and receipts; the overview shows actual state and restart-recovery settings, avoiding mistaking a historical route for one that is running. Original batch-task behavior is unchanged.
 
-## 2026-11-15 · 大规模探索链路与节点阅读修复
+## 2026-11-15 · Large-Scale Exploration Chain & Node Reading Fixes
 
-- 修复循环引用将整组节点排成单列的问题；布局只避开回边的层级计算，原始节点、连线和证据保持完整，同层大量节点采用紧凑排列。
-- 新增可定位的图缩略导航和关系着色；选中画布外或过小的节点时定位到可读尺度，自动刷新继续保留用户视图。
-- 将多个目标资产链接放入详情正文的折叠区，避免固定操作区挤压正文；切换双图时不再继承空白详情栏。
+- Fixed circular references arranging an entire group of nodes into a single column; the layout only avoids back-edge level computation, original nodes, edges, and evidence stay intact, and large same-level node sets use a compact arrangement.
+- Added locatable graph thumbnail navigation and relationship coloring; selecting a node outside the canvas or too small zooms to a readable scale, and auto-refresh preserves the user's view.
+- Moved multiple target asset links into a collapsible area in the detail body to avoid the fixed action area squeezing the body; switching between the dual graphs no longer inherits an empty detail pane.
 
-## 2026-11-15 · 深度测评图阅读体验
+## 2026-11-15 · Deep Assessment Graph Reading Experience
 
-- 整理任务标题、图工具栏及搜索间距，修复资产搜索焦点边框被裁切和控件挤靠，补充空资产提示。
-- 扩大节点详情栏，支持拖动调整和页面内展开阅读；按摘要、执行说明、回执及来源组织内容，刷新保留滚动位置与展开状态。
-- 资产节点使用字段式详情，保留原始记录及意图、证据和漏洞跳转；原批量任务逻辑不变。
+- Tidied spacing of task titles, graph toolbar, and search; fixed the asset search focus border being clipped and controls crowding, and added an empty-asset hint.
+- Enlarged the node detail pane, supporting drag-resize and in-page expanded reading; content is organized by summary, execution notes, receipts, and sources, preserving scroll position and expanded state on refresh.
+- Asset nodes use field-style details, keeping the original record plus intent, evidence, and vulnerability jumps; original batch-task logic is unchanged.
 
-## 2026-11-15 · 深度测评工作区与归档
+## 2026-11-15 · Deep Assessment Workspace & Archiving
 
-- 测评详情改为主内容区的完整工作区，保留深链、漏洞返回及列表筛选；扩大图画布，支持收起节点详情，保持刷新和视图切换后的缩放位置。
-- 行尾提供开始/继续、暂停、详情及归档操作；归档保留证据和关联，可筛选、恢复，恢复不自动执行。
-- 执行中或结果不明的任务不能归档，归档任务不参与自动恢复；原批量任务逻辑保持不变。
+- Assessment details became a full workspace in the main content area, preserving deep links, vulnerability back-links, and list filters; the graph canvas is enlarged, node details are collapsible, and zoom position is preserved across refresh and view switches.
+- Row-end actions provide start/resume, pause, details, and archive; archiving keeps evidence and associations, is filterable and restorable, and restore does not auto-execute.
+- Running or result-unknown tasks cannot be archived, and archived tasks do not participate in auto-recovery; original batch-task logic is unchanged.
 
-## 2026-11-15 · 简化新建深度测评
+## 2026-11-15 · Simplified New Deep Assessment
 
-- 将允许范围调整为「补充限制与排除项（选填）」，验收条件也标记选填，提供简短说明和示例。
-- 两项留空时沿用完整目标，显式填写的内容保持独立；保存草稿与原批量任务行为不变。
+- The allowed scope is now "Additional restrictions & exclusions (optional)", and acceptance criteria are also marked optional, with short descriptions and examples.
+- When both are left blank the full target is used; explicitly filled content stays independent; saving drafts and original batch-task behavior are unchanged.
 
-## 2026-11-15 · 深度测评关联跳转实机修复
+## 2026-11-15 · Deep Assessment Deep-Link Fixes
 
-- 定时刷新保留已展开的独立复核记录和探索图来源引用，避免返回链接在阅读时消失。
-- 会话失效后重新登录，恢复测评深链定位及当前账号的新建入口；批量任务逻辑保持不变。
+- Periodic refresh preserves expanded independent review records and exploration-graph source references, so back-links don't disappear while reading.
+- After session expiry and re-login, assessment deep-link positioning and the current account's new-assessment entry are restored; batch-task logic is unchanged.
 
-## 2026-11-15 · 深度测评双图与意图队列
+## 2026-11-15 · Deep Assessment Dual Graphs & Intent Queue
 
-- 复用现有资产库建立共享资产图，关联测评资产、服务端点及首次执行快照；探索图增加事实、漏洞和来源关系。
-- 步骤扩展为持久意图队列，支持资产锚定、优先级、依赖和状态筛选；规划/验收每轮使用新的 Pi 原生会话，worker 继续使用原生恢复与压缩。
-- 事实、漏洞和资产变更按持久版本触发重规划，拒绝过时计划与完成结论；新变化可唤醒等待任务，手动暂停保持暂停。
-- 测评漏洞登记绑定本意图原始回执，独立复核来自另一意图，追加记录并同步漏洞状态；保留旧漏洞链接和原批量任务行为。
+- Reuses the existing asset library to build a shared asset graph, associating assessment assets, service endpoints, and first-execution snapshots; the exploration graph adds facts, vulnerabilities, and source relationships.
+- Steps are extended into a persistent intent queue supporting asset anchoring, priority, dependencies, and status filtering; each planning/acceptance round uses a new Pi native session, and workers continue to use native recovery and compaction.
+- Facts, vulnerabilities, and asset changes trigger re-planning by persistent version, rejecting stale plans and completion conclusions; new changes can wake waiting tasks, and manual pauses stay paused.
+- Assessment vulnerability registration binds the original receipt of this intent; independent review comes from another intent, appends records, and syncs vulnerability status; old vulnerability links and original batch-task behavior are preserved.
 
-## 2026-11-14 · 深度测评漏洞关联
+## 2026-11-14 · Deep Assessment Vulnerability Linking
 
-- 已登记漏洞自动绑定来源测评与步骤，漏洞管理按测评名称分组，支持测评名称搜索及测评 ID 筛选；批量任务的 ID、队列和分组语义保持不变。
-- 测评详情新增关联漏洞入口；漏洞详情可跳回具体步骤及复现证据，支持跨分页和刷新定位。
-- 补建已有记录的可信来源关联，分别校验漏洞与测评权限；删除测评后保留漏洞及来源快照。
+- Registered vulnerabilities auto-bind to the source assessment and step; vulnerability management groups by assessment name, supports assessment-name search and assessment-ID filtering; batch-task ID, queue, and grouping semantics are unchanged.
+- Assessment details add an associated-vulnerabilities entry; vulnerability details can jump back to the specific step and reproduction evidence, supporting cross-page and refresh positioning.
+- Backfilled trusted source associations for existing records, validating vulnerability and assessment permissions separately; deleting an assessment keeps the vulnerability and source snapshot.
 
-## 2026-11-14 · 持续探索与图记忆
+## 2026-11-14 · Continuous Exploration & Graph Memory
 
-- 深度测评取消任务时间、累计 Token、规划轮数、总步骤及累计分段次数上限；保留用量统计和手动暂停/停止。旧预算耗尽记录迁移为暂停，可直接继续。
-- 新增可交互探索图，持久化步骤、观察、执行回执、人工线索和 Pi 原生压缩摘要；冷历史按引用折叠，活跃依赖重新展开，支持按节点检索原文。
-- 暂无新进展时保存状态并定时重评，临时模型故障退避后继续；现有任务管理保持不变。
+- Deep assessments removed the task time, cumulative token, planning rounds, total steps, and cumulative segment-count limits; usage stats and manual pause/stop are kept. Old budget-exhausted records are migrated to paused and can be resumed directly.
+- Added an interactive exploration graph persisting steps, observations, execution receipts, manual leads, and Pi native compaction summaries; cold history is collapsed by reference, active dependencies re-expand, and original text is searchable by node.
+- When there is no new progress, state is saved and re-evaluated on a timer, continuing after transient model-failure backoff; existing task management is unchanged.
 
-## 2026-11-14 · 深度测评界面统一
+## 2026-11-14 · Deep Assessment UI Unification
 
-- 将深度测评入口移到对话下方，主页面采用整行列表，详情、新建和预算调整统一为右侧抽屉。
-- 支持点击遮罩、Esc 与关闭按钮退出当前抽屉，保留原批量任务行为。
+- Moved the deep-assessment entry below the conversation; the main page uses full-row lists, and details, new, and budget adjustment are unified as right-side drawers.
+- Supports closing the current drawer via mask click, Esc, and the close button, preserving original batch-task behavior.
 
-## 2026-11-14 · 独立深度测评
+## 2026-11-14 · Standalone Deep Assessment
 
-- 新增独立深度测评栏目，默认 48 小时任务窗口，持久计划、证据回执、分段续跑、模型故障退避和重启恢复；现有批量任务管理保持不变。
-- 复用 Pi 原生会话、压缩、Skills、工具搜索、结构化工具和生命周期接口；工具结果不明时等待核对，阶段结束及预算耗尽不报告为完成。
-- 增加隔离恢复测试、真实 Pi SDK 模拟模型集成及独立页面浏览器回归。真实目标的 48 小时效果尚待验收，详见 [深度测评](docs/zh-CN/deep-assessments.md)。
+- Added a standalone deep-assessment section with a default 48-hour task window, persistent plans, evidence receipts, segmented continuation, model-failure backoff, and restart recovery; existing batch-task management is unchanged.
+- Reuses Pi native sessions, compaction, Skills, tool search, structured tools, and lifecycle interfaces; when a tool result is unknown it waits for reconciliation, and stage end and budget exhaustion are not reported as completion.
+- Added isolated recovery tests, a real Pi SDK mock-model integration, and standalone-page browser regression. The 48-hour effect on real targets is pending acceptance; see [Deep Assessment](docs/zh-CN/deep-assessments.md).
 
-## 2026-11-14 · 恢复批量任务管理
+## 2026-11-14 · Restore Batch Task Management
 
-- 按 v1.8.0 恢复批量队列、创建窗口和详情操作，撤回目标任务及后续统一列表与布局改造。
-- 保留深度测评移除和 PR #383 关闭状态；不删除已有任务、会话及历史数据，不回退其他模块的修复。
+- Restored the batch queue, creation window, and detail actions per v1.8.0, reverting the target-task and subsequent unified list/layout changes.
+- Kept the deep-assessment removal and PR #383 close status; no existing tasks, sessions, or historical data are deleted, and other modules' fixes are not reverted.
 
-## 2026-11-13 · 任务管理
+## 2026-11-13 · Task Management
 
-- 移除深度测评模块；关闭上游 PR #383，保留通用授权及资产归属修复。
-- 任务管理新增目标任务：持久计划与依赖、完整 Pi Agent 步骤、有限并发、结果触发再规划、任务内过程检索、独立验收、暂停恢复和补充方向。
-- 保留批量队列；目标任务创建为草稿，中断/受阻/预算耗尽与完成分别显示。
+- Removed the deep-assessment module; closed upstream PR #383, keeping the general authorization and asset-ownership fixes.
+- Task management adds target tasks: persistent plans and dependencies, full Pi Agent steps, bounded concurrency, result-triggered re-planning, in-task process search, independent acceptance, pause/resume, and supplementary direction.
+- Kept the batch queue; target tasks are created as drafts, with interrupted/blocked/budget-exhausted and completed states shown separately.
 
 ## Unreleased
 
-- 当前任务管理恢复批量队列逻辑，见 `docs/zh-CN/task-management.md`。
+- Current task management restores batch-queue logic; see `docs/zh-CN/task-management.md`.
 
 ### Added
 
-- 个人版上下文优化统一采用 #399 的 Pi 自动策略，清理 #367 遗留的摘要、消息和工具输出预算覆盖及辅助请求适配。DeepSeek 输入节省、本地服务窗口检测和已有通道配置兼容继续由自动策略处理。
+- Personal-edition context optimization uniformly adopts #399's Pi auto policy, clearing #367's leftover summary, message, and tool-output budget overrides and auxiliary-request adaptation. DeepSeek input savings, local service window detection, and existing channel config compatibility continue to be handled by the auto policy.
 
-- 默认 Agent 运行时迁移为 Pi 1.5.2：Go 工具网关继续处理角色、审批、监控与证据；聊天及子代理接入 Pi。新增按源码指纹发布的 Node Worker、流式协议、会话恢复和原生工具检索。部署需 Node.js >=22.19；已删除 Eino 内核、模型适配、桥接和全部依赖，运行时仅支持 Pi。
-- Workflow 改用原生 DAG 与版本化检查点，知识库改用自身文档、切分、Embedding 和检索组件。旧 Eino Workflow 检查点无法由新版直接恢复，升级前需完成或导出旧任务，详见 [Pi 迁移说明](docs/zh-CN/pi-runtime.md)。
-- 个人仓库正式命名为 `Sycun/CyberStrikeAI`，原上游贡献 fork 改为 `Sycun/CyberStrikeAI-upstream-fork`。新增任务接单、阶段汇报与主动请示的设计调研文档（尚未作为产品功能上线）。
+- The default Agent runtime migrated to Pi 1.5.2: the Go tool gateway continues to handle roles, approvals, monitoring, and evidence; chat and sub-agents connect to Pi. Adds a Node Worker published by source fingerprint, a streaming protocol, session recovery, and native tool search. Deployment requires Node.js >=22.19; the Eino kernel, model adapters, bridge, and all dependencies were removed, and the runtime only supports Pi.
+- Workflows switched to native DAG with versioned checkpoints, and the knowledge base switched to its own documents, chunking, embedding, and retrieval components. Old Eino Workflow checkpoints cannot be restored directly by the new version; complete or export old tasks before upgrading, see [Pi Migration Notes](docs/zh-CN/pi-runtime.md).
+- The personal repo is officially named `Sycun/CyberStrikeAI`, with the original upstream contribution fork changed to `Sycun/CyberStrikeAI-upstream-fork`. Added design-research docs for task intake, stage reporting, and proactive requests (not yet shipped as product features).
 
-- AI 渠道支持自定义 HTTP 请求头、环境变量和会话 ID 占位符；保存后的鉴权头可安全用于连接测试，独立审计身份隔离主渠道请求头，自定义头不会跟随跨源重定向。
-- 系统设置新增代理二级菜单，提供固定出口、代理池、最短切换间隔及凭证脱敏；配置仅注入后续 HTTP 工具进程，不影响 Kali 其他工具和模型 API。`http-framework-test` 新增可选代理池：支持静态/结构化代理列表与供应商接口、粘性/轮询策略、供应商故障静态回退、失败冷却及有界切换；仅自动重放 GET/HEAD/OPTIONS，遵守 429 Retry-After，切换失败时返回响应或错误且不回退直连。附中英文指南与本地 HTTP/HTTPS/SOCKS5 回归测试（#357）。
+- AI channels support custom HTTP request headers, environment variables, and session-ID placeholders; saved auth headers can be safely used for connection tests, independent audit identity isolates main-channel request headers, and custom headers do not follow cross-origin redirects.
+- System settings add a proxy submenu providing a fixed egress, proxy pool, minimum switch interval, and credential redaction; config is injected only into subsequent HTTP tool processes, not affecting other Kali tools or model APIs. `http-framework-test` adds an optional proxy pool: supports static/structured proxy lists and provider interfaces, sticky/round-robin strategies, provider-failure static fallback, failure cooldown, and bounded switching; only auto-replays GET/HEAD/OPTIONS, honors 429 Retry-After, and on switch failure returns the response or error without falling back to direct. Includes bilingual guides and local HTTP/HTTPS/SOCKS5 regression tests (#357).
 
-- 支持通过 `agent.task_timeout_minutes` 配置单代理、多代理、工作流及异步任务执行超时：未配置默认 600 分钟，`0` 表示不限时，负数拒绝加载；续跑保留重新计时行为，单次工具超时仍独立生效。
+- Supports configuring per-agent, multi-agent, workflow, and async-task execution timeouts via `agent.task_timeout_minutes`: defaults to 600 minutes when unset, `0` means unlimited, and negative values are rejected at load; continuation preserves re-timing behavior, and single-tool timeouts still apply independently.
 
-- 漏洞列表的单条下载按钮新增格式选择弹窗，支持 Markdown 与 Word（.docx），Word 下载复用漏洞读取权限并仅包含所选漏洞（#365）。
+- The single-download button in the vulnerability list adds a format-picker dialog supporting Markdown and Word (.docx); Word download reuses vulnerability read permission and includes only the selected vulnerability (#365).
 
-- 新增单代理与多代理异步对话 API：接收后返回任务回执，客户端断线不停止执行；支持按用户隔离的幂等提交、持久状态与结果查询、显式取消以及服务重启后的中断状态。同步接口保持兼容。
+- Added single-agent and multi-agent async conversation APIs: returns a task receipt on acceptance, client disconnect does not stop execution; supports per-user idempotent submission, persistent state and result query, explicit cancellation, and interrupted-state after service restart. Sync interfaces remain compatible.
 
-- 启动时以统一最新 SQLite 定义自动检查全部项目管理表，缺表建表、缺字段补字段，无需维护逐字段迁移列表；保留已有数据和额外表/字段，结构补齐失败回滚并阻止启动。HITL 与通知表纳入统一初始化，历史漏洞外键迁移保留额外列、索引、触发器及依赖记录。
+- At startup, all project-management tables are auto-checked against the unified latest SQLite definition, creating missing tables and adding missing columns without maintaining a per-field migration list; existing data and extra tables/columns are preserved, and a structure-patch failure rolls back and blocks startup. HITL and notification tables are included in unified initialization, and the historical vulnerability foreign-key migration preserves extra columns, indexes, triggers, and dependent records.
 
 ### Fixed
 
-- 修复 WebShell 批量探活因请求构建异常一直停留在“探活中”的问题；使用连接自身 ID 读取已保存凭据，并在探活失败后恢复按钮、继续处理其他连接。
+- Fixed WebShell bulk liveness probing getting stuck at "probing" due to a request-construction exception; uses the connection's own ID to read saved credentials, and restores the button after a probe failure and continues processing other connections.
 
-- 修复审计 Agent 向不支持 thinking 字段的兼容网关发起请求失败的问题；支持独立兼容 profile，并按模型和地址识别默认行为。
+- Fixed the audit Agent failing to request non-thinking-field-compatible gateways; supports an independent compatible profile and identifies default behavior by model and address.
 
-- 修复已知支持 `none` 的官方 OpenAI 模型在关闭推理后仍使用服务端默认推理的问题（#366）：按提供商、端点和模型发送并保留显式关闭参数，覆盖 Planner 和强制工具选择；保留 DeepSeek 与第三方兼容网关行为，并明确提示需要 Responses 的工具调用限制。
+- Fixed official OpenAI models known to support `none` still using server-default reasoning after reasoning was turned off (#366): sends and preserves the explicit-off parameter by provider, endpoint, and model, covering the Planner and forced tool selection; preserves DeepSeek and third-party compatible-gateway behavior, and clearly notes the tool-calling limitation requiring Responses.
 
-- 防止内置管理员失权：拒绝停用内置 `admin` 或移除其系统管理员角色，失败时保留原资料、权限和会话；界面同步禁用对应操作。
+- Prevents built-in admin lockout: refuses to disable the built-in `admin` or remove its system-admin role, preserving the original profile, permissions, and session on failure; the UI disables the corresponding actions in sync.
 
-- 修复资产管理信息收集向 FOFA 默认请求不支持的 `province` 返回字段导致查询失败的问题，统一使用 `region`；兼容旧表单/API 字段别名，保留导入资产的省份，并修正情报字段预设为 `asn/org`。
+- Fixed asset-management information collection failing queries because FOFA's default request returns an unsupported `province` field, unifying on `region`; compatible with old form/API field aliases, preserves imported assets' province, and fixes the intel field preset to `asn/org`.
 
-- 修复单代理、多代理、角色工作流和批量任务将下层调用超时误判为整任务超时的问题：仅任务上下文自身期限到期才标记任务超时，下层失败保留原始诊断；总时限与现有重试策略保持不变。
+- Fixed single-agent, multi-agent, role-workflow, and batch tasks misjudging a lower-level call timeout as a whole-task timeout: only the task context's own deadline expiring marks the task as timed out, and lower-level failures keep the original diagnostic; total time limits and existing retry strategies are unchanged.
 
-- C2 Profile 和 WebShell 删除不存在对象统一返回 404，删除数据库故障返回通用 500 文案，不再暴露 SQL 错误；漏洞和批量任务列表无匹配记录时统一返回 `[]`，补充 HTTP 合同回归验证。
+- C2 Profile and WebShell deleting non-existent objects now uniformly return 404, and database failures on delete return a generic 500 message instead of exposing SQL errors; vulnerability and batch-task lists return `[]` when there are no matching records, with added HTTP contract regression validation.
 
-- 修复多人编辑调用拦截规则时旧草稿覆盖他人修改的问题：同一版本仅一次保存成功，冲突保留草稿并提示刷新；API 保存必须携带读取时的 ETag/If-Match。
+- Fixed old drafts overwriting others' changes when multiple people edit call-interception rules: only one save succeeds per version, conflicts keep the draft and prompt to refresh; API saves must carry the ETag/If-Match from read time.
 
-- 修复平台角色更新/删除使全体用户掉线的问题：仅撤销受影响角色成员的会话；名称、描述及等价权限集合更新保持会话有效。
+- Fixed platform role update/delete logging out all users: only sessions of members of the affected role are revoked; name, description, and equivalent-permission-set updates keep sessions valid.
 
-- 修复俄语等长文案导致的仪表盘状态卡片、风险徽标与队列标签溢出；侧栏及风险名称完整换行，布局随卡片可用宽度适配。
+- Fixed long text in languages like Russian overflowing dashboard status cards, risk badges, and queue labels; the sidebar and risk names wrap fully, and the layout adapts to the card's available width.
 
-- 自更新恢复在改写文件前严格验证恢复记录、State、提交和二进制配对；拒绝缺失、重复或矛盾证据，保留可恢复现场。
-- 编辑已停止的外部 MCP 不再意外启动连接；启动/停止、配置编辑和应用重启保持一致的启停状态。
+- Self-update recovery now strictly validates recovery records, State, commit, and binary pairing before rewriting files; rejects missing, duplicate, or contradictory evidence, preserving a recoverable scene.
+- Editing a stopped external MCP no longer accidentally starts the connection; start/stop, config editing, and app restart keep a consistent start/stop state.
 
-- 登录密码显隐按钮改为输入框内的眼睛图标，统一输入框宽高，支持键盘焦点、44px 触控区域、中英俄文无障碍标签及浅色/深色主题。
+- The login password show/hide button changed to an eye icon inside the input, unifying input width/height, supporting keyboard focus, a 44px touch area, Chinese/English/Russian accessibility labels, and light/dark themes.
