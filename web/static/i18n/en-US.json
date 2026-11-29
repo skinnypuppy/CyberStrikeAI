@@ -6828,5 +6828,35 @@
     "statusUnknown": "Unknown",
     "externalWith": "External · {{name}}",
     "builtin": "Built-in"
+  },
+  "roleNames": {
+    "默认": "Default",
+    "Web应用扫描": "Web App Scanning",
+    "Web框架测试": "Web Framework Testing",
+    "二进制分析": "Binary Analysis",
+    "云安全审计": "Cloud Security Audit",
+    "信息收集": "Information Gathering",
+    "后渗透测试": "Post-Exploitation",
+    "容器安全": "Container Security",
+    "数字取证": "Digital Forensics",
+    "渗透测试": "Penetration Testing",
+    "综合漏洞扫描": "Comprehensive Vulnerability Scanning",
+    "API安全测试": "API Security Testing",
+    "CTF": "CTF"
+  },
+  "roleDescriptions": {
+    "默认": "Default role, no extra user prompt, uses the default MCP",
+    "Web应用扫描": "Web application vulnerability scanning expert; comprehensive web security detection",
+    "Web框架测试": "Web framework security testing expert focused on web application framework vulnerabilities",
+    "二进制分析": "Binary analysis and exploitation expert skilled in reverse engineering and cryptography breaking",
+    "云安全审计": "Cloud security audit expert; multi-cloud environment security detection",
+    "信息收集": "Asset discovery and information gathering expert",
+    "后渗透测试": "Post-exploitation expert; privilege maintenance and lateral movement",
+    "容器安全": "Container and Kubernetes security expert; container environment security detection",
+    "数字取证": "Digital forensics and steganography expert; file and memory forensics",
+    "渗透测试": "Professional penetration testing expert; comprehensive, in-depth vulnerability detection",
+    "综合漏洞扫描": "Comprehensive vulnerability scanning expert; multi-type vulnerability detection",
+    "API安全测试": "API security testing expert focused on API interface security detection",
+    "CTF": "CTF competition expert skilled at solving challenges and exploit development"
   }
 }

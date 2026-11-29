@@ -2,6 +2,7 @@
  * 国际化：复用仓库既有 web/static/i18n/*.json 词条，保持与后端/文档一致的键名。
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Spin } from '@douyinfe/semi-ui';
 
 let latestT = () => '';
 
@@ -93,6 +94,13 @@ export function I18nProvider({ children }) {
 
     const value = useMemo(() => ({ lang, t, ready, setLanguage }), [lang, t, ready, setLanguage]);
     latestT = t;
+    if (!ready) {
+        return (
+            <div className="cs-page-loading" role="status" aria-live="polite">
+                <Spin size="large" />
+            </div>
+        );
+    }
     return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
