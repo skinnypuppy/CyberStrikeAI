@@ -1,7 +1,7 @@
 /**
  * 国际化：复用仓库既有 web/static/i18n/*.json 词条，保持与后端/文档一致的键名。
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Spin } from '@douyinfe/semi-ui';
 
 let latestT = () => '';
@@ -33,9 +33,14 @@ export function detectLanguage() {
 
 function loadResource(lang) {
     if (!cache.has(lang)) {
-        cache.set(lang, fetch(`${RESOURCE_PREFIX}/${lang}.json`, { cache: 'no-cache' })
+        const promise = fetch(`${RESOURCE_PREFIX}/${lang}.json`, { cache: 'no-cache' })
             .then(response => (response.ok ? response.json() : {}))
-            .catch(() => ({})));
+            .catch(() => ({}));
+        cache.set(lang, promise);
+        // Don't cache an empty/failed load — allow a later switch to retry.
+        promise.then(resource => {
+            if (!resource || Object.keys(resource).length === 0) cache.delete(lang);
+        });
     }
     return cache.get(lang);
 }
@@ -61,6 +66,7 @@ export function I18nProvider({ children }) {
     const [lang, setLang] = useState(detectLanguage);
     const [resources, setResources] = useState({});
     const [ready, setReady] = useState(false);
+    const loadedRef = useRef(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -69,6 +75,7 @@ export function I18nProvider({ children }) {
                 if (cancelled) return;
                 setResources({ current, fallback, english });
                 setReady(true);
+                loadedRef.current = true;
             });
         document.documentElement.lang = lang;
         document.documentElement.dir = lang === 'ar-SA' ? 'rtl' : 'ltr';
@@ -94,7 +101,7 @@ export function I18nProvider({ children }) {
 
     const value = useMemo(() => ({ lang, t, ready, setLanguage }), [lang, t, ready, setLanguage]);
     latestT = t;
-    if (!ready) {
+    if (!ready && !loadedRef.current) {
         return (
             <div className="cs-page-loading" role="status" aria-live="polite">
                 <Spin size="large" />
