@@ -390,12 +390,50 @@ CREATE TABLE projects (
     name TEXT NOT NULL,
     description TEXT,
     scope_json TEXT,
+    lessons_mode TEXT NOT NULL DEFAULT 'off' CHECK(lessons_mode IN ('off','shadow','inject')),
     status TEXT NOT NULL DEFAULT 'active',
     pinned INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
     owner_user_id TEXT
 );
+
+CREATE TABLE project_lessons (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('positive','negative','caution')),
+    cue TEXT NOT NULL,
+    action TEXT NOT NULL,
+    vulnerability_type TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    dedupe_key TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'retired' CHECK(status IN ('active','retired')),
+    support INTEGER NOT NULL DEFAULT 0 CHECK(support >= 0),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(project_id, dedupe_key)
+);
+
+CREATE TABLE project_lesson_evidence (
+    lesson_id TEXT NOT NULL REFERENCES project_lessons(id) ON DELETE CASCADE,
+    source_kind TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    vulnerability_id TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    withdrawn_at DATETIME,
+    PRIMARY KEY(lesson_id, source_kind, source_id)
+);
+CREATE INDEX idx_project_lesson_evidence_finding ON project_lesson_evidence(vulnerability_id, withdrawn_at);
+
+CREATE TABLE project_lesson_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    lesson_id TEXT NOT NULL REFERENCES project_lessons(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL CHECK(mode IN ('shadow','inject')),
+    conversation_id TEXT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_project_lesson_usage_project ON project_lesson_usage(project_id, created_at);
 
 CREATE TABLE rbac_permissions (
     key TEXT PRIMARY KEY,
@@ -545,6 +583,7 @@ CREATE TABLE vulnerabilities (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     project_id TEXT,
     owner_user_id TEXT,
+    fingerprint TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE SET NULL
 );
 
@@ -611,6 +650,20 @@ CREATE TABLE vulnerability_retest_results (
 );
 
 CREATE INDEX idx_vulnerability_case ON vulnerabilities(case_id);
+CREATE INDEX IF NOT EXISTS idx_vulnerabilities_fingerprint ON vulnerabilities(fingerprint);
+
+CREATE TABLE IF NOT EXISTS vulnerability_quality (
+    vulnerability_id TEXT PRIMARY KEY REFERENCES vulnerabilities(id) ON DELETE CASCADE,
+    reachability TEXT NOT NULL DEFAULT '',
+    preconditions TEXT NOT NULL DEFAULT '',
+    reproducibility TEXT NOT NULL DEFAULT '',
+    scope_check TEXT NOT NULL DEFAULT '',
+    impact_check TEXT NOT NULL DEFAULT '',
+    control_reachable INTEGER NOT NULL DEFAULT 0,
+    mechanism_invalid INTEGER NOT NULL DEFAULT 0,
+    blocked_by TEXT NOT NULL DEFAULT '',
+    updated_at DATETIME NOT NULL
+);
 CREATE INDEX idx_vulnerability_case_events ON vulnerability_case_events(case_id);
 CREATE INDEX idx_vulnerability_retest_results ON vulnerability_retest_results(vulnerability_id, created_at);
 
@@ -809,6 +862,8 @@ CREATE INDEX idx_knowledge_retrieval_logs_message ON knowledge_retrieval_logs(me
 
 CREATE INDEX idx_messages_conversation_id ON messages(conversation_id);
 
+CREATE INDEX idx_messages_conversation_created ON messages(conversation_id, created_at);
+
 CREATE INDEX idx_model_token_usage_conversation ON model_token_usage(conversation_id);
 
 CREATE INDEX idx_model_token_usage_created_at ON model_token_usage(created_at);
@@ -821,7 +876,11 @@ CREATE INDEX idx_notification_reads_user_read_at ON notification_reads_by_user(u
 
 CREATE INDEX idx_process_details_conversation_id ON process_details(conversation_id);
 
+CREATE INDEX idx_process_details_conversation_created ON process_details(conversation_id, created_at);
+
 CREATE INDEX idx_process_details_message_id ON process_details(message_id);
+
+CREATE INDEX idx_process_details_message_created ON process_details(message_id, created_at);
 
 CREATE INDEX idx_project_fact_edges_project ON project_fact_edges(project_id);
 
@@ -998,6 +1057,37 @@ CREATE TABLE IF NOT EXISTS deep_assessment_acceptance (
  criterion INTEGER NOT NULL, revision INTEGER NOT NULL, mapping TEXT NOT NULL,
  PRIMARY KEY(task_id,criterion)
 );
+CREATE TABLE IF NOT EXISTS deep_assessment_goals (
+ task_id TEXT NOT NULL REFERENCES deep_assessments(id) ON DELETE CASCADE,
+ goal_id TEXT NOT NULL, text TEXT NOT NULL, risk_class TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY(task_id,goal_id)
+);
+CREATE TABLE IF NOT EXISTS deep_assessment_constraints (
+ task_id TEXT NOT NULL REFERENCES deep_assessments(id) ON DELETE CASCADE,
+ constraint_id TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('allow','deny')),
+ text TEXT NOT NULL, origin TEXT NOT NULL,
+ PRIMARY KEY(task_id,constraint_id)
+);
+CREATE TABLE IF NOT EXISTS deep_assessment_coverage (
+ task_id TEXT NOT NULL REFERENCES deep_assessments(id) ON DELETE CASCADE,
+ surface TEXT NOT NULL, risk_area TEXT NOT NULL,
+ outcome TEXT NOT NULL CHECK(outcome IN ('reported','no_issue_found','ruled_out','not_applicable','needs_follow_up')),
+ evidence TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', step_id TEXT NOT NULL DEFAULT '',
+ updated_at DATETIME NOT NULL,
+ PRIMARY KEY(task_id,surface,risk_area)
+);
+CREATE TABLE IF NOT EXISTS deep_assessment_coverage_history (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ task_id TEXT NOT NULL REFERENCES deep_assessments(id) ON DELETE CASCADE,
+ surface TEXT NOT NULL, risk_area TEXT NOT NULL,
+ outcome TEXT NOT NULL CHECK(outcome IN ('reported','no_issue_found','ruled_out','not_applicable','needs_follow_up')),
+ evidence TEXT NOT NULL, reason TEXT NOT NULL, step_id TEXT NOT NULL, updated_at DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_deep_assessment_coverage_history_task ON deep_assessment_coverage_history(task_id,id);
+CREATE TABLE IF NOT EXISTS deep_assessment_plan_notes (
+ task_id TEXT PRIMARY KEY REFERENCES deep_assessments(id) ON DELETE CASCADE,
+ revision INTEGER NOT NULL, body TEXT NOT NULL, updated_at DATETIME NOT NULL
+);
 CREATE TABLE IF NOT EXISTS asset_endpoints (
  id TEXT PRIMARY KEY, asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
  method TEXT NOT NULL, path TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
@@ -1051,3 +1141,161 @@ CREATE TABLE IF NOT EXISTS project_fact_receipts (
     execution_id TEXT NOT NULL REFERENCES tool_executions(id) ON DELETE CASCADE,
     PRIMARY KEY(fact_id, execution_id)
 );
+
+CREATE TABLE IF NOT EXISTS plugin_import_inspections (
+    id TEXT PRIMARY KEY,
+    actor_user_id TEXT NOT NULL,
+    inspection_json TEXT NOT NULL,
+    created_at DATETIME NOT NULL,
+    expires_at DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_import_inspections_expiry ON plugin_import_inspections(expires_at);
+
+CREATE TABLE IF NOT EXISTS plugin_install_plans (
+    id TEXT PRIMARY KEY,
+    install_id TEXT NOT NULL,
+    inspection_id TEXT NOT NULL,
+    actor_user_id TEXT NOT NULL,
+    manifest_json TEXT NOT NULL,
+    manifest_digest TEXT NOT NULL,
+    policy_json TEXT NOT NULL,
+    plan_json TEXT NOT NULL,
+    plan_digest TEXT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    approved_at DATETIME,
+    consumed_at DATETIME
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_install_plans_actor ON plugin_install_plans(actor_user_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS plugin_installs (
+    id TEXT PRIMARY KEY,
+    catalog_id TEXT NOT NULL DEFAULT '',
+    plugin_id TEXT NOT NULL,
+    source_identity TEXT NOT NULL,
+    title TEXT NOT NULL,
+    owner_user_id TEXT,
+    desired_state TEXT NOT NULL DEFAULT 'stopped',
+    observed_state TEXT NOT NULL DEFAULT 'stopped',
+    active_version_id TEXT,
+    generation INTEGER NOT NULL DEFAULT 0,
+    driver TEXT NOT NULL,
+    endpoint_ref TEXT,
+    observed_port INTEGER,
+    last_error_code TEXT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plugin_installs_active_source ON plugin_installs(source_identity, plugin_id)
+    WHERE observed_state <> 'removed';
+
+CREATE TABLE IF NOT EXISTS plugin_versions (
+    id TEXT PRIMARY KEY,
+    install_id TEXT NOT NULL REFERENCES plugin_installs(id) ON DELETE CASCADE,
+    version TEXT NOT NULL,
+    manifest_json TEXT NOT NULL,
+    manifest_digest TEXT NOT NULL,
+    artifact_identity TEXT NOT NULL,
+    artifact_digest TEXT NOT NULL,
+    driver TEXT NOT NULL,
+    storage_key TEXT NOT NULL,
+    approval_json TEXT NOT NULL,
+    plan_json TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL,
+    UNIQUE(install_id, manifest_digest, artifact_identity, artifact_digest, driver)
+);
+
+CREATE TABLE IF NOT EXISTS plugin_operations (
+    id TEXT PRIMARY KEY,
+    install_id TEXT NOT NULL REFERENCES plugin_installs(id) ON DELETE CASCADE,
+    actor_user_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    plan_digest TEXT NOT NULL,
+    version_id TEXT NOT NULL DEFAULT '',
+    request_digest TEXT NOT NULL DEFAULT '',
+    purge_data INTEGER NOT NULL DEFAULT 0,
+    error_code TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL CHECK(status IN ('queued','running','succeeded','failed','canceled')),
+    checkpoint TEXT NOT NULL DEFAULT '',
+    lease_owner TEXT,
+    lease_until DATETIME,
+    log_key TEXT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE(install_id, idempotency_key)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plugin_operations_active ON plugin_operations(install_id)
+    WHERE status IN ('queued', 'running');
+
+CREATE TABLE IF NOT EXISTS plugin_catalog_entries (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    repository TEXT NOT NULL,
+    revision TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    manifest_json TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'custom' CHECK(source IN ('custom','builtin_hidden')),
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS plugin_runtime_leases (
+    id INTEGER PRIMARY KEY CHECK(id = 1),
+    owner TEXT NOT NULL,
+    expires_at DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS plugin_runtime_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    install_id TEXT NOT NULL REFERENCES plugin_installs(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    created_at DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_runtime_logs_cursor ON plugin_runtime_logs(install_id, id);
+
+CREATE TABLE IF NOT EXISTS plugin_web_origins (
+    install_id TEXT PRIMARY KEY REFERENCES plugin_installs(id),
+    mode TEXT NOT NULL CHECK(mode IN ('port','host')),
+    listener_port INTEGER NOT NULL DEFAULT 0,
+    hostname TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL,
+    retired_at DATETIME
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plugin_web_origin_port ON plugin_web_origins(listener_port) WHERE mode='port';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plugin_web_origin_host ON plugin_web_origins(hostname) WHERE mode='host';
+
+CREATE TABLE IF NOT EXISTS plugin_llm_bindings (
+    install_id TEXT NOT NULL REFERENCES plugin_installs(id) ON DELETE CASCADE,
+    protocol TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK(mode IN ('follow_default','channel','disabled')),
+    channel_id TEXT NOT NULL DEFAULT '',
+    concurrency INTEGER NOT NULL,
+    rpm INTEGER NOT NULL,
+    token_budget INTEGER NOT NULL,
+    PRIMARY KEY(install_id, protocol)
+);
+
+CREATE TABLE IF NOT EXISTS plugin_gateway_keys (
+    digest TEXT PRIMARY KEY,
+    install_id TEXT NOT NULL REFERENCES plugin_installs(id) ON DELETE CASCADE,
+    generation INTEGER NOT NULL,
+    protocol TEXT NOT NULL,
+    created_at DATETIME NOT NULL,
+    UNIQUE(install_id,generation,protocol)
+);
+
+CREATE TABLE IF NOT EXISTS plugin_model_usage (
+    id TEXT PRIMARY KEY,
+    install_id TEXT NOT NULL REFERENCES plugin_installs(id) ON DELETE CASCADE,
+    generation INTEGER NOT NULL,
+    protocol TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    charged_tokens INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    created_at DATETIME NOT NULL,
+    finished_at DATETIME
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_model_usage_budget ON plugin_model_usage(install_id,day);

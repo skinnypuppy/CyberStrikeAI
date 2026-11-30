@@ -19,6 +19,7 @@ import (
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/mcp/builtin"
 	"cyberstrike-ai/internal/project"
+	"cyberstrike-ai/internal/promptguard"
 	"cyberstrike-ai/internal/reasoning"
 	"cyberstrike-ai/internal/tooloutput"
 
@@ -32,6 +33,7 @@ type piRun struct {
 	db                                                *database.DB
 	projectID                                         string
 	conversationID, agentID, systemPrompt, sessionKey string
+	systemPromptPrefix                                string
 	history                                           []agent.ChatMessage
 	roleTools                                         []string
 	catalogAllow                                      map[string]bool
@@ -59,10 +61,11 @@ func runPiSingle(ctx context.Context, cfg *config.Config, ag *agent.Agent, db *d
 	if ag == nil {
 		return nil, fmt.Errorf("Pi agent is nil")
 	}
-	prompt := project.AppendSystemPromptBlock(ag.SystemInstruction(), extra)
+	instruction := ag.SystemInstruction()
+	prompt := project.AppendSystemPromptBlock(instruction, extra)
 	prompt = project.AppendVisionImageAnalysisIfReady(prompt, cfg.Vision.Ready())
 	return (&piRun{cfg: cfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: "main", systemPrompt: prompt,
-		history: history, roleTools: roleTools, progress: progress, reasoning: intent}).run(ctx, message)
+		systemPromptPrefix: instruction, history: history, roleTools: roleTools, progress: progress, reasoning: intent}).run(ctx, message)
 }
 
 func piToolSchema(properties map[string]any, required ...string) map[string]any {
@@ -119,13 +122,17 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		registry[id] = sub
 		catalog = append(catalog, id+": "+sub.Description)
 	}
-	prompt, _ := resolveMainOrchestratorInstruction(mode, ma, loaded)
-	prompt = project.AppendSystemPromptBlock(prompt, extra)
+	instruction, meta := resolveMainOrchestratorInstruction(mode, ma, loaded)
+	prompt := project.AppendSystemPromptBlock(instruction, extra)
 	prompt += "\n\nAvailable specialists:\n" + strings.Join(catalog, "\n") + "\nUse task to delegate a concrete objective. Each child receives only the tools permitted for it and this conversation. Verify evidence before reporting completion."
 	if mode == "plan_execute" {
 		prompt += "\nCreate a concrete plan using the available task-board tools or a concise plan in text. Delegate one step at a time to executor using task, examine the result, update the plan, and replan when evidence requires it. Finish with the verified deliverable."
 	}
-	main := &piRun{cfg: cfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: "main", systemPrompt: prompt, history: history, roleTools: roleTools, progress: progress, reasoning: intent, sessionKey: mode}
+	var orchestratorMaxIterations int
+	if meta != nil {
+		orchestratorMaxIterations = meta.MaxIterations
+	}
+	main := &piRun{cfg: cfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: "main", systemPrompt: prompt, systemPromptPrefix: instruction, history: history, roleTools: roleTools, progress: progress, reasoning: intent, sessionKey: mode, maxTurns: resolveMaxIterations(cfg, orchestratorMaxIterations)}
 	str := map[string]any{"type": "string"}
 	main.extraTools = []agentruntime.Tool{
 		{Name: "task", Description: "Delegate a concrete task to a named specialist and return its evidence-backed result", Parameters: piToolSchema(map[string]any{"subagent_type": str, "description": str}, "subagent_type", "description")},
@@ -139,16 +146,8 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 	}
 	planLimitReached := false
 	planCalls := 0
+	// plan_execute_loop_max_iterations <= 0 表示不单独限制 executor 委派步数，统一受 agent.max_iterations（及主代理 max_iterations）约束。
 	planLimit := ma.PlanExecuteLoopMaxIterations
-	if planLimit <= 0 {
-		planLimit = 10
-	}
-	if mode == "plan_execute" {
-		main.maxTurns = planLimit*3 + 3
-		if cap := agentMaxIterations(cfg); cap < main.maxTurns {
-			main.maxTurns = cap
-		}
-	}
 	main.extraTools = append(main.extraTools, agentruntime.Tool{Name: "exit", Description: "Finish with the verified final deliverable", Parameters: piToolSchema(map[string]any{"final_result": str}, "final_result")})
 	if mode == "supervisor" {
 		main.extraTools = append(main.extraTools, agentruntime.Tool{Name: "transfer_to_agent", Description: "Delegate to a named specialist", Parameters: piToolSchema(map[string]any{"agent_name": str, "description": str}, "agent_name", "description")})
@@ -175,16 +174,6 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 			return agentruntime.ToolResult{Content: string(b)}, nil
 		}
 		id, _ := call.Arguments["subagent_type"].(string)
-		if mode == "plan_execute" {
-			idsMu.Lock()
-			if planCalls >= planLimit {
-				planLimitReached = true
-				idsMu.Unlock()
-				return agentruntime.ToolResult{Content: "Planning step budget reached. Existing results are preserved; further execution needs a new budget.", Terminate: true}, nil
-			}
-			planCalls++
-			idsMu.Unlock()
-		}
 		if call.Name == "transfer_to_agent" {
 			id, _ = call.Arguments["agent_name"].(string)
 		}
@@ -192,6 +181,19 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		sub, ok := registry[id]
 		if !ok || strings.TrimSpace(task) == "" {
 			return agentruntime.ToolResult{}, fmt.Errorf("unknown specialist or empty task")
+		}
+		if mode == "plan_execute" && planLimit > 0 {
+			idsMu.Lock()
+			if planCalls >= planLimit {
+				planLimitReached = true
+				idsMu.Unlock()
+				return agentruntime.ToolResult{
+					Content: fmt.Sprintf("Planning step budget (%d) reached. Stop delegating further task steps and summarize verified findings and remaining plan items via exit.", planLimit),
+					IsError: true,
+				}, nil
+			}
+			planCalls++
+			idsMu.Unlock()
 		}
 		tools := sub.RoleTools
 		if sub.BindRole != "" {
@@ -206,7 +208,7 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		// A child may narrow its parent's catalog, never expand it.
 		parentNames := main.availableCatalog
 		childPrompt := project.AppendSystemPromptBlock(sub.Instruction, extra) + "\n\nOriginal user task:\n" + message
-		child := &piRun{cfg: cfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: id, systemPrompt: childPrompt, roleTools: tools, catalogAllow: parentNames, progress: progress, reasoning: intent, child: true, sessionKey: call.ID, maxTurns: sub.MaxIterations}
+		child := &piRun{cfg: cfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: id, systemPrompt: childPrompt, systemPromptPrefix: sub.Instruction, roleTools: tools, catalogAllow: parentNames, progress: progress, reasoning: intent, child: true, sessionKey: call.ID, maxTurns: sub.MaxIterations}
 		res, err := child.run(callCtx, task)
 		if res == nil {
 			return agentruntime.ToolResult{}, err
@@ -214,14 +216,23 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		idsMu.Lock()
 		childIDs = append(childIDs, res.MCPExecutionIDs...)
 		idsMu.Unlock()
-		return agentruntime.ToolResult{Content: res.Response, IsError: err != nil}, err
+		content := res.Response
+		if res.Status == ReasonIterationLimit {
+			note := "[Sub-agent reached its max_iterations limit before finishing this step; inspect recorded tool results/facts and split remaining work if needed.]"
+			if strings.TrimSpace(content) == "" {
+				content = note
+			} else {
+				content += "\n\n" + note
+			}
+		}
+		return agentruntime.ToolResult{Content: content, IsError: err != nil}, err
 	}
 	res, err := main.run(ctx, message)
 	if res != nil {
 		idsMu.Lock()
 		if planLimitReached {
 			res.RuntimeStatus = "blocked"
-			res.RuntimeCompletionReason = "planning_iteration_limit"
+			res.RuntimeCompletionReason = ReasonPlanningIterationLimit
 		}
 		if deliverable != "" {
 			res.Response = deliverable
@@ -231,6 +242,24 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		idsMu.Unlock()
 	}
 	return res, err
+}
+
+func piSystemPromptParts(full, instruction string, split, projectScope bool) (string, string) {
+	if !split {
+		return full, ""
+	}
+	prefix := strings.TrimSpace(instruction)
+	tail, ok := strings.CutPrefix(full, prefix)
+	if !ok || strings.Contains(prefix, "CSAI_DATA") {
+		prefix, tail = "", full
+	}
+	if projectScope {
+		if prefix == "" && tail != "" {
+			tail = "\n\n" + tail
+		}
+		prefix = project.AppendSystemPromptBlock(prefix, project.ScopeAuthorizationPolicy)
+	}
+	return prefix, tail
 }
 
 func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
@@ -245,11 +274,10 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 	slices.SortFunc(defs, func(a, b agent.Tool) int {
 		return strings.Compare(a.Function.Name, b.Function.Name)
 	})
-	localDefs, localNames, skillPrompt, err := r.piLocalCatalog(ctx)
+	localDefs, localNames, err := r.piLocalCatalog(ctx)
 	if err != nil {
 		return nil, err
 	}
-	r.systemPrompt += skillPrompt
 	allowed := map[string]bool{}
 	tools := make([]agentruntime.Tool, 0, len(defs)+len(r.extraTools))
 	for _, d := range defs {
@@ -306,7 +334,9 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 		max = agentMaxIterations(r.cfg)
 	}
 	runID := uuid.NewString()
-	req := agentruntime.Request{RunID: runID, ConversationID: r.conversationID, SystemPrompt: r.systemPrompt, Message: message, History: history,
+	prefix, dynamic := piSystemPromptParts(r.systemPrompt, r.systemPromptPrefix,
+		r.cfg.MultiAgent.Runtime.PromptCachePrefixSplit, r.cfg.Project.Enabled && strings.TrimSpace(r.projectID) != "")
+	req := agentruntime.Request{RunID: runID, ConversationID: r.conversationID, SystemPrompt: prefix, SystemPromptDynamic: dynamic, Message: message, History: history,
 		Model: piModelConfig(oa, r.reasoning, r.conversationID),
 		Tools: tools, SessionDir: filepath.Join(root, agentruntime.ConversationStorageKey(r.conversationID), key), MaxTurns: max}
 	if !r.child {
@@ -316,9 +346,25 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 		req.SessionDir = ""
 	}
 	req.NativeWorkflow = options.Native
+	if options.Native == nil && !r.cfg.MultiAgent.Skills.Disable && strings.TrimSpace(r.cfg.SkillsDir) != "" {
+		req.SkillPaths = []string{r.cfg.SkillsDir}
+		skillTool := strings.TrimSpace(r.cfg.MultiAgent.Skills.SkillToolName)
+		if skillTool == "" {
+			skillTool = "skill"
+		}
+		req.SkillToolName = skillTool
+	}
 	req.ToolSearch = r.cfg.MultiAgent.Runtime.ToolSearchEnable
 	req.ToolSearchMinTools = r.cfg.MultiAgent.Runtime.ToolSearchMinTools
 	req.AlwaysVisibleTools = append([]string(nil), r.cfg.MultiAgent.Runtime.ToolSearchAlwaysVisibleTools...)
+	if r.cfg.MultiAgent.Runtime.CodemodeEnable {
+		req.Codemode = true
+		req.CodemodeMode = r.cfg.MultiAgent.Runtime.CodemodeMode
+		req.CodemodeInlineBudget = r.cfg.MultiAgent.Runtime.CodemodeInlineBudget
+		if req.ToolSearch && !slices.Contains(req.AlwaysVisibleTools, "codemode") {
+			req.AlwaysVisibleTools = append(req.AlwaysVisibleTools, "codemode")
+		}
+	}
 	if options.Native == nil && r.cfg.MultiAgent.Runtime.ToolSearchIncludeBuiltinsEffective() {
 		req.AlwaysVisibleTools = append(req.AlwaysVisibleTools, builtin.GetAllBuiltinTools()...)
 	}
@@ -465,6 +511,9 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 			} else {
 				result.Content = tooloutput.BoundWithSpill(result.Content, limit, opts)
 			}
+		}
+		if r.cfg != nil {
+			result.Content = promptguard.FrameToolResult(r.cfg.MultiAgent.Runtime.PromptGuardToolResultsEnabled(), result.Content)
 		}
 		progress("tool_result", result.Content, map[string]any{"toolName": call.Name, "toolCallId": call.ID, "executionId": result.ExecutionID, "result": result.Content, "success": !result.IsError, "isError": result.IsError, "agentFacing": true})
 		return result, err
@@ -678,7 +727,8 @@ func piResultFromRuntime(res *agentruntime.Result, ids []string, plan piRunPlan)
 		out.RuntimeCompletionReason = ReasonModelOutputTruncated
 	case "iteration_limit":
 		out.RuntimeStatus = "blocked"
-		out.RuntimeCompletionReason = "iteration_limit"
+		out.RuntimeCompletionReason = ReasonIterationLimit
+		out.UnfinishedPlanSteps = plan.unfinishedSteps()
 	case "canceled":
 		out.RuntimeStatus = "cancelled"
 	case "failed":

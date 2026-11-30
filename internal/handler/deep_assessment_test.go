@@ -318,12 +318,12 @@ func TestDeepAssessmentOptionalFieldsInheritObjective(t *testing.T) {
 		wantScope, wantCriteria string
 		wantStatus              int
 	}{
-		{"omitted", "  inspect fixture  ", nil, "inspect fixture", "inspect fixture", 201},
-		{"whitespace", "inspect fixture", map[string]string{"name": " \t ", "scope": " \n\t ", "criteria": " \t "}, "inspect fixture", "inspect fixture", 201},
+		{"omitted", "  inspect fixture  ", nil, "", "inspect fixture", 201},
+		{"whitespace", "inspect fixture", map[string]string{"name": " \t ", "scope": " \n\t ", "criteria": " \t "}, "", "inspect fixture", 201},
 		{"custom scope", "inspect fixture", map[string]string{"scope": " exclude payments "}, "exclude payments", "inspect fixture", 201},
-		{"custom criteria", "inspect fixture", map[string]string{"criteria": " report evidence "}, "inspect fixture", "report evidence", 201},
+		{"custom criteria", "inspect fixture", map[string]string{"criteria": " report evidence "}, "", "report evidence", 201},
 		{"both supplied", "inspect fixture", map[string]string{"scope": " local only ", "criteria": " original evidence "}, "local only", "original evidence", 201},
-		{"long inherited goal", strings.Repeat("目", 9000), nil, strings.Repeat("目", 9000), strings.Repeat("目", 9000), 201},
+		{"long inherited goal", strings.Repeat("目", 9000), nil, "", strings.Repeat("目", 9000), 201},
 		{"missing goal", "", nil, "", "", 400},
 		{"explicit criteria too long", "inspect fixture", map[string]string{"criteria": strings.Repeat("x", 8001)}, "", "", 400},
 	} {
@@ -381,14 +381,31 @@ func TestDeepAssessmentOptionalFieldsInheritObjective(t *testing.T) {
 }
 
 func TestDeepAssessmentModelRetryClassification(t *testing.T) {
-	for _, text := range []string{"429 rate limit", "502 upstream", "connection reset"} {
+	for _, text := range []string{
+		"429 rate limit",
+		"502 upstream",
+		"524 cloudflare timeout",
+		"connection reset",
+		"Pi runtime error: Connection error.: Client network socket disconnected before secure TLS connection was established (ECONNRESET)",
+		"Pi runtime error: TypeError: fetch failed (UND_ERR_CONNECT_TIMEOUT)",
+		"Pi runtime error: other side closed (UND_ERR_SOCKET)",
+		"Pi runtime error: stream ended without finish_reason",
+	} {
 		if !transientDeepAssessmentModelError(fmt.Errorf("%s", text)) {
-			t.Fatal(text)
+			t.Fatalf("expected transient retryable error for %q", text)
 		}
 	}
-	for _, text := range []string{"401 invalid api key", "403 forbidden", "unknown model", "policy denied"} {
+	for _, text := range []string{
+		"401 invalid api key",
+		"403 forbidden",
+		"429 insufficient_quota: billing quota exceeded",
+		"context length exceeded maximum 128500 tokens",
+		"summary is required, maximum 16000 bytes",
+		"unknown model",
+		"policy denied",
+	} {
 		if transientDeepAssessmentModelError(fmt.Errorf("%s", text)) {
-			t.Fatal(text)
+			t.Fatalf("expected non-retryable error for %q", text)
 		}
 	}
 	var p deepassessment.Proposal

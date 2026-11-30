@@ -17,6 +17,7 @@ type Model struct {
 	Headers         map[string]string `json:"headers,omitempty"`
 	ContextWindow   int               `json:"contextWindow"`
 	MaxTokens       int               `json:"maxTokens"`
+	Temperature     *float64          `json:"temperature,omitempty"`
 	ImageInput      *bool             `json:"imageInput,omitempty"`
 	Thinking        string            `json:"thinking,omitempty"`
 	ExtraFields     map[string]any    `json:"extraFields,omitempty"`
@@ -47,6 +48,8 @@ type NativeWorkflow struct {
 	CompletionTool string          `json:"completionTool"`
 	CheckpointTool string          `json:"checkpointTool,omitempty"`
 	SegmentSeconds int             `json:"segmentSeconds,omitempty"`
+	WrapupPrompt   string          `json:"wrapupPrompt,omitempty"`
+	WrapupTurns    int             `json:"wrapupTurns,omitempty"`
 	SkillPaths     []string        `json:"skillPaths,omitempty"`
 }
 
@@ -56,25 +59,32 @@ type Image struct {
 }
 
 type Request struct {
-	NativeWorkflow     *NativeWorkflow `json:"nativeWorkflow,omitempty"`
-	GenerateOnly       bool            `json:"generateOnly,omitempty"`
-	RunID              string          `json:"runId"`
-	ConversationID     string          `json:"conversationId"`
-	WorkingDir         string          `json:"workingDir,omitempty"`
-	SystemPrompt       string          `json:"systemPrompt"`
-	Message            string          `json:"message"`
-	Images             []Image         `json:"images,omitempty"`
-	History            json.RawMessage `json:"history,omitempty"`
-	Model              Model           `json:"model"`
-	FallbackModels     []Model         `json:"fallbackModels,omitempty"`
-	RetryMax           int             `json:"retryMax,omitempty"`
-	RetryMaxDelayMS    int             `json:"retryMaxDelayMs,omitempty"`
-	Tools              []Tool          `json:"tools"`
-	ToolSearch         bool            `json:"toolSearch"`
-	ToolSearchMinTools int             `json:"toolSearchMinTools,omitempty"`
-	AlwaysVisibleTools []string        `json:"alwaysVisibleTools,omitempty"`
-	SessionDir         string          `json:"sessionDir,omitempty"`
-	MaxTurns           int             `json:"maxTurns"`
+	NativeWorkflow *NativeWorkflow `json:"nativeWorkflow,omitempty"`
+	GenerateOnly   bool            `json:"generateOnly,omitempty"`
+	RunID          string          `json:"runId"`
+	ConversationID string          `json:"conversationId"`
+	WorkingDir     string          `json:"workingDir,omitempty"`
+	SystemPrompt   string          `json:"systemPrompt"`
+	// SystemPromptDynamic is appended verbatim, including its leading separator.
+	SystemPromptDynamic string          `json:"systemPromptDynamic,omitempty"`
+	Message             string          `json:"message"`
+	Images              []Image         `json:"images,omitempty"`
+	History             json.RawMessage `json:"history,omitempty"`
+	Model               Model           `json:"model"`
+	FallbackModels      []Model         `json:"fallbackModels,omitempty"`
+	RetryMax            int             `json:"retryMax,omitempty"`
+	RetryMaxDelayMS     int             `json:"retryMaxDelayMs,omitempty"`
+	Tools               []Tool          `json:"tools"`
+	SkillPaths          []string        `json:"skillPaths,omitempty"`
+	SkillToolName       string          `json:"skillToolName,omitempty"`
+	ToolSearch          bool            `json:"toolSearch"`
+	ToolSearchMinTools  int             `json:"toolSearchMinTools,omitempty"`
+	AlwaysVisibleTools  []string        `json:"alwaysVisibleTools,omitempty"`
+	Codemode             bool   `json:"codemode,omitempty"`
+	CodemodeMode         string `json:"codemodeMode,omitempty"`
+	CodemodeInlineBudget int    `json:"codemodeInlineBudget,omitempty"`
+	SessionDir          string          `json:"sessionDir,omitempty"`
+	MaxTurns            int             `json:"maxTurns"`
 }
 
 type Event struct {
@@ -92,6 +102,7 @@ type ToolCall struct {
 
 type ToolResult struct {
 	Content           string         `json:"content"`
+	Images            []Image        `json:"images,omitempty"`
 	IsError           bool           `json:"isError,omitempty"`
 	ExecutionID       string         `json:"executionId,omitempty"`
 	Terminate         bool           `json:"terminate,omitempty"`

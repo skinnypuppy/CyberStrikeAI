@@ -19,7 +19,8 @@ type AttackChainHandler struct {
 	db           *database.DB
 	logger       *zap.Logger
 	openAIConfig *config.OpenAIConfig
-	mu           sync.RWMutex // 保护 openAIConfig 的并发访问
+	agentRuntime config.AgentRuntimeConfig
+	mu           sync.RWMutex // 保护 openAIConfig / agentRuntime 的并发访问
 	// 用于防止同一对话的并发生成
 	generatingLocks sync.Map // map[string]*sync.Mutex
 }
@@ -44,6 +45,19 @@ func (h *AttackChainHandler) UpdateConfig(cfg *config.OpenAIConfig) {
 	)
 }
 
+// SetAgentRuntime 更新 Pi 运行时路径配置。
+func (h *AttackChainHandler) SetAgentRuntime(rt config.AgentRuntimeConfig) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.agentRuntime = rt
+}
+
+func (h *AttackChainHandler) getAgentRuntime() config.AgentRuntimeConfig {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.agentRuntime
+}
+
 // getOpenAIConfig 获取OpenAI配置（线程安全）
 func (h *AttackChainHandler) getOpenAIConfig() *config.OpenAIConfig {
 	h.mu.RLock()
@@ -60,9 +74,8 @@ func (h *AttackChainHandler) GetAttackChain(c *gin.Context) {
 		return
 	}
 
-	// 检查对话是否存在
-	_, err := h.db.GetConversation(conversationID)
-	if err != nil {
+	// 检查对话是否存在（轻量校验，避免在命中缓存时加载全量过程详情）
+	if exists, err := h.db.ConversationExists(conversationID); err != nil || !exists {
 		h.logger.Warn("对话不存在", zap.String("conversationId", conversationID), zap.Error(err))
 		c.JSON(http.StatusNotFound, gin.H{"error": "对话不存在"})
 		return
@@ -71,6 +84,7 @@ func (h *AttackChainHandler) GetAttackChain(c *gin.Context) {
 	// 先尝试从数据库加载（如果已生成过）
 	openAIConfig := h.getOpenAIConfig()
 	builder := attackchain.NewBuilder(h.db, openAIConfig, h.logger)
+	builder.SetAgentRuntime(h.getAgentRuntime())
 	chain, err := builder.LoadCachedChainIfPresent(conversationID)
 	if err == nil && chain != nil {
 		// 如果已存在，直接返回
@@ -128,9 +142,8 @@ func (h *AttackChainHandler) RegenerateAttackChain(c *gin.Context) {
 		return
 	}
 
-	// 检查对话是否存在
-	_, err := h.db.GetConversation(conversationID)
-	if err != nil {
+	// 检查对话是否存在（轻量校验，避免在命中缓存时加载全量过程详情）
+	if exists, err := h.db.ConversationExists(conversationID); err != nil || !exists {
 		h.logger.Warn("对话不存在", zap.String("conversationId", conversationID), zap.Error(err))
 		c.JSON(http.StatusNotFound, gin.H{"error": "对话不存在"})
 		return
@@ -161,6 +174,7 @@ func (h *AttackChainHandler) RegenerateAttackChain(c *gin.Context) {
 
 	openAIConfig := h.getOpenAIConfig()
 	builder := attackchain.NewBuilder(h.db, openAIConfig, h.logger)
+	builder.SetAgentRuntime(h.getAgentRuntime())
 	chain, err := builder.BuildChainFromConversation(ctx, conversationID)
 	if err != nil {
 		h.logger.Error("生成攻击链失败", zap.String("conversationId", conversationID), zap.Error(err))

@@ -126,7 +126,7 @@ func (h *ConversationHandler) SetConversationProject(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if _, err := h.db.GetConversation(id); err != nil {
+	if exists, err := h.db.ConversationExists(id); err != nil || !exists {
 		c.JSON(http.StatusNotFound, gin.H{"error": "对话不存在"})
 		return
 	}
@@ -149,6 +149,15 @@ func (h *ConversationHandler) SetConversationProject(c *gin.Context) {
 	if err := h.db.SetConversationProjectID(id, projectID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	if projectID != "" {
+		if session, ok := security.CurrentSession(c); ok {
+			if security.SessionHasPermission(c, "asset:write") {
+				_, _ = h.db.SyncProjectPrecipitatedAssets(projectID, session.UserID, session.ScopeFor("asset:write") == database.RBACScopeAll)
+			}
+		} else {
+			_, _ = h.db.SyncProjectPrecipitatedAssets(projectID, "", true)
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "projectId": projectID})
 }
@@ -251,17 +260,20 @@ func (h *ConversationHandler) GetConversation(c *gin.Context) {
 	id := c.Param("id")
 
 	// 默认轻量加载，只有用户需要展开详情时再按需拉取
+	// include_process_details=summary/compact 时返回裁剪后的过程详情摘要（不含工具大载荷/长思考正文）
 	// include_process_details=1/true 时返回全量 processDetails（兼容旧行为）
-	includeStr := c.DefaultQuery("include_process_details", "0")
-	include := includeStr == "1" || includeStr == "true" || includeStr == "yes"
+	includeStr := strings.ToLower(strings.TrimSpace(c.DefaultQuery("include_process_details", "0")))
 
 	var (
 		conv *database.Conversation
 		err  error
 	)
-	if include {
+	switch includeStr {
+	case "summary", "compact":
+		conv, err = h.db.GetConversationSummary(id)
+	case "1", "true", "yes":
 		conv, err = h.db.GetConversation(id)
-	} else {
+	default:
 		conv, err = h.db.GetConversationLite(id)
 	}
 	if err != nil {
@@ -486,15 +498,19 @@ func processDetailsToJSON(logger *zap.Logger, db *database.DB, details []databas
 		if m, ok := data.(map[string]interface{}); ok {
 			enrichEmptyToolCallArgumentsFromExecution(logger, db, d, m)
 		}
+		msg := d.Message
 		if !includeToolPayload {
 			data = summarizeProcessDetailData(d.EventType, data)
+			if d.EventType == "tool_result" {
+				msg = ""
+			}
 		}
 		out = append(out, map[string]interface{}{
 			"id":             d.ID,
 			"messageId":      d.MessageID,
 			"conversationId": d.ConversationID,
 			"eventType":      d.EventType,
-			"message":        d.Message,
+			"message":        msg,
 			"data":           data,
 			"createdAt":      d.CreatedAt,
 		})
@@ -595,8 +611,8 @@ func (h *ConversationHandler) UpdateConversation(c *gin.Context) {
 		return
 	}
 
-	// 返回更新后的对话
-	conv, err := h.db.GetConversation(id)
+	// 返回更新后的对话（轻量元数据与消息，避免重命名时加载大体量过程详情）
+	conv, err := h.db.GetConversationLite(id)
 	if err != nil {
 		h.logger.Error("获取更新后的对话失败", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -653,7 +669,7 @@ func (h *ConversationHandler) DeleteConversationTurn(c *gin.Context) {
 		return
 	}
 
-	if _, err := h.db.GetConversation(conversationID); err != nil {
+	if exists, err := h.db.ConversationExists(conversationID); err != nil || !exists {
 		c.JSON(http.StatusNotFound, gin.H{"error": "对话不存在"})
 		return
 	}

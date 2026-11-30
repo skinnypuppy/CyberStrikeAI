@@ -40,6 +40,9 @@ type Task struct {
 	// AcceptanceMode is "per_item" only when this task was created with its own
 	// acceptance lines. Older tasks leave it empty and keep the previous verdict rule.
 	AcceptanceMode   string     `json:"acceptance_mode,omitempty"`
+	NoiseProfile     string     `json:"noise_profile,omitempty"`
+	DecomposeGoals   bool       `json:"decompose_goals,omitempty"`
+	GoalsDecomposed  bool       `json:"goals_decomposed,omitempty"`
 	Role             string     `json:"role"`
 	Model            string     `json:"model"`
 	HITLPolicy       string     `json:"hitl_policy"`
@@ -116,6 +119,26 @@ type Runtime interface {
 	Review(context.Context, *Task) (Verdict, error)
 }
 
+// GoalDecomposer is an optional Runtime extension executed once before the
+// first planning round on tasks opted into structured goal decomposition.
+type GoalDecomposer interface {
+	Decompose(context.Context, *Task) (question string, err error)
+}
+
+// AssetSynchronizer is an optional Runtime extension invoked before reading
+// ChangeVersion so declared/shared asset bindings settle ahead of planning.
+type AssetSynchronizer interface {
+	SyncAssets(*Task) error
+}
+
+func (t *Task) EffectiveScope() string {
+	scope := strings.TrimSpace(t.Scope)
+	if scope == "" || scope == strings.TrimSpace(t.Objective) {
+		return ""
+	}
+	return scope
+}
+
 func (t *Task) Validate() error {
 	criteriaLimit := 8000
 	// Inheriting the objective must not truncate or reject an otherwise valid goal.
@@ -123,18 +146,28 @@ func (t *Task) Validate() error {
 		criteriaLimit = 16000
 	}
 	for _, f := range []struct {
-		value string
-		max   int
-		name  string
+		value    string
+		max      int
+		name     string
+		required bool
 	}{
-		{t.Name, 200, "name"}, {t.Objective, 16000, "objective"}, {t.Scope, 16000, "scope"}, {t.Criteria, criteriaLimit, "criteria"},
+		{t.Name, 200, "name", true},
+		{t.Objective, 16000, "objective", true},
+		{t.Scope, 16000, "scope", false},
+		{t.Criteria, criteriaLimit, "criteria", true},
 	} {
-		if strings.TrimSpace(f.value) == "" || utf8.RuneCountInString(f.value) > f.max {
+		if (f.required && strings.TrimSpace(f.value) == "") || utf8.RuneCountInString(f.value) > f.max {
 			return fmt.Errorf("%s is required (maximum %d characters)", f.name, f.max)
 		}
 	}
 	if t.Concurrency < 1 || t.Concurrency > 4 {
 		return fmt.Errorf("invalid concurrency")
+	}
+	switch strings.TrimSpace(t.NoiseProfile) {
+	case "", "off", "quiet", "balanced", "aggressive":
+		t.NoiseProfile = strings.TrimSpace(t.NoiseProfile)
+	default:
+		return fmt.Errorf("invalid noise_profile")
 	}
 	return nil
 }

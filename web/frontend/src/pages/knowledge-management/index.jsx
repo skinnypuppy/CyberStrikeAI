@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button, Form, Input, Select, Space, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
-import { IconDelete, IconEdit, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Banner, Button, Form, Input, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
+import { IconDelete, IconEdit, IconPlus, IconRefresh, IconSearch, IconSetting } from '@douyinfe/semi-icons';
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
@@ -12,8 +13,10 @@ const { Text } = Typography;
 
 export default function KnowledgeManagementPage() {
     const t = useT();
+    const navigate = useNavigate();
     const { hasPermission } = useAuth();
     const canWrite = hasPermission('knowledge:write');
+    const canReadConfig = hasPermission('config:read');
     const [category, setCategory] = useState('');
     const [keyword, setKeyword] = useState('');
     const [page, setPage] = useState(1);
@@ -34,6 +37,7 @@ export default function KnowledgeManagementPage() {
 
     const items = Array.isArray(list.data?.items) ? list.data.items : [];
     const total = Number(list.data?.total || 0);
+    const knowledgeDisabled = list.data?.enabled === false || indexStatus.data?.enabled === false;
     const categoryOptions = (Array.isArray(categories.data?.categories) ? categories.data.categories : [])
         .map(item => (typeof item === 'string' ? { value: item, label: item } : { value: item.name || item.category, label: item.name || item.category }));
 
@@ -50,22 +54,22 @@ export default function KnowledgeManagementPage() {
             const payload = { category: values.category.trim(), title: values.title.trim(), content: values.content };
             if (editor.item?.id) await api.put(`/knowledge/items/${encodeURIComponent(editor.item.id)}`, payload);
             else await api.post('/knowledge/items', payload);
-            toastSuccess(editor.item?.id ? t('knowledgeManage.updated', null, '知识项已更新') : t('knowledgeManage.created', null, '知识项已创建'));
+            toastSuccess(editor.item?.id ? '知识项已更新' : '知识项已创建');
             setEditor(null);
             refreshAll();
         } catch (error) {
-            toastError(error, t('common.saveFailed', null, '保存失败'));
+            toastError(error, '保存失败');
         } finally {
             setSaving(false);
         }
     };
 
     const remove = item => confirmAction({
-        title: t('knowledgeManage.deleteConfirm', { name: item.title }, `删除知识项「${item.title}」？`),
-        content: t('knowledgeManage.deleteWarning', null, '删除后需要重新索引，且不可恢复。'),
+        title: `删除知识项「${item.title}」？`,
+        content: '删除后需要重新索引，且不可恢复。',
         onOk: async () => {
             await api.del(`/knowledge/items/${encodeURIComponent(item.id)}`);
-            toastSuccess(t('agentsPage.deleteOk', null, '已删除'));
+            toastSuccess('已删除');
             refreshAll();
         }
     });
@@ -73,10 +77,10 @@ export default function KnowledgeManagementPage() {
     const buildIndex = async full => {
         try {
             await api.post('/knowledge/index', full ? { full: true } : {});
-            toastSuccess(t('knowledgeManage.indexSubmitted', null, '索引任务已提交'));
+            toastSuccess('索引任务已提交');
             indexStatus.reload();
         } catch (error) {
-            toastError(error, t('knowledgeManage.buildIndexFailed', null, '构建索引失败'));
+            toastError(error, '构建索引失败');
         }
     };
 
@@ -84,18 +88,18 @@ export default function KnowledgeManagementPage() {
         try {
             setSearchResult(await api.post('/knowledge/search', { query, topK: 5 }));
         } catch (error) {
-            toastError(error, t('knowledgeManage.searchFailed', null, '检索失败'));
+            toastError(error, '检索失败');
         }
     };
 
     const columns = [
-        { title: t('knowledgeManage.columnTitle', null, '标题'), dataIndex: 'title', render: (value, record) => <Text strong>{value || record.filePath}</Text> },
-        { title: t('knowledgeManage.columnCategory', null, '分类'), dataIndex: 'category', width: 160, render: value => (value ? <Tag size="small">{value}</Tag> : '—') },
-        { title: t('knowledgeManage.columnUpdated', null, '更新时间'), dataIndex: 'updatedAt', width: 180, render: value => formatDateTime(value) },
+        { title: '标题', dataIndex: 'title', render: (value, record) => <Text strong>{value || record.filePath}</Text> },
+        { title: '分类', dataIndex: 'category', width: 160, render: value => (value ? <Tag size="small">{value}</Tag> : '—') },
+        { title: '更新时间', dataIndex: 'updatedAt', width: 180, render: value => formatDateTime(value) },
         {
-            title: t('common.actions', null, '操作'), width: 150, render: (_, record) => (
+            title: '操作', width: 150, render: (_, record) => (
                 <Space>
-                    <Button size="small" theme="borderless" onClick={() => setDetail(record)}>{t('common.view', null, '查看')}</Button>
+                    <Button size="small" theme="borderless" onClick={() => setDetail(record)}>查看</Button>
                     {canWrite && <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => setEditor({ item: record, form: {} })} />}
                     {canWrite && <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => remove(record)} />}
                 </Space>
@@ -107,26 +111,49 @@ export default function KnowledgeManagementPage() {
         <div>
             <PageHeader
                 title={t('knowledge.title', null, '知识管理')}
-                description={t('knowledgeManage.description', null, '知识条目会参与智能体检索；修改后需要重建索引才能生效。')}
+                description="知识条目会参与智能体检索；修改后需要重建索引才能生效。"
                 extra={(
-                    <Space>
-                        <Button icon={<IconRefresh />} onClick={refreshAll}>{t('common.refresh', null, '刷新')}</Button>
-                        {canWrite && <Button onClick={() => buildIndex(false)}>{t('knowledge.buildIndex', null, '构建索引')}</Button>}
-                        {canWrite && <Button onClick={() => buildIndex(true)}>{t('knowledge.rebuildIndexFull', null, '全量重建')}</Button>}
-                        {canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setEditor({ item: null, form: {} })}>{t('knowledge.addKnowledge', null, '新增知识')}</Button>}
+                    <Space wrap>
+                        {canReadConfig && (
+                            <Button icon={<IconSetting />} onClick={() => navigate('/settings?section=knowledge')}>
+                                知识库设置
+                            </Button>
+                        )}
+                        <Button icon={<IconRefresh />} onClick={refreshAll}>刷新</Button>
+                        {canWrite && <Button disabled={knowledgeDisabled} onClick={() => buildIndex(false)}>构建索引</Button>}
+                        {canWrite && <Button disabled={knowledgeDisabled} onClick={() => buildIndex(true)}>全量重建</Button>}
+                        {canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} disabled={knowledgeDisabled} onClick={() => setEditor({ item: null, form: {} })}>新增知识</Button>}
                     </Space>
                 )}
             />
+            {knowledgeDisabled && (
+                <Banner
+                    type="warning"
+                    bordered
+                    closeIcon={null}
+                    style={{ marginBottom: 16 }}
+                    description={(
+                        <Space wrap>
+                            <span>{list.data?.message || indexStatus.data?.message || '知识库功能未启用，请先在系统设置中开启知识检索并配置嵌入模型。'}</span>
+                            {canReadConfig && (
+                                <Button size="small" theme="solid" type="primary" onClick={() => navigate('/settings?section=knowledge')}>
+                                    前往启用知识库
+                                </Button>
+                            )}
+                        </Space>
+                    )}
+                />
+            )}
             <StatGrid
                 columns={4}
                 metrics={[
-                    { id: 'items', label: t('knowledgeManage.statItems', null, '知识条目'), value: formatNumber(stats.data?.total_items || 0), loading: stats.loading },
-                    { id: 'categories', label: t('knowledge.categories', null, '分类数'), value: formatNumber(stats.data?.total_categories || 0), loading: stats.loading },
-                    { id: 'indexed', label: t('knowledgeManage.statIndexed', null, '已索引'), value: formatNumber(indexStatus.data?.indexed_items ?? indexStatus.data?.total_indexed ?? 0), loading: indexStatus.loading },
-                    { id: 'pending', label: t('knowledgeManage.statPending', null, '待索引'), value: formatNumber(indexStatus.data?.pending_items ?? 0), loading: indexStatus.loading }
+                    { id: 'items', label: '知识条目', value: formatNumber(stats.data?.total_items || 0), loading: stats.loading },
+                    { id: 'categories', label: '分类数', value: formatNumber(stats.data?.total_categories || 0), loading: stats.loading },
+                    { id: 'indexed', label: '已索引', value: formatNumber(indexStatus.data?.indexed_items ?? indexStatus.data?.total_indexed ?? 0), loading: indexStatus.loading },
+                    { id: 'pending', label: '待索引', value: formatNumber(indexStatus.data?.pending_items ?? 0), loading: indexStatus.loading }
                 ]}
             />
-            <SectionCard title={t('knowledgeManage.statItems', null, '知识条目')}>
+            <SectionCard title="知识条目">
                 <ErrorBanner error={list.error} onRetry={() => list.reload()} />
                 <DataTable
                     columns={columns}
@@ -142,23 +169,23 @@ export default function KnowledgeManagementPage() {
                     }}
                     toolbar={(
                         <Space>
-                            <Input prefix={<IconSearch />} value={keyword} onChange={value => { setKeyword(value); setPage(1); }} placeholder={t('knowledgePage.searchPlaceholder', null, '搜索标题或内容')} style={{ width: 220 }} />
+                            <Input prefix={<IconSearch />} value={keyword} onChange={value => { setKeyword(value); setPage(1); }} placeholder="搜索标题或内容" style={{ width: 220 }} />
                             <Select
                                 value={category}
                                 onChange={value => { setCategory(value || ''); setPage(1); }}
-                                placeholder={t('knowledgeManage.allCategories', null, '全部分类')}
+                                placeholder="全部分类"
                                 style={{ width: 180 }}
                                 showClear
                                 optionList={categoryOptions}
                             />
-                            <Button onClick={() => setSearchOpen(true)}>{t('knowledgeManage.searchTest', null, '检索测试')}</Button>
+                            <Button onClick={() => setSearchOpen(true)}>检索测试</Button>
                         </Space>
                     )}
                 />
             </SectionCard>
 
             <Drawer
-                title={editor?.item ? t('knowledgeManage.editTitle', null, '编辑知识项') : t('knowledgeManage.createTitle', null, '新增知识项')}
+                title={editor?.item ? '编辑知识项' : '新增知识项'}
                 visible={Boolean(editor)}
                 key={editor?.item?.id || 'new'}
                 onCancel={() => setEditor(null)}
@@ -170,30 +197,30 @@ export default function KnowledgeManagementPage() {
                     getFormApi={form => setEditor(current => (current ? { ...current, form } : current))}
                     initValues={editor?.item ? { category: editor.item.category, title: editor.item.title, content: editor.item.content } : {}}
                 >
-                    <Form.Input field="category" label={t('knowledgeManage.columnCategory', null, '分类')} rules={[{ required: true, message: t('knowledgeManage.categoryRequired', null, '请输入分类') }]} placeholder="例如 sql_injection" />
-                    <Form.Input field="title" label={t('knowledgeManage.columnTitle', null, '标题')} rules={[{ required: true, message: t('knowledgeManage.titleRequired', null, '请输入标题') }]} />
-                    <Form.TextArea field="content" label={t('knowledgeManage.contentLabel', null, '内容（Markdown）')} rules={[{ required: true, message: t('knowledgeManage.contentRequired', null, '请输入内容') }]} autosize={{ minRows: 10, maxRows: 24 }} />
+                    <Form.Input field="category" label="分类" rules={[{ required: true, message: '请输入分类' }]} placeholder="例如 sql_injection" />
+                    <Form.Input field="title" label="标题" rules={[{ required: true, message: '请输入标题' }]} />
+                    <Form.TextArea field="content" label="内容（Markdown）" rules={[{ required: true, message: '请输入内容' }]} autosize={{ minRows: 10, maxRows: 24 }} />
                 </Form>
             </Drawer>
 
-            <Drawer title={detail?.title || t('knowledgeManage.itemFallback', null, '知识项')} visible={Boolean(detail)} onCancel={() => setDetail(null)} width={640}>
+            <Drawer title={detail?.title || '知识项'} visible={Boolean(detail)} onCancel={() => setDetail(null)} width={640}>
                 {detail && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         <KeyValueList items={[
-                            { label: t('knowledgeManage.columnCategory', null, '分类'), value: detail.category },
-                            { label: t('knowledgeManage.filePath', null, '文件路径'), value: detail.filePath },
-                            { label: t('knowledgeManage.createdAt', null, '创建时间'), value: formatDateTime(detail.createdAt) },
-                            { label: t('knowledgeManage.columnUpdated', null, '更新时间'), value: formatDateTime(detail.updatedAt) }
+                            { label: '分类', value: detail.category },
+                            { label: '文件路径', value: detail.filePath },
+                            { label: '创建时间', value: formatDateTime(detail.createdAt) },
+                            { label: '更新时间', value: formatDateTime(detail.updatedAt) }
                         ]} />
-                        <MarkdownView content={detail.content || t('knowledgeManage.contentUnavailable', null, '（内容需要打开原文查看）')} />
+                        <MarkdownView content={detail.content || '（内容需要打开原文查看）'} />
                     </div>
                 )}
             </Drawer>
 
-            <Drawer title={t('knowledgeManage.searchTestTitle', null, '知识检索测试')} visible={searchOpen} onCancel={() => { setSearchOpen(false); setSearchResult(null); }} footer={null} width={720}>
+            <Drawer title="知识检索测试" visible={searchOpen} onCancel={() => { setSearchOpen(false); setSearchResult(null); }} footer={null} width={720}>
                 <Form onSubmit={({ query }) => runSearch(query)}>
-                    <Form.Input field="query" label={t('knowledgeManage.queryLabel', null, '检索语句')} rules={[{ required: true, message: t('knowledgeManage.queryRequired', null, '请输入检索语句') }]} />
-                    <Button htmlType="submit" theme="solid" type="primary">{t('knowledgeManage.searchBtn', null, '检索')}</Button>
+                    <Form.Input field="query" label="检索语句" rules={[{ required: true, message: '请输入检索语句' }]} />
+                    <Button htmlType="submit" theme="solid" type="primary">检索</Button>
                 </Form>
                 {searchResult && (
                     <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -202,14 +229,14 @@ export default function KnowledgeManagementPage() {
                                 <Space>
                                     <Tag color="blue">#{index + 1}</Tag>
                                     <Text strong>{hit.item?.title || hit.title || hit.id}</Text>
-                                    {hit.score !== undefined && <Text type="tertiary">{t('knowledgeManage.similarity', { score: Number(hit.score).toFixed(3) }, `相似度 ${Number(hit.score).toFixed(3)}`)}</Text>}
+                                    {hit.score !== undefined && <Text type="tertiary">相似度 {Number(hit.score).toFixed(3)}</Text>}
                                 </Space>
                                 <div style={{ marginTop: 8 }}>
                                     <MarkdownView content={String(hit.content || hit.item?.content || '').slice(0, 600)} />
                                 </div>
                             </div>
                         ))}
-                        {(searchResult.results || []).length === 0 && <Text type="tertiary">{t('knowledgeManage.noHits', null, '没有命中结果')}</Text>}
+                        {(searchResult.results || []).length === 0 && <Text type="tertiary">没有命中结果</Text>}
                     </div>
                 )}
             </Drawer>

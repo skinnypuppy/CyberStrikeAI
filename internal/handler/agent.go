@@ -204,7 +204,6 @@ type AgentHandler struct {
 	hitlWhitelistSaver       HitlToolWhitelistSaver
 	hitlStrategySaver        HitlAuditStrategySaver
 	hitlDefaultReviewerSaver HitlDefaultReviewerSaver
-	auditLLM                 *openai.Client
 	audit                    *audit.Service
 }
 
@@ -284,11 +283,6 @@ func NewAgentHandler(agent *agent.Agent, db *database.DB, cfg *config.Config, lo
 	bus := NewTaskEventBus()
 	tm := NewAgentTaskManager()
 	tm.SetTaskEventBus(bus)
-	llmHTTP := &http.Client{Timeout: 2 * time.Minute}
-	var llmCfg *config.OpenAIConfig
-	if cfg != nil {
-		llmCfg = &cfg.OpenAI
-	}
 	handler := &AgentHandler{
 		agent:            agent,
 		db:               db,
@@ -299,7 +293,6 @@ func NewAgentHandler(agent *agent.Agent, db *database.DB, cfg *config.Config, lo
 		config:           cfg,
 		hitlManager:      NewHITLManager(db, logger),
 		batchCronParser:  cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor),
-		auditLLM:         openai.NewClient(llmCfg, llmHTTP, logger),
 	}
 	tm.SetToolCanceler(handler.cancelRunningMCPToolsForConversation)
 	if err := handler.hitlManager.EnsureSchema(); err != nil {
@@ -859,7 +852,7 @@ func (h *AgentHandler) ProcessMessageForRobot(ctx context.Context, platform stri
 		conversationID = conv.ID
 		_ = h.db.SetResourceOwner("conversation", conversationID, ownerUserID)
 	} else {
-		if _, getErr := h.db.GetConversation(conversationID); getErr != nil || !h.db.UserCanAccessResource(ownerUserID, principal.ScopeFor("chat:write"), "conversation", conversationID) {
+		if exists, getErr := h.db.ConversationExists(conversationID); getErr != nil || !exists || !h.db.UserCanAccessResource(ownerUserID, principal.ScopeFor("chat:write"), "conversation", conversationID) {
 			return "", "", fmt.Errorf("对话不存在")
 		}
 	}
@@ -1032,10 +1025,36 @@ func (h *AgentHandler) createProgressCallback(runCtx context.Context, cancelRun 
 	toolCallCache := make(map[string]map[string]interface{}) // toolCallId -> arguments
 	skillCallCache := make(map[string]string)                // toolCallId -> skillName
 	skillToolName := "skill"
+	skillsRoot := ""
 	if h.config != nil {
 		if customName := strings.TrimSpace(h.config.MultiAgent.Skills.SkillToolName); customName != "" {
 			skillToolName = customName
 		}
+		if dir := strings.TrimSpace(h.config.SkillsDir); dir != "" {
+			if abs, err := filepath.Abs(dir); err == nil {
+				skillsRoot = abs
+			}
+		}
+	}
+
+	skillNameFromReadPath := func(rawPath string) string {
+		rawPath = strings.TrimSpace(rawPath)
+		if skillsRoot == "" || rawPath == "" {
+			return ""
+		}
+		absPath, err := filepath.Abs(rawPath)
+		if err != nil || !strings.EqualFold(filepath.Base(absPath), "SKILL.md") {
+			return ""
+		}
+		rel, err := filepath.Rel(skillsRoot, absPath)
+		if err != nil || rel == "" || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return ""
+		}
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+		if len(parts) == 2 && parts[0] != "" && parts[0] != "." && strings.EqualFold(parts[1], "SKILL.md") {
+			return parts[0]
+		}
+		return ""
 	}
 
 	extractSkillName := func(args map[string]interface{}) string {
@@ -1062,11 +1081,24 @@ func (h *AgentHandler) createProgressCallback(runCtx context.Context, cancelRun 
 		}
 		return ""
 	}
-	skillNameFromEvent := func(data map[string]interface{}) string {
-		for _, field := range []string{"argumentsObj", "arguments"} {
-			args, _ := data[field].(map[string]interface{})
-			if name := extractSkillName(args); name != "" {
-				return name
+	skillNameFromEvent := func(toolName string, data map[string]interface{}) string {
+		if strings.EqualFold(strings.TrimSpace(toolName), skillToolName) {
+			for _, field := range []string{"argumentsObj", "arguments"} {
+				args, _ := data[field].(map[string]interface{})
+				if name := extractSkillName(args); name != "" {
+					return name
+				}
+			}
+			return ""
+		}
+		if strings.EqualFold(strings.TrimSpace(toolName), "read_file") {
+			for _, field := range []string{"argumentsObj", "arguments"} {
+				args, _ := data[field].(map[string]interface{})
+				if p, _ := args["path"].(string); p != "" {
+					if name := skillNameFromReadPath(p); name != "" {
+						return name
+					}
+				}
 			}
 		}
 		return ""
@@ -1224,12 +1256,9 @@ func (h *AgentHandler) createProgressCallback(runCtx context.Context, cancelRun 
 						}
 					}
 				}
-				if strings.EqualFold(strings.TrimSpace(toolName), skillToolName) {
-					toolCallID, _ := dataMap["toolCallId"].(string)
-					if toolCallID != "" {
-						if skillName := skillNameFromEvent(dataMap); skillName != "" {
-							skillCallCache[toolCallID] = skillName
-						}
+				if toolCallID, _ := dataMap["toolCallId"].(string); toolCallID != "" {
+					if skillName := skillNameFromEvent(toolName, dataMap); skillName != "" {
+						skillCallCache[toolCallID] = skillName
 					}
 				}
 			}
@@ -1364,38 +1393,36 @@ func (h *AgentHandler) createProgressCallback(runCtx context.Context, cancelRun 
 			}
 		}
 
-		// 记录 skills 调用统计（tool_call + tool_result 关联）
+		// 记录 skills 调用统计（tool_call + tool_result 关联，含 read_file 读取 <SkillsDir>/<skill>/SKILL.md）
 		if eventType == "tool_result" && h.db != nil {
 			if dataMap, ok := data.(map[string]interface{}); ok {
 				toolName, _ := dataMap["toolName"].(string)
-				if strings.EqualFold(strings.TrimSpace(toolName), skillToolName) {
-					toolCallID, _ := dataMap["toolCallId"].(string)
-					skillName := ""
-					if toolCallID != "" {
-						skillName = strings.TrimSpace(skillCallCache[toolCallID])
-						delete(skillCallCache, toolCallID)
+				toolCallID, _ := dataMap["toolCallId"].(string)
+				skillName := ""
+				if toolCallID != "" {
+					skillName = strings.TrimSpace(skillCallCache[toolCallID])
+					delete(skillCallCache, toolCallID)
+				}
+				if skillName == "" {
+					skillName = skillNameFromEvent(toolName, dataMap)
+				}
+				if skillName != "" {
+					success, ok := dataMap["success"].(bool)
+					if !ok {
+						if isError, okErr := dataMap["isError"].(bool); okErr {
+							success = !isError
+						}
 					}
-					if skillName == "" {
-						skillName = skillNameFromEvent(dataMap)
+					successCalls := 0
+					failedCalls := 0
+					if success {
+						successCalls = 1
+					} else {
+						failedCalls = 1
 					}
-					if skillName != "" {
-						success, ok := dataMap["success"].(bool)
-						if !ok {
-							if isError, okErr := dataMap["isError"].(bool); okErr {
-								success = !isError
-							}
-						}
-						successCalls := 0
-						failedCalls := 0
-						if success {
-							successCalls = 1
-						} else {
-							failedCalls = 1
-						}
-						now := time.Now()
-						if err := h.db.UpdateSkillStats(skillName, 1, successCalls, failedCalls, &now); err != nil {
-							h.logger.Warn("更新Skills调用统计失败", zap.Error(err), zap.String("skill", skillName))
-						}
+					now := time.Now()
+					if err := h.db.UpdateSkillStats(skillName, 1, successCalls, failedCalls, &now); err != nil {
+						h.logger.Warn("更新Skills调用统计失败", zap.Error(err), zap.String("skill", skillName))
 					}
 				}
 			}

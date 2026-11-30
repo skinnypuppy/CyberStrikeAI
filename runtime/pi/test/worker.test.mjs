@@ -1,13 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import dgram from "node:dgram";
 import { createServer } from "node:http";
-import { connect } from "node:net";
-import { spawn } from "node:child_process";
+import { createServer as createHttpsServer } from "node:https";
+import { connect, createServer as createTcpServer } from "node:net";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+  isDomesticModelHost,
+  isFakeIpAddress,
+  isLocalClientProxy,
+  isLoopbackOrPrivateHost,
+  isPreResponseConnectError,
+  normalizeProxyUrl,
+  parseDarwinScutilProxy,
+  parseWindowsRegProxy,
+  resolveEnvProxySettings,
+} from "../dist/network.js";
 import { RecordReader } from "../dist/protocol.js";
 
 test("JSONL preserves Unicode separators and fragmented UTF-8", () => {
@@ -43,9 +57,10 @@ function sse(res, delta, reason) {
 }
 
 const fixtureEnv = { ...process.env, NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" };
+const workerPath = fileURLToPath(new URL("../dist/worker.js", import.meta.url));
 
 async function invoke(t, request, onRecord = () => {}, env = fixtureEnv) {
-  const worker = spawn(process.execPath, ["dist/worker.js"], { stdio: ["pipe", "pipe", "pipe"], env });
+  const worker = spawn(process.execPath, [workerPath], { stdio: ["pipe", "pipe", "pipe"], env });
   t.after(() => { worker.kill(); });
   const exit = once(worker, "exit");
   const records = [];
@@ -78,6 +93,23 @@ function userTexts(body) {
   return body.messages.filter(m => m.role === "user").map(m =>
     typeof m.content === "string" ? m.content : m.content.map(block => block.text).join(""));
 }
+
+test("split and legacy requests send the same system text", { timeout: 30000 }, async t => {
+  const fixture = await startFixture(t, (_body, res) => sse(res, { content: "done" }, "stop"));
+  const dir = await mkdtemp(join(tmpdir(), "csai-pi-prompt-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const req = { ...request(fixture.url), workingDir: dir };
+  const dynamic = "\n\n[[CSAI_DATA:fixture field=project_blackboard]]\nReviewed project notes\n";
+  for (const generateOnly of [false, true]) {
+    const legacy = { ...req, generateOnly, systemPrompt: req.systemPrompt + dynamic };
+    await invoke(t, legacy);
+    await invoke(t, { ...req, generateOnly, systemPromptDynamic: dynamic });
+    const [before, after] = fixture.requests.slice(-2);
+    const systemMessages = body => body.messages.filter(m => m.role === "system" || m.role === "developer");
+    assert.ok(JSON.stringify(systemMessages(after)).includes("Reviewed project notes"));
+    assert.deepEqual(systemMessages(after), systemMessages(before));
+  }
+});
 
 test("native chat images reach image-capable models without appearing in host events", { timeout: 30000 }, async t => {
   const fixture = await startFixture(t, (_body, res) => {
@@ -271,7 +303,7 @@ test("process loss preserves the session and marks uncertain tools without repla
   });
   const dir = await mkdtemp(join(tmpdir(), "csai-pi-crash-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const worker = spawn(process.execPath, ["dist/worker.js"], { stdio: ["pipe", "pipe", "ignore"], env: fixtureEnv });
+  const worker = spawn(process.execPath, [workerPath], { stdio: ["pipe", "pipe", "ignore"], env: fixtureEnv });
   t.after(() => worker.kill());
   const ended = once(worker, "exit");
   const reader = new RecordReader();
@@ -511,7 +543,7 @@ test('assessment repairs the host-receipt / Pi-transcript crash gap without repl
   sse(res,{role:'assistant',tool_calls:[{index:0,id:'finish',type:'function',function:{name:'assessment_result',arguments:'{}'}}]},'tool_calls');
  });
  const req=request(fixture.url,dir);req.nativeWorkflow={completionTool:'assessment_result'};req.tools.push({name:'assessment_result',description:'Finish',parameters:{type:'object',properties:{}}});
- const worker=spawn(process.execPath,['dist/worker.js'],{stdio:['pipe','pipe','pipe'],env:fixtureEnv});
+ const worker=spawn(process.execPath,[workerPath],{stdio:['pipe','pipe','pipe'],env:fixtureEnv});
  t.after(()=>worker.kill());const exited=once(worker,'exit');const reader=new RecordReader();let call;
  worker.stdout.on('data',chunk=>{for(const r of reader.push(chunk)){if(r.type==='ready')worker.stdin.write(JSON.stringify({type:'run',version:1,request:req})+'\n');if(r.type==='tool_call'){call=r.call;worker.kill('SIGKILL');}}});
  await exited;assert.ok(call?.sessionEntryId,'missing native assistant entry identity');
@@ -538,4 +570,476 @@ test("truncated assistant text stays in history and the resumed session", { time
   const second = await invoke(t, { ...request(fixture.url, dir), tools: [], runId: "run-2", message: "Continue from the truncated sentence." });
   assert.equal(second.result.status, "completed", second.result.error);
   assert.ok(JSON.stringify(fixture.requests[1].messages).includes("Alpha-"), JSON.stringify(fixture.requests[1].messages));
+});
+
+test("assessment segment wrapup steers writeback before yielding", { timeout: 30000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), "csai-assessment-wrapup-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fixture = await startFixture(t, (body, res, count) => {
+    if (count === 1) {
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "t1", type: "function", function: { name: "echo", arguments: '{"text":"obs-1"}' } }] }, "tool_calls");
+    } else if (count === 2) {
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "t2", type: "function", function: { name: "echo", arguments: '{"text":"obs-2"}' } }] }, "tool_calls");
+    } else {
+      assert.ok(JSON.stringify(body.messages).includes("WRAPUP_WRITEBACK_NOW"), "missing wrapup prompt in steered turn");
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "finish", type: "function", function: { name: "assessment_result", arguments: "{}" } }] }, "tool_calls");
+    }
+  });
+  const req = request(fixture.url, dir);
+  req.maxTurns = 2;
+  req.nativeWorkflow = {
+    completionTool: "assessment_result",
+    wrapupPrompt: "WRAPUP_WRITEBACK_NOW",
+    wrapupTurns: 1,
+  };
+  req.tools.push({ name: "assessment_result", description: "Finish", parameters: { type: "object", properties: {} } });
+  let sawWrapupEvent = false;
+  const out = await invoke(t, req, (r, send) => {
+    if (r.type === "event" && r.event?.type === "segment_wrapup_start") sawWrapupEvent = true;
+    if (r.type === "tool_call") {
+      send({ type: "tool_result", id: r.call.id, result: { content: "ok", terminate: r.call.name === "assessment_result" } });
+    }
+  });
+  assert.equal(out.result.status, "completed", out.result.error);
+  assert.equal(sawWrapupEvent, true, "expected segment_wrapup_start event");
+  assert.equal(fixture.requests.length, 3);
+});
+
+test('ordinary sessions disclose configured skills through native loadSkills', { timeout: 30000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'csai-chat-skills-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, 'SKILL.md'), '---\nname: chat-fixture-skill\ndescription: Read chat fixture evidence\n---\nCHAT_PRIVATE_SKILL_BODY_ONLY_AFTER_READ\n');
+  const fixture = await startFixture(t, (body, res) => {
+    const system = body.messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n');
+    assert.match(system, /chat-fixture-skill/);
+    assert.match(system, /Read chat fixture evidence/);
+    assert.doesNotMatch(system, /CHAT_PRIVATE_SKILL_BODY_ONLY_AFTER_READ/);
+    sse(res, { role: 'assistant', content: 'skill disclosed' }, 'stop');
+  });
+  const req = { ...request(fixture.url), tools: [], skillPaths: [dir] };
+  const { result } = await invoke(t, req);
+  assert.equal(result.status, 'completed', result.error);
+  assert.equal(result.response, 'skill disclosed');
+
+  // Skill metadata is stable and must stay ahead of per-run context for prompt caching.
+  const dynamic = '\n\n[[CSAI_DATA:fixture field=project_blackboard]]\nRun specific notes\n';
+  const split = await invoke(t, {
+    ...req,
+    runId: 'run-2',
+    skillToolName: 'custom_skill_loader',
+    tools: [
+      { name: 'read_file', description: 'read', parameters: { type: 'object', properties: {} } },
+      { name: 'custom_skill_loader', description: 'skill', parameters: { type: 'object', properties: {} } },
+    ],
+    systemPromptDynamic: dynamic,
+  });
+  assert.equal(split.result.status, 'completed', split.result.error);
+  const system = fixture.requests.at(-1).messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n');
+  assert.ok(system.includes('Load matching skill files with custom_skill_loader.'), system);
+  assert.ok(system.includes('Run specific notes'));
+  assert.ok(system.indexOf('chat-fixture-skill') < system.indexOf('Run specific notes'), system);
+});
+
+test('host tool images reach vision models natively and stay out of host events', { timeout: 30000 }, async t => {
+  const image = {
+    mimeType: 'image/png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKElEQVR4nO3NsQ0AAAzCMP5/un0CNkuZ41wybXsHAAAAAAAAAAAAxR4yw/wuPL6QkAAAAABJRU5ErkJggg==',
+  };
+  for (const capability of [true, false]) {
+    const fixture = await startFixture(t, (body, res, count) => {
+      if (count === 1) {
+        sse(res, { role: 'assistant', tool_calls: [{ index: 0, id: 'shot', type: 'function', function: { name: 'echo', arguments: '{"text":"capture"}' } }] }, 'tool_calls');
+        return;
+      }
+      const wire = JSON.stringify(body.messages);
+      assert.equal(wire.includes(image.data), capability, wire);
+      if (capability) {
+        assert.ok(body.messages.some(m => m.role === 'user' && Array.isArray(m.content) && m.content.some(b => b.type === 'image_url')), wire);
+      }
+      sse(res, { role: 'assistant', content: 'image inspected' }, 'stop');
+    });
+    const req = request(fixture.url);
+    req.model.imageInput = capability;
+    const { result, records } = await invoke(t, req, (r, send) => {
+      if (r.type === 'tool_call') send({ type: 'tool_result', id: r.call.id, result: { content: 'captured', images: [image] } });
+    });
+    assert.equal(result.status, 'completed', result.error);
+    assert.equal(result.response, 'image inspected');
+    assert.ok(!JSON.stringify(records).includes(image.data), 'host events carried raw image bytes');
+    assert.ok(!JSON.stringify(result.history).includes(image.data), 'exported history carried raw image bytes');
+  }
+});
+
+test("codemode batches host tools in one sandboxed turn and keeps large intermediates out of the model", { timeout: 60000 }, async t => {
+  const bulkA = "A".repeat(120000);
+  const bulkB = "B".repeat(90000);
+  const dir = await mkdtemp(join(tmpdir(), "csai-pi-codemode-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fixture = await startFixture(t, (body, res, count) => {
+    if (count === 1) {
+      assert.deepEqual(body.tools.map(tool => tool.function.name), ["echo", "codemode"]);
+      const code = [
+        'const [a, b] = await Promise.all([tools.echo({ text: "alpha" }), tools.echo({ text: "beta" })]);',
+        'store("cursor", { marker: "CURSOR-STATE-42", total: a.length + b.length });',
+        'return "filtered:" + (a.length + b.length);',
+      ].join("\n");
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "cm-1", type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] }, "tool_calls");
+    } else if (count === 2) {
+      const wire = JSON.stringify(body.messages);
+      assert.ok(!wire.includes(bulkA) && !wire.includes(bulkB), "large intermediate tool output leaked into the model request");
+      assert.ok(wire.includes("filtered:" + (bulkA.length + bulkB.length)), wire);
+      sse(res, { role: "assistant", content: "batch verified" }, "stop");
+    } else if (count === 3) {
+      const code = 'const c = load("cursor"); return "loaded:" + c.marker + ":" + c.total;';
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "cm-2", type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] }, "tool_calls");
+    } else {
+      const wire = JSON.stringify(body.messages);
+      assert.ok(wire.includes("loaded:CURSOR-STATE-42:" + (bulkA.length + bulkB.length)), wire);
+      assert.ok(!wire.includes(bulkA) && !wire.includes(bulkB), "resumed session leaked large intermediates");
+      sse(res, { role: "assistant", content: "resume verified" }, "stop");
+    }
+  });
+  const hostCalls = [];
+  const host = (r, send) => {
+    if (r.type === "tool_call") {
+      hostCalls.push(r.call.name);
+      assert.equal(r.call.name, "echo");
+      send({ type: "tool_result", id: r.call.id, result: { content: r.call.arguments.text === "alpha" ? bulkA : bulkB } });
+    }
+  };
+  const first = await invoke(t, { ...request(fixture.url, dir), codemode: true }, host);
+  assert.equal(first.result.status, "completed", first.result.error);
+  assert.equal(first.result.response, "batch verified");
+  assert.deepEqual(hostCalls, ["echo", "echo"]);
+  const second = await invoke(t, { ...request(fixture.url, dir), runId: "codemode-resume", message: "Continue from stored state", codemode: true }, host);
+  assert.equal(second.result.status, "completed", second.result.error);
+  assert.equal(second.result.response, "resume verified");
+  assert.equal(fixture.requests.length, 4);
+  assert.deepEqual(hostCalls, ["echo", "echo"]);
+});
+
+test("codemode and tool search coexist without a tool list validation conflict", { timeout: 60000 }, async t => {
+  const fixture = await startFixture(t, (body, res, count) => {
+    const names = body.tools.map(tool => tool.function.name);
+    if (count === 1) {
+      assert.deepEqual(names, ["tool_search", "codemode"]);
+      const code = 'const r = await tools.echo({ text: "deferred" }); return "search+" + r;';
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "cm-search", type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] }, "tool_calls");
+    } else {
+      assert.ok(JSON.stringify(body.messages).includes("search+deferred"));
+      sse(res, { role: "assistant", content: "coexistence verified" }, "stop");
+    }
+  });
+  const req = request(fixture.url);
+  req.tools.push(...Array.from({ length: 45 }, (_, i) => ({ name: "unrelated_" + i, description: "Unrelated operation", parameters: { type: "object", properties: {} } })));
+  let hostCalls = 0;
+  const { result } = await invoke(t, { ...req, toolSearch: true, codemode: true, codemodeMode: "on", codemodeInlineBudget: 2000 }, (r, send) => {
+    if (r.type === "tool_call") { hostCalls++; assert.equal(r.call.name, "echo"); send({ type: "tool_result", id: r.call.id, result: { content: "deferred" } }); }
+  });
+  assert.equal(result.status, "completed", result.error);
+  assert.equal(result.response, "coexistence verified");
+  assert.equal(hostCalls, 1);
+});
+
+test("keepAlive worker serves sequential runs with isolated state and exits on stdin end", { timeout: 60000 }, async t => {
+  const fixture = await startFixture(t, (body, res, count) => {
+    if (count === 1) sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "e1", type: "function", function: { name: "echo", arguments: '{"text":"one"}' } }] }, "tool_calls");
+    else if (count === 2) sse(res, { role: "assistant", content: "first done" }, "stop");
+    else if (count === 3) {
+      assert.deepEqual(body.tools.map(tool => tool.function.name), ["shout"]);
+      assert.ok(!JSON.stringify(body.messages).includes("ECHO-ONE"), "run 2 leaked run 1 tool state");
+      sse(res, { role: "assistant", tool_calls: [{ index: 0, id: "s1", type: "function", function: { name: "shout", arguments: '{"text":"two"}' } }] }, "tool_calls");
+    } else sse(res, { role: "assistant", content: "second done" }, "stop");
+  });
+  const worker = spawn(process.execPath, [workerPath], { stdio: ["pipe", "pipe", "pipe"], env: fixtureEnv });
+  t.after(() => worker.kill());
+  const exit = once(worker, "exit");
+  let stderr = "";
+  worker.stderr.on("data", c => stderr += c);
+  const reader = new RecordReader();
+  const send = record => worker.stdin.write(JSON.stringify(record) + "\n");
+  const results = [];
+  const hostCalls = [];
+  const base = request(fixture.url);
+  const run1 = { ...base, runId: "ka-1", message: "first" };
+  const run2 = { ...base, runId: "ka-2", message: "second",
+    model: { ...base.model, id: "fixture-two" },
+    tools: [{ name: "shout", description: "Return text", parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } }] };
+  worker.stdout.on("data", chunk => {
+    for (const r of reader.push(chunk)) {
+      if (r.type === "ready") send({ type: "run", version: 1, keepAlive: true, request: run1 });
+      else if (r.type === "tool_call") {
+        hostCalls.push(r.call.name);
+        send({ type: "tool_result", id: r.call.id, result: { content: r.call.name === "echo" ? "ECHO-ONE" : "SHOUT-TWO" } });
+      } else if (r.type === "result") {
+        results.push(r.result);
+        if (results.length === 1) send({ type: "run", version: 1, keepAlive: true, request: run2 });
+        else worker.stdin.end();
+      }
+    }
+  });
+  const [code] = await exit;
+  assert.equal(code, 0, stderr + JSON.stringify(results));
+  assert.equal(results.length, 2);
+  assert.equal(results[0].status, "completed", results[0].error);
+  assert.equal(results[0].response, "first done");
+  assert.equal(results[1].status, "completed", results[1].error);
+  assert.equal(results[1].response, "second done");
+  assert.deepEqual(hostCalls, ["echo", "shout"]);
+  assert.equal(fixture.requests.length, 4);
+});
+
+test("pre-TLS connect classifier matches handshake ECONNRESET and excludes certificate errors", () => {
+  const tlsReset = new TypeError("fetch failed", {
+    cause: Object.assign(new Error("Client network socket disconnected before secure TLS connection was established"), { code: "ECONNRESET" }),
+  });
+  assert.equal(isPreResponseConnectError(tlsReset), true);
+  assert.equal(isPreResponseConnectError(Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:443"), { code: "ECONNREFUSED" })), true);
+  assert.equal(isPreResponseConnectError(Object.assign(new Error("self-signed certificate in certificate chain"), { code: "SELF_SIGNED_CERT_IN_CHAIN" })), false);
+});
+
+test("generateOnly retries transient socket resets and fails over to backup channel", { timeout: 30000 }, async t => {
+  let primaryHits = 0;
+  const primary = createServer((req, res) => {
+    primaryHits++;
+    req.socket.destroy();
+    void res;
+  });
+  primary.listen(0, "127.0.0.1");
+  await once(primary, "listening");
+  t.after(() => { primary.closeAllConnections(); primary.close(); });
+
+  const backup = await startFixture(t, (_body, res) => sse(res, { role: "assistant", content: "single-shot recovered" }, "stop"));
+  const req = {
+    ...request("http://127.0.0.1:" + primary.address().port + "/v1"),
+    generateOnly: true,
+    tools: [],
+    retryMax: 2,
+    retryMaxDelayMs: 500,
+    fallbackModels: [{ provider: "openai", id: "backup", baseUrl: backup.url, apiKey: "test-key", contextWindow: 32000, maxTokens: 1024, thinking: "off" }],
+  };
+  const { result, records } = await invoke(t, req);
+  assert.equal(result.status, "completed", result.error);
+  assert.equal(result.response, "single-shot recovered");
+  assert.ok(primaryHits >= 1);
+  assert.equal(backup.requests.length, 1);
+  assert.ok(records.some(r => r.event?.type === "auto_retry_start"));
+  assert.ok(records.some(r => r.event?.type === "model_failover"));
+});
+
+test("proxy normalization covers ALL_PROXY, socks5h, schemeless host:port, and OS proxy parsers", () => {
+  assert.equal(normalizeProxyUrl("socks5h://127.0.0.1:7890"), "socks5://127.0.0.1:7890");
+  assert.equal(normalizeProxyUrl("127.0.0.1:7890"), "http://127.0.0.1:7890");
+  const envResolved = resolveEnvProxySettings({ ALL_PROXY: "socks5h://127.0.0.1:7890" });
+  assert.equal(envResolved.httpsProxy, "socks5://127.0.0.1:7890");
+  assert.equal(envResolved.source, "env");
+  assert.equal(isLoopbackOrPrivateHost("localhost"), true);
+  assert.equal(isLoopbackOrPrivateHost("192.168.1.10"), true);
+  assert.equal(isLoopbackOrPrivateHost("api.openai.com"), false);
+
+  const darwin = parseDarwinScutilProxy("{\n  HTTPEnable : 1\n  HTTPPort : 7890\n  HTTPProxy : 127.0.0.1\n  HTTPSEnable : 1\n  HTTPSPort : 7890\n  HTTPSProxy : 127.0.0.1\n}\n");
+  assert.equal(darwin?.httpsProxy, "http://127.0.0.1:7890");
+
+  const win = parseWindowsRegProxy("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\n    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    127.0.0.1:7890\n");
+  assert.equal(win?.httpsProxy, "http://127.0.0.1:7890");
+});
+
+test("TLS handshake keeps single-packet ClientHello, falls back to IPv4 on IPv6 TLS reset, and supports ALL_PROXY socks5h", { timeout: 45000 }, async t => {
+  const certDir = await mkdtemp(join(tmpdir(), "csai-pi-tls-cert-"));
+  t.after(() => rm(certDir, { recursive: true, force: true }));
+  const keyPath = join(certDir, "key.pem");
+  const certPath = join(certDir, "cert.pem");
+  execFileSync("openssl", [
+    "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+    "-keyout", keyPath, "-out", certPath, "-days", "1", "-nodes",
+    "-subj", "/CN=localhost",
+    "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+  ], { stdio: "ignore" });
+  const key = await readFile(keyPath);
+  const cert = await readFile(certPath);
+
+  const httpsOrigin = createHttpsServer({ key, cert }, (_req, res) => sse(res, { role: "assistant", content: "tls-verified" }, "stop"));
+  httpsOrigin.listen(0, "127.0.0.1");
+  await once(httpsOrigin, "listening");
+  t.after(() => { httpsOrigin.closeAllConnections(); httpsOrigin.close(); });
+  const originPort = httpsOrigin.address().port;
+
+  // 1) Middlebox that sends TCP RST if ClientHello exceeds 600 bytes (rejects 1.6KB PQ ClientHello).
+  let clientHelloBytes = 0;
+  const middlebox = createTcpServer(client => {
+    client.once("data", firstChunk => {
+      clientHelloBytes = firstChunk.length;
+      if (firstChunk.length > 600) {
+        client.resetAndDestroy();
+        return;
+      }
+      const upstream = connect(originPort, "127.0.0.1", () => {
+        upstream.write(firstChunk);
+        client.pipe(upstream).pipe(client);
+      });
+      client.on("error", () => upstream.destroy());
+      upstream.on("error", () => client.destroy());
+    });
+  });
+  middlebox.listen(0, "127.0.0.1");
+  await once(middlebox, "listening");
+  t.after(() => middlebox.close());
+
+  const tlsEnv = { ...fixtureEnv, NODE_EXTRA_CA_CERTS: certPath, NO_PROXY: "localhost,127.0.0.1", no_proxy: "localhost,127.0.0.1" };
+  const compactRun = await invoke(t, { ...request(`https://localhost:${middlebox.address().port}/v1`), generateOnly: true, tools: [] }, undefined, tlsEnv);
+  assert.equal(compactRun.result.status, "completed", compactRun.result.error);
+  assert.equal(compactRun.result.response, "tls-verified");
+  assert.ok(clientHelloBytes > 0 && clientHelloBytes <= 600, `expected compact ClientHello <=600B, got ${clientHelloBytes}B`);
+
+  // 2) Dual-stack localhost where IPv6 (::1) accepts TCP then resets TLS, while IPv4 (127.0.0.1) serves HTTPS.
+  const v6Reset = createTcpServer(sock => sock.once("data", () => sock.resetAndDestroy()));
+  let ipv6Bound = true;
+  try {
+    v6Reset.listen(0, "::1");
+    await once(v6Reset, "listening");
+  } catch {
+    ipv6Bound = false;
+  }
+  if (ipv6Bound) {
+    t.after(() => v6Reset.close());
+    const dualPort = v6Reset.address().port;
+    const v4Https = createHttpsServer({ key, cert }, (_req, res) => sse(res, { role: "assistant", content: "ipv4-fallback-ok" }, "stop"));
+    v4Https.listen(dualPort, "127.0.0.1");
+    await once(v4Https, "listening");
+    t.after(() => { v4Https.closeAllConnections(); v4Https.close(); });
+
+    const dualRun = await invoke(t, { ...request(`https://localhost:${dualPort}/v1`), generateOnly: true, tools: [] }, undefined, tlsEnv);
+    assert.equal(dualRun.result.status, "completed", dualRun.result.error);
+    assert.equal(dualRun.result.response, "ipv4-fallback-ok");
+  }
+
+  // 3) Minimal SOCKS5 server exercised via ALL_PROXY=socks5h://127.0.0.1:<port> over HTTPS.
+  let socksConnections = 0;
+  const socksServer = createTcpServer(sock => {
+    socksConnections++;
+    sock.once("data", greeting => {
+      assert.equal(greeting[0], 0x05);
+      sock.write(Buffer.from([0x05, 0x00]));
+      sock.once("data", cmd => {
+        assert.equal(cmd[0], 0x05);
+        assert.equal(cmd[1], 0x01); // CONNECT
+        const atyp = cmd[3];
+        let offset = 4;
+        if (atyp === 0x01) offset += 4;
+        else if (atyp === 0x03) offset += 1 + cmd[4];
+        else if (atyp === 0x04) offset += 16;
+        const targetPort = cmd.readUInt16BE(offset);
+        const upstream = connect(targetPort, "127.0.0.1", () => {
+          sock.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0, 0]));
+          sock.pipe(upstream).pipe(sock);
+        });
+        sock.on("error", () => upstream.destroy());
+        upstream.on("error", () => sock.destroy());
+      });
+    });
+  });
+  socksServer.listen(0, "127.0.0.1");
+  await once(socksServer, "listening");
+  t.after(() => socksServer.close());
+
+  const socksEnv = {
+    ...process.env,
+    NODE_EXTRA_CA_CERTS: certPath,
+    HTTP_PROXY: "", http_proxy: "", HTTPS_PROXY: "", https_proxy: "",
+    ALL_PROXY: `socks5h://127.0.0.1:${socksServer.address().port}`,
+    all_proxy: `socks5h://127.0.0.1:${socksServer.address().port}`,
+    NO_PROXY: "", no_proxy: "",
+  };
+  const socksRun = await invoke(t, { ...request(`https://localhost:${originPort}/v1`), generateOnly: true, tools: [] }, undefined, socksEnv);
+  assert.equal(socksRun.result.status, "completed", socksRun.result.error);
+  assert.equal(socksRun.result.response, "tls-verified");
+  assert.ok(socksConnections >= 1);
+});
+
+test("domestic DeepSeek endpoint recovers via clean DNS + direct fallback when local proxy is closed", { timeout: 45000 }, async t => {
+  assert.equal(isFakeIpAddress("198.18.0.45"), true);
+  assert.equal(isFakeIpAddress("198.19.255.1"), true);
+  assert.equal(isFakeIpAddress("8.8.8.8"), false);
+  assert.equal(isDomesticModelHost("api.deepseek.com"), true);
+  assert.equal(isDomesticModelHost("open.bigmodel.cn"), true);
+  assert.equal(isDomesticModelHost("api.openai.com"), false);
+  assert.equal(isLocalClientProxy({ httpsProxy: "http://192.168.33.1:7890", source: "env" }), true);
+  assert.equal(isLocalClientProxy({ httpsProxy: "http://proxy.corp.example.com:8080", source: "env" }), false);
+
+  const certDir = await mkdtemp(join(tmpdir(), "csai-pi-deepseek-cert-"));
+  t.after(() => rm(certDir, { recursive: true, force: true }));
+  const keyPath = join(certDir, "key.pem");
+  const certPath = join(certDir, "cert.pem");
+  execFileSync("openssl", [
+    "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+    "-keyout", keyPath, "-out", certPath, "-days", "1", "-nodes",
+    "-subj", "/CN=api.deepseek.com",
+    "-addext", "subjectAltName=DNS:api.deepseek.com,IP:127.0.0.1",
+  ], { stdio: "ignore" });
+  const key = await readFile(keyPath);
+  const cert = await readFile(certPath);
+
+  const deepseekOrigin = createHttpsServer({ key, cert }, (_req, res) => sse(res, { role: "assistant", content: "deepseek-direct-ok" }, "stop"));
+  deepseekOrigin.listen(0, "127.0.0.1");
+  await once(deepseekOrigin, "listening");
+  t.after(() => { deepseekOrigin.closeAllConnections(); deepseekOrigin.close(); });
+
+  // Local UDP DNS server answering A queries with 127.0.0.1.
+  let dnsQueries = 0;
+  const udpDns = dgram.createSocket("udp4");
+  udpDns.on("message", (msg, rinfo) => {
+    dnsQueries++;
+    const id = msg.subarray(0, 2);
+    let qEnd = 12;
+    while (qEnd < msg.length && msg[qEnd] !== 0) qEnd += 1 + msg[qEnd];
+    qEnd += 5; // null label + QTYPE(2) + QCLASS(2)
+    const question = msg.subarray(12, qEnd);
+    const header = Buffer.from([
+      id[0], id[1],
+      0x81, 0x80, // QR=1, RD=1, RA=1, NOERROR
+      0x00, 0x01, // QDCOUNT=1
+      0x00, 0x01, // ANCOUNT=1
+      0x00, 0x00, 0x00, 0x00,
+    ]);
+    const answer = Buffer.from([
+      0xc0, 0x0c, // pointer to QNAME
+      0x00, 0x01, // TYPE A
+      0x00, 0x01, // CLASS IN
+      0x00, 0x00, 0x00, 0x3c, // TTL 60s
+      0x00, 0x04, // RDLENGTH 4
+      127, 0, 0, 1,
+    ]);
+    udpDns.send(Buffer.concat([header, question, answer]), rinfo.port, rinfo.address);
+  });
+  udpDns.bind(0, "127.0.0.1");
+  await once(udpDns, "listening");
+  t.after(() => udpDns.close());
+
+  // Closed local proxy port (bind then immediately close so connect gets ECONNREFUSED).
+  const closedProxyProbe = createTcpServer();
+  closedProxyProbe.listen(0, "127.0.0.1");
+  await once(closedProxyProbe, "listening");
+  const deadProxyPort = closedProxyProbe.address().port;
+  await new Promise(r => closedProxyProbe.close(r));
+
+  const env = {
+    ...process.env,
+    NODE_EXTRA_CA_CERTS: certPath,
+    HTTP_PROXY: `http://127.0.0.1:${deadProxyPort}`,
+    http_proxy: `http://127.0.0.1:${deadProxyPort}`,
+    HTTPS_PROXY: `http://127.0.0.1:${deadProxyPort}`,
+    https_proxy: `http://127.0.0.1:${deadProxyPort}`,
+    NO_PROXY: "",
+    no_proxy: "",
+    CYBERSTRIKE_CLEAN_DNS_SERVERS: `127.0.0.1:${udpDns.address().port}`,
+  };
+  const { result } = await invoke(
+    t,
+    { ...request(`https://api.deepseek.com:${deepseekOrigin.address().port}/v1`), generateOnly: true, tools: [] },
+    undefined,
+    env,
+  );
+  assert.equal(result.status, "completed", result.error);
+  assert.equal(result.response, "deepseek-direct-ok");
+  assert.ok(dnsQueries >= 1);
 });

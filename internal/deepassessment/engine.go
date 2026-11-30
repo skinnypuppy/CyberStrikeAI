@@ -307,12 +307,15 @@ func (e *Engine) run(parent context.Context, id string) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	workers := map[string]bool{}
-	planning, reviewing, needPlan := false, false, true
+	planning, reviewing, decomposing, needPlan := false, false, false, true
+	decomposer, hasDecomposer := e.Runtime.(GoalDecomposer)
+	assetSyncer, hasAssetSyncer := e.Runtime.(AssetSynchronizer)
 	lastChange, changeErr := e.Store.ChangeVersion(id)
 	if changeErr != nil {
 		return
 	}
 	noProgress := 0
+	var retryAfter time.Time
 	waitForProgress := func(message string) {
 		_ = e.Store.Change(id, "", "waiting_progress", message, func(t *Task) error {
 			if t.Status != "running" {
@@ -320,8 +323,7 @@ func (e *Engine) run(parent context.Context, id string) {
 			}
 			t.Status = "waiting_progress"
 			t.Summary = Clip(message, 12000)
-			wake := time.Now().UTC().Add(2 * time.Minute)
-			t.NextWake = &wake
+			t.NextWake = nil
 			return nil
 		})
 	}
@@ -358,6 +360,12 @@ func (e *Engine) run(parent context.Context, id string) {
 		if ctx.Err() != nil || t.Status != "running" {
 			return
 		}
+		if hasAssetSyncer && !planning && !reviewing && !decomposing {
+			if err := assetSyncer.SyncAssets(t); err != nil {
+				stop("blocked", err.Error())
+				return
+			}
+		}
 		// A durable revision coalesces graph changes between ticks, including
 		// changes committed while a planner or worker is still running.
 		change, err := e.Store.ChangeVersion(id)
@@ -369,148 +377,181 @@ func (e *Engine) run(parent context.Context, id string) {
 			lastChange = change
 			needPlan = true
 		}
-		// A worker completion makes dependent work runnable immediately, even
-		// while another worker or the planner is still waiting for a model.
-		for _, step := range t.Queue() {
-			if len(workers) >= t.Concurrency {
-				break
-			}
-			if workers[step.ID] || !t.Ready(step) {
-				continue
-			}
-			workerCtx, workerCancel := context.WithCancel(ctx)
-			e.mu.Lock()
-			err = e.Store.Change(id, step.ID, "step_started", step.Title, func(current *Task) error {
-				s := current.Step(step.ID)
-				if current.Status != "running" || ctx.Err() != nil || s == nil || !current.Ready(*s) {
+		now := time.Now().UTC()
+		inRetryCooldown := !retryAfter.IsZero() && now.Before(retryAfter)
+		if !retryAfter.IsZero() && !inRetryCooldown {
+			retryAfter = time.Time{}
+		}
+		if inRetryCooldown && len(workers) == 0 && !planning && !reviewing && !decomposing {
+			wake := retryAfter
+			_ = e.Store.Change(id, "", "waiting_retry", "活跃步骤已安全收尾，等待重试窗口。", func(current *Task) error {
+				if current.Status != "running" || ctx.Err() != nil {
 					return ErrConflict
 				}
-				s.Status = "running"
-				s.Attempts++
+				current.Status = "waiting_retry"
+				current.NextWake = &wake
 				return nil
 			})
-			if err == nil {
-				if e.workers[id] == nil {
-					e.workers[id] = map[string]context.CancelFunc{}
+			return
+		}
+		// A worker completion makes dependent work runnable immediately, even
+		// while another worker or the planner is still waiting for a model.
+		if !inRetryCooldown {
+			for _, step := range t.Queue() {
+				if len(workers) >= t.Concurrency {
+					break
 				}
-				e.workers[id][step.ID] = workerCancel
-			}
-			e.mu.Unlock()
-			if err != nil {
-				workerCancel()
-				stop("blocked", err.Error())
-				return
-			}
-			workers[step.ID] = true
-			launch(func() result {
-				defer workerCancel()
-				defer func() { e.mu.Lock(); delete(e.workers[id], step.ID); e.mu.Unlock() }()
-				out, runErr := e.Runtime.Run(workerCtx, t, step, func(conversation, summary string) error {
-					return e.Store.Change(id, step.ID, "checkpoint", summary, func(current *Task) error {
+				if workers[step.ID] || !t.Ready(step) {
+					continue
+				}
+				workerCtx, workerCancel := context.WithCancel(ctx)
+				e.mu.Lock()
+				err = e.Store.Change(id, step.ID, "step_started", step.Title, func(current *Task) error {
+					s := current.Step(step.ID)
+					if current.Status != "running" || ctx.Err() != nil || s == nil || !current.Ready(*s) {
+						return ErrConflict
+					}
+					s.Status = "running"
+					s.Attempts++
+					return nil
+				})
+				if err == nil {
+					if e.workers[id] == nil {
+						e.workers[id] = map[string]context.CancelFunc{}
+					}
+					e.workers[id][step.ID] = workerCancel
+				}
+				e.mu.Unlock()
+				if err != nil {
+					workerCancel()
+					stop("blocked", err.Error())
+					return
+				}
+				workers[step.ID] = true
+				launch(func() result {
+					defer workerCancel()
+					defer func() { e.mu.Lock(); delete(e.workers[id], step.ID); e.mu.Unlock() }()
+					out, runErr := e.Runtime.Run(workerCtx, t, step, func(conversation, summary string) error {
+						return e.Store.Change(id, step.ID, "checkpoint", summary, func(current *Task) error {
+							s := current.Step(step.ID)
+							if s == nil || (s.Status != "running" && !(s.Status == "pausing" && s.UserPaused)) {
+								return ErrConflict
+							}
+							if conversation != "" {
+								if s.ConversationID != conversation {
+									s.Conversations = append(s.Conversations, conversation)
+								}
+								s.ConversationID = conversation
+							}
+							if summary != "" {
+								s.Summary = Clip(summary, 12000)
+							}
+							return nil
+						})
+					})
+					// Persist observations even if a pause wins the scheduling race.
+					resultMessage := out.Summary
+					if runErr != nil {
+						resultMessage = runErr.Error()
+					}
+					userPausedResult := false
+					persistErr := e.Store.Change(id, step.ID, "step_result", resultMessage, func(current *Task) error {
 						s := current.Step(step.ID)
 						if s == nil || (s.Status != "running" && !(s.Status == "pausing" && s.UserPaused)) {
 							return ErrConflict
 						}
-						if conversation != "" {
-							if s.ConversationID != conversation {
-								s.Conversations = append(s.Conversations, conversation)
-							}
-							s.ConversationID = conversation
+						userPausedResult = s.UserPaused
+						if len(out.Evidence) > 0 {
+							s.Evidence = out.Evidence
 						}
-						if summary != "" {
-							s.Summary = Clip(summary, 12000)
+						if out.ConversationID != "" {
+							s.ConversationID = out.ConversationID
+						}
+						if out.Summary != "" {
+							s.Summary = Clip(out.Summary, 16000)
+						}
+						if out.Status == "cleanup_unconfirmed" {
+							s.Status = "cleanup_unconfirmed"
+							if runErr != nil {
+								s.Summary = runErr.Error()
+							}
+						} else if out.Status == "completed" && out.Summary != "" && runErr == nil && workerCtx.Err() == nil && !s.UserPaused {
+							s.Status = "completed"
+						} else if s.UserPaused {
+							s.Status = "paused"
+						} else if ctx.Err() != nil {
+							s.Status = "pending"
+						} else if errors.Is(runErr, ErrRetryable) {
+							s.Status = "pending"
+						} else if runErr != nil {
+							s.Status = "failed"
+							s.Summary = Clip(runErr.Error(), 16000)
+						} else if out.Status == "yielded" {
+							if out.Progress == s.LastProgress {
+								s.StalledSegments++
+							} else {
+								s.StalledSegments = 0
+							}
+							s.LastProgress = out.Progress
+							s.Status = "pending"
+							if s.StalledSegments >= 3 {
+								s.Status = "blocked"
+								s.Summary += "\n连续分段没有新增证据，等待规划器换路。"
+							}
+						} else if (out.Status == "completed" || out.Status == "blocked") && out.Summary != "" {
+							s.Status = out.Status
+						} else {
+							s.Status = "failed"
+							s.Summary = "执行未提交有效结果。"
 						}
 						return nil
 					})
+					if persistErr == nil && !userPausedResult && errors.Is(runErr, ErrRetryable) {
+						persistErr = runErr
+					}
+					return result{kind: "worker", id: step.ID, err: persistErr}
 				})
-				// Persist observations even if a pause wins the scheduling race.
-				resultMessage := out.Summary
-				if runErr != nil {
-					resultMessage = runErr.Error()
+			}
+		}
+		if !inRetryCooldown && needPlan && !planning && !reviewing && !decomposing {
+			if hasDecomposer && t.DecomposeGoals && !t.GoalsDecomposed && len(t.Steps) == 0 {
+				snapshot, err := e.Store.Get(id)
+				if err != nil {
+					return
 				}
-				userPausedResult := false
-				persistErr := e.Store.Change(id, step.ID, "step_result", resultMessage, func(current *Task) error {
-					s := current.Step(step.ID)
-					if s == nil || (s.Status != "running" && !(s.Status == "pausing" && s.UserPaused)) {
+				decomposing = true
+				e.setPhase(id, "planning", true)
+				launch(func() result {
+					defer e.setPhase(id, "planning", false)
+					q, err := decomposer.Decompose(ctx, snapshot)
+					return result{kind: "decompose", proposal: Proposal{Question: q}, err: err}
+				})
+			} else {
+				err = e.Store.Change(id, "", "planning", "根据最新结果更新计划。", func(current *Task) error {
+					if current.Status != "running" {
 						return ErrConflict
 					}
-					userPausedResult = s.UserPaused
-					if len(out.Evidence) > 0 {
-						s.Evidence = out.Evidence
-					}
-					if out.ConversationID != "" {
-						s.ConversationID = out.ConversationID
-					}
-					if out.Summary != "" {
-						s.Summary = Clip(out.Summary, 16000)
-					}
-					if out.Status == "cleanup_unconfirmed" {
-						s.Status = "cleanup_unconfirmed"
-						if runErr != nil {
-							s.Summary = runErr.Error()
-						}
-					} else if out.Status == "completed" && out.Summary != "" && runErr == nil && workerCtx.Err() == nil && !s.UserPaused {
-						s.Status = "completed"
-					} else if s.UserPaused {
-						s.Status = "paused"
-					} else if ctx.Err() != nil {
-						s.Status = "pending"
-					} else if errors.Is(runErr, ErrRetryable) {
-						s.Status = "pending"
-					} else if runErr != nil {
-						s.Status = "failed"
-						s.Summary = Clip(runErr.Error(), 16000)
-					} else if out.Status == "yielded" {
-						if out.Progress == s.LastProgress {
-							s.StalledSegments++
-						} else {
-							s.StalledSegments = 0
-						}
-						s.LastProgress = out.Progress
-						s.Status = "pending"
-						if s.StalledSegments >= 3 {
-							s.Status = "blocked"
-							s.Summary += "\n连续分段没有新增证据，等待规划器换路。"
-						}
-					} else if (out.Status == "completed" || out.Status == "blocked") && out.Summary != "" {
-						s.Status = out.Status
-					} else {
-						s.Status = "failed"
-						s.Summary = "执行未提交有效结果。"
-					}
+					current.Rounds++
 					return nil
 				})
-				if persistErr == nil && !userPausedResult && errors.Is(runErr, ErrRetryable) {
-					persistErr = runErr
+				if err != nil {
+					return
 				}
-				return result{kind: "worker", id: step.ID, err: persistErr}
-			})
-		}
-		if needPlan && !planning && !reviewing {
-			err = e.Store.Change(id, "", "planning", "根据最新结果更新计划。", func(current *Task) error {
-				if current.Status != "running" {
-					return ErrConflict
+				snapshot, err := e.Store.Get(id)
+				if err != nil {
+					return
 				}
-				current.Rounds++
-				return nil
-			})
-			if err != nil {
-				return
+				planning = true
+				e.setPhase(id, "planning", true)
+				needPlan = false
+				launch(func() result {
+					defer e.setPhase(id, "planning", false)
+					p, err := e.Runtime.Plan(ctx, snapshot)
+					return result{kind: "plan", proposal: p, err: err, guidance: len(snapshot.Guidance), revision: snapshot.Revision, changeVersion: change}
+				})
 			}
-			snapshot, err := e.Store.Get(id)
-			if err != nil {
-				return
-			}
-			planning = true
-			e.setPhase(id, "planning", true)
-			needPlan = false
-			launch(func() result {
-				defer e.setPhase(id, "planning", false)
-				p, err := e.Runtime.Plan(ctx, snapshot)
-				return result{kind: "plan", proposal: p, err: err, guidance: len(snapshot.Guidance), revision: snapshot.Revision, changeVersion: change}
-			})
 		}
-		if len(workers) == 0 && !planning && !reviewing && !needPlan {
+		if !inRetryCooldown && len(workers) == 0 && !planning && !reviewing && !decomposing && !needPlan {
 			if t.Question != "" {
 				stop("waiting_input", t.Question)
 				return
@@ -547,18 +588,41 @@ func (e *Engine) run(parent context.Context, id string) {
 			continue
 		case r := <-results:
 			if errors.Is(r.err, ErrRetryable) {
+				switch r.kind {
+				case "worker":
+					delete(workers, r.id)
+					needPlan = true
+				case "decompose":
+					decomposing = false
+					needPlan = true
+				case "plan":
+					planning = false
+					needPlan = true
+				case "review":
+					reviewing = false
+				}
+				idle := len(workers) == 0 && !planning && !reviewing && !decomposing
+				var retryWake time.Time
 				_ = e.Store.Change(id, "", "retry_scheduled", r.err.Error(), func(t *Task) error {
 					if t.Status != "running" || ctx.Err() != nil {
 						return ErrConflict
 					}
 					t.RetryCount++
-					t.Status = "waiting_retry"
 					wake := time.Now().UTC().Add(time.Duration(min(t.RetryCount, 5)) * 30 * time.Second)
-					t.NextWake = &wake
-
+					retryWake = wake
+					if idle {
+						t.Status = "waiting_retry"
+						t.NextWake = &wake
+					}
 					return nil
 				})
-				return
+				if idle {
+					return
+				}
+				if retryWake.After(retryAfter) {
+					retryAfter = retryWake
+				}
+				continue
 			}
 			switch r.kind {
 			case "worker":
@@ -568,6 +632,36 @@ func (e *Engine) run(parent context.Context, id string) {
 					stop("blocked", "保存执行结果失败: "+r.err.Error())
 					return
 				}
+			case "decompose":
+				decomposing = false
+				if r.err != nil {
+					stop("blocked", "目标拆解失败: "+r.err.Error())
+					return
+				}
+				q := strings.TrimSpace(r.proposal.Question)
+				kind, msg := "goals_decomposed", "已完成验收子目标与任务操作边界拆解。"
+				if q != "" {
+					kind, msg = "waiting_input", q
+				}
+				if err = e.Store.Change(id, "", kind, msg, func(current *Task) error {
+					if current.Status != "running" {
+						return ErrConflict
+					}
+					current.RetryCount = 0
+					current.GoalsDecomposed = true
+					if q != "" {
+						current.Question = q
+						current.Status = "waiting_input"
+						current.Summary = Clip(q, 12000)
+					}
+					return nil
+				}); err != nil {
+					return
+				}
+				if q != "" {
+					return
+				}
+				needPlan = true
 			case "plan":
 				planning = false
 				if r.err != nil {
@@ -699,6 +793,9 @@ func (e *Engine) StartRecovery() {
 				if t.Status == "waiting_progress" {
 					version, err := e.Store.ChangeVersion(t.ID)
 					changed = err == nil && version > t.PlannedGraphVersion
+					if !changed {
+						continue
+					}
 				}
 				if !changed && t.NextWake != nil && time.Now().Before(*t.NextWake) {
 					continue

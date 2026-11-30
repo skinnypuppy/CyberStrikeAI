@@ -21,6 +21,7 @@ import (
 )
 
 type Config struct {
+	Plugins      PluginsConfig         `yaml:"plugins,omitempty" json:"-"`
 	Proxy        ProxyConfig           `yaml:"proxy,omitempty" json:"proxy"`
 	Version      string                `yaml:"version,omitempty" json:"version,omitempty"` // 前端显示的版本号，如 v1.3.3
 	Server       ServerConfig          `yaml:"server"`
@@ -56,11 +57,13 @@ type Config struct {
 	Update       UpdateConfig          `yaml:"update,omitempty" json:"update,omitempty"`
 }
 
-// UpdateConfig 一键更新的更新源（可选）：一个仓库地址，更新跟随该仓库的默认分支。
-// 留空即官方仓库（internal/update.DefaultRepoURL），跟随镜像或自己的二开只需改这一处。
+// UpdateConfig 一键更新的更新源（可选）：仓库地址与目标分支。
+// 仓库留空即官方仓库（internal/update.DefaultRepoURL）；分支留空即跟随该仓库的默认分支。
 type UpdateConfig struct {
 	// Repo 更新源仓库地址（https/http/ssh/git/file:// 或本机绝对路径）；留空 = 官方仓库。
 	Repo string `yaml:"repo,omitempty" json:"repo,omitempty"`
+	// Branch 目标分支名（如 main、feat/plugin-capability-platform）；留空 = 跟随仓库默认分支。
+	Branch string `yaml:"branch,omitempty" json:"branch,omitempty"`
 }
 
 type EnsureLocalConfigResult struct {
@@ -127,7 +130,7 @@ type MultiAgentConfig struct {
 	Orchestration string `yaml:"orchestration,omitempty" json:"orchestration,omitempty"`
 	// MaxIteration 已废弃：统一使用 agent.max_iterations（YAML 中保留字段仅为兼容旧配置，运行时不读取）。
 	MaxIteration int `yaml:"max_iteration,omitempty" json:"max_iteration,omitempty"`
-	// PlanExecuteLoopMaxIterations plan_execute 模式下 execute↔replan 外层循环上限；0 表示用 Agent 默认 10。
+	// PlanExecuteLoopMaxIterations plan_execute 模式下向 executor 委派的外层步数上限；0 表示不单独限制（统一受 agent.max_iterations 约束）。
 	PlanExecuteLoopMaxIterations int `yaml:"plan_execute_loop_max_iterations,omitempty" json:"plan_execute_loop_max_iterations,omitempty"`
 	// SubAgentMaxIterations 已废弃：子代理与主代理均使用 agent.max_iterations（Markdown max_iterations>0 可覆盖）。
 	SubAgentMaxIterations   int    `yaml:"sub_agent_max_iterations,omitempty" json:"sub_agent_max_iterations,omitempty"`
@@ -155,6 +158,8 @@ func (c MultiAgentConfig) SubAgentUserContextMaxRunesEffective() int {
 
 // AgentTuningConfig optional Pi middleware and Deep / supervisor tuning.
 type AgentTuningConfig struct {
+	// PromptCachePrefixSplit sends the stable role prompt and per-run context in separate Pi request fields.
+	PromptCachePrefixSplit bool `yaml:"prompt_cache_prefix_split,omitempty" json:"prompt_cache_prefix_split,omitempty"`
 	// PatchToolCalls inserts placeholder tool results for dangling assistant tool_calls (nil = enabled).
 	PatchToolCalls *bool `yaml:"patch_tool_calls,omitempty" json:"patch_tool_calls,omitempty"`
 	// ToolSearch enables dynamictool/toolsearch: hide tail tools until model calls tool_search (reduces prompt tools).
@@ -165,10 +170,19 @@ type AgentTuningConfig struct {
 	ToolSearchAlwaysVisibleTools []string `yaml:"tool_search_always_visible_tools,omitempty" json:"tool_search_always_visible_tools,omitempty"`
 	// ToolSearchIncludeBuiltins keeps backend builtin tools always visible (nil = true).
 	ToolSearchIncludeBuiltins *bool `yaml:"tool_search_include_builtins,omitempty" json:"tool_search_include_builtins,omitempty"`
+	// CodemodeEnable turns on Pi's native QuickJS-WASI codemode extension for sandboxed batched tool orchestration.
+	CodemodeEnable bool `yaml:"codemode_enable" json:"codemode_enable"`
+	// CodemodeMode selects the codemode loadout presentation: "" / "on" (default) / "only".
+	CodemodeMode string `yaml:"codemode_mode,omitempty" json:"codemode_mode,omitempty"`
+	// CodemodeInlineBudget caps estimated tokens of tool declarations in the codemode description; positive values pass through.
+	CodemodeInlineBudget int `yaml:"codemode_inline_budget,omitempty" json:"codemode_inline_budget,omitempty"`
 	// Plantask adds TaskCreate/Get/Update/List (file-backed under skills dir); requires skills and its configured directory.
 	PlantaskEnable bool `yaml:"plantask_enable,omitempty" json:"plantask_enable,omitempty"`
 	// PlantaskRelDir relative to skills_dir for per-conversation task boards (default .pi/plantask).
 	PlantaskRelDir string `yaml:"plantask_rel_dir,omitempty" json:"plantask_rel_dir,omitempty"`
+	// PromptGuardToolResults frames untrusted tool output with a per-message nonce.
+	// Nil or false keeps the existing result text, including spill notices.
+	PromptGuardToolResults *bool `yaml:"prompt_guard_tool_results,omitempty" json:"prompt_guard_tool_results,omitempty"`
 	// Reduction truncates/offloads large tool outputs (uses the host output store).
 	ReductionEnable            bool     `yaml:"reduction_enable,omitempty" json:"reduction_enable,omitempty"`
 	ReductionRootDir           string   `yaml:"reduction_root_dir,omitempty" json:"reduction_root_dir,omitempty"`                         // 非空：落盘根目录（默认 tmp/reduction）；其下按 projects/{id} 或 conversations/{id} 隔离
@@ -227,6 +241,16 @@ type AgentTuningConfig struct {
 	OutputTruncationContinueMaxAttempts int `yaml:"output_truncation_continue_max_attempts,omitempty" json:"output_truncation_continue_max_attempts,omitempty"`
 	// TaskToolDescriptionPrefix when non-empty sets deep.Config TaskToolDescriptionGenerator (sub-agent names appended).
 	TaskToolDescriptionPrefix string `yaml:"task_tool_description_prefix,omitempty" json:"task_tool_description_prefix,omitempty"`
+}
+
+// ValidateCodemode rejects codemode_mode values Pi cannot interpret.
+func (c AgentTuningConfig) ValidateCodemode() error {
+	switch c.CodemodeMode {
+	case "", "on", "only":
+		return nil
+	default:
+		return fmt.Errorf("multi_agent.runtime.codemode_mode 仅支持留空、on 或 only，当前为 %q", c.CodemodeMode)
+	}
 }
 
 func (c AgentTuningConfig) SummarizationTriggerRatioEffective() float64 {
@@ -332,6 +356,10 @@ func (c AgentTuningConfig) PlanExecuteKeepLastStepsEffective() int {
 		return c.PlanExecuteKeepLastSteps
 	}
 	return 8
+}
+
+func (c AgentTuningConfig) PromptGuardToolResultsEnabled() bool {
+	return c.PromptGuardToolResults != nil && *c.PromptGuardToolResults
 }
 
 func (c AgentTuningConfig) ReductionMaxLengthForTruncEffective() int {
@@ -1563,7 +1591,13 @@ func Load(path string) (*Config, error) {
 	if err := cfg.Proxy.Validate(); err != nil {
 		return nil, err
 	}
+	if err := cfg.Plugins.Validate(); err != nil {
+		return nil, err
+	}
 	if err := cfg.Agent.validateTaskTimeout(); err != nil {
+		return nil, err
+	}
+	if err := cfg.MultiAgent.Runtime.ValidateCodemode(); err != nil {
 		return nil, err
 	}
 	if cfg.ToolGuard != nil {
@@ -2324,7 +2358,7 @@ func Default() *Config {
 		},
 		OpenAI: OpenAIConfig{},
 		Agent: AgentConfig{
-			MaxIterations:                      30,  // 默认最大迭代次数
+			MaxIterations:                      3000, // 默认最大迭代次数（与 multiagent.defaultAgentMaxIterations 一致）
 			ToolTimeoutMinutes:                 10,  // 单次工具执行默认最多 10 分钟，避免异常长时间占用
 			ToolWaitTimeoutSeconds:             60,  // 外部 MCP 工具单轮最多等待 60 秒，超时后返回 execution_id 可继续等待
 			ExternalMCPMaxConcurrentPerServer:  2,   // 单个外部 MCP server 默认最多 2 个工具同时执行
