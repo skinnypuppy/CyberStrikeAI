@@ -6,6 +6,7 @@ import { IconSearch } from '@douyinfe/semi-icons';
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
+import { roleDisplayName, roleDescription } from '../../lib/roles';
 import { useDebounced } from '../../components/hooks';
 import { Drawer, toastError, toastSuccess } from '../../components/ui';
 
@@ -60,8 +61,10 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
     const isDefaultRole = role?.name === DEFAULT_ROLE_NAME;
 
     const [name, setName] = useState('');
+    const [nameTouched, setNameTouched] = useState(false);
     const [icon, setIcon] = useState('');
     const [description, setDescription] = useState('');
+    const [descTouched, setDescTouched] = useState(false);
     const [userPrompt, setUserPrompt] = useState('');
     const [workflowId, setWorkflowId] = useState('');
     const [workflowPolicy, setWorkflowPolicy] = useState('auto');
@@ -88,8 +91,10 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
     useEffect(() => {
         if (!visible) return;
         setName(role?.name || '');
+        setNameTouched(false);
         setIcon(formatRoleIcon(role?.icon));
         setDescription(role?.description || '');
+        setDescTouched(false);
         setUserPrompt(role?.user_prompt || '');
         setWorkflowId(role?.workflow_id || '');
         setWorkflowPolicy(role?.workflow_policy || 'auto');
@@ -242,10 +247,13 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
     };
 
     const previewIcon = formatRoleIcon(icon) || (isDefaultRole ? '🔵' : '👤');
+    const builtInDesc = roleDescription(t, role?.name);
+    const descDisplay = (!descTouched && builtInDesc) ? builtInDesc : description;
+    const nameDisplay = (isDefaultRole && !nameTouched) ? roleDisplayName(t, name || DEFAULT_ROLE_NAME) : name;
 
     return (
         <Drawer
-            title={isEdit ? t('roles.editNamed', { name: role.name }, `编辑角色：${role.name}`) : t('rbac.createRole', null, '新建角色')}
+            title={isEdit ? t('roles.editNamed', { name: roleDisplayName(t, role.name) }, `编辑角色：${roleDisplayName(t, role.name)}`) : t('rbac.createRole', null, '新建角色')}
             visible={visible}
             onCancel={onCancel}
             onOk={handleSave}
@@ -253,7 +261,7 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
             confirmLoading={saving}
             width={760}
         >
-            <div className="cs-role-editor-form">
+            <div className="cs-role-editor-form" translate="no">
                 <div className="cs-role-editor-grid">
                     <div className="cs-role-field">
                         <label className="cs-role-field-label" htmlFor="cs-role-name-input">
@@ -261,9 +269,10 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                         </label>
                         <Input
                             id="cs-role-name-input"
-                            value={name}
+                            value={nameDisplay}
                             onChange={val => {
                                 setName(val);
+                                setNameTouched(true);
                                 if (nameError) setNameError('');
                             }}
                             disabled={isDefaultRole}
@@ -292,8 +301,11 @@ export default function RoleEditorDrawer({ visible, role, onCancel, onSaved }) {
                     <label className="cs-role-field-label" htmlFor="cs-role-desc-input">{t('roles.descLabel', null, '角色描述')}</label>
                     <Input
                         id="cs-role-desc-input"
-                        value={description}
-                        onChange={setDescription}
+                        value={descDisplay}
+                        onChange={val => {
+                            setDescription(val);
+                            setDescTouched(true);
+                        }}
                         placeholder={t('roles.descPlaceholder', null, '简要说明该角色的职责与适用场景')}
                     />
                 </div>

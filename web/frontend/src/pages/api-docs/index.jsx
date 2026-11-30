@@ -38,6 +38,7 @@ function pathParamNames(path) {
 }
 
 function TryPanel({ operation, spec }) {
+    const t = useT();
     const op = operation.operation || {};
     const params = op.parameters || [];
     const pathParams = pathParamNames(operation.path);
@@ -136,7 +137,7 @@ function TryPanel({ operation, spec }) {
             )}
             <Space>
                 <Button theme="solid" type="primary" icon={<IconSend />} loading={sending} onClick={send}>{t('apiDocs.send', null, '发送请求')}</Button>
-                <Button onClick={() => setResult(null)}>清空结果</Button>
+                <Button onClick={() => setResult(null)}>{t('apiDocs.clearResult', null, '清空结果')}</Button>
             </Space>
             {result && (
                 <div className="api-docs-try-result">

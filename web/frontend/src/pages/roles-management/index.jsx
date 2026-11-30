@@ -4,6 +4,7 @@ import { IconDelete, IconEdit, IconPlus, IconRefresh, IconSearch } from '@douyin
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
+import { roleDisplayName, roleDescription } from '../../lib/roles';
 import { useResource } from '../../components/hooks';
 import {
     DataTable, ErrorBanner, PageHeader, SectionCard, confirmAction, toastError, toastSuccess
@@ -64,12 +65,12 @@ export default function RolesManagementPage() {
                         <span className="cs-role-icon-badge" aria-hidden="true">{icon}</span>
                         <Space vertical spacing={0} align="start">
                             <Space spacing={6}>
-                                <Text strong>{value}</Text>
+                                <Text strong>{roleDisplayName(t, value)}</Text>
                                 {isDefault && <Tag size="small" color="blue">{t('roles.defaultTag', null, '默认')}</Tag>}
                                 {record.enabled === false && <Tag size="small" color="grey">{t('roles.disabledTag', null, '已停用')}</Tag>}
                             </Space>
                             <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 460 }}>
-                                {record.description || '—'}
+                                {roleDescription(t, value) || record.description || '—'}
                             </Text>
                         </Space>
                     </div>

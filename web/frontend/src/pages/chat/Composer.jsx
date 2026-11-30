@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Banner, Button, Popover, Select, Tag, TextArea, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { IconArrowUp, IconChevronDown, IconDesktop, IconFolder, IconPaperclip, IconPlus, IconShield, IconStop, IconUser } from '@douyinfe/semi-icons';
 import { useT } from '../../lib/i18n';
+import { roleDisplayName, roleDescription } from '../../lib/roles';
 import { activeProjectOptions } from '../../lib/project-options';
 import { modelChannelName } from '../../lib/model-channel';
 import { ModelSettings } from './ChatSettings';
@@ -104,21 +105,25 @@ export default function Composer({
             .filter(item => item.enabled !== false && item.name !== '默认')
             .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
         const fallback = list.find(item => item.name === '默认');
-        const toOption = item => ({
-            value: item.name === '默认' ? '' : item.name,
-            name: item.name === '默认' ? t('chat.defaultRole', null, '默认') : item.name,
-            icon: item.icon || '',
-            description: item.description || '',
-            label: (
-                <span className="chat-role-option">
-                    <span className="chat-role-option-title">
-                        {item.icon ? <span className="chat-role-icon" aria-hidden="true">{item.icon}</span> : null}
-                        <span>{item.name === '默认' ? t('chat.defaultRole', null, '默认') : item.name}</span>
+        const toOption = item => {
+            const displayName = roleDisplayName(t, item.name);
+            const displayDesc = roleDescription(t, item.name) || item.description || '';
+            return {
+                value: item.name === '默认' ? '' : item.name,
+                name: displayName,
+                icon: item.icon || '',
+                description: displayDesc,
+                label: (
+                    <span className="chat-role-option">
+                        <span className="chat-role-option-title">
+                            {item.icon ? <span className="chat-role-icon" aria-hidden="true">{item.icon}</span> : null}
+                            <span>{displayName}</span>
+                        </span>
+                        {displayDesc ? <span className="chat-role-option-description">{displayDesc}</span> : null}
                     </span>
-                    {item.description ? <span className="chat-role-option-description">{item.description}</span> : null}
-                </span>
-            )
-        });
+                )
+            };
+        };
         const options = [toOption({
             name: '默认',
             icon: fallback?.icon || '',
