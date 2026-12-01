@@ -10,7 +10,6 @@ import { SectionCard, StatGrid, DataTable, ErrorBanner, KeyValueList, JsonViewer
 import { formatDateTime } from '../../lib/format';
 import { PERM_WRITE } from './labels';
 import SurfaceItems from './SurfaceItems';
-import AssetDag from './AssetDag';
 
 const { Text } = Typography;
 
@@ -164,21 +163,19 @@ const LIVE_ASSESSMENT = new Set(['running', 'recovering', 'waiting_progress', 'w
 export default function AssetsTab({ id, task, observation, reloadToken }) {
     const t = useT();
     const { hasPermission } = useAuth();
-    const [display, setDisplay] = useState('graph');
     const [offset, setOffset] = useState(0);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [selected, setSelected] = useState(null);
 
-    const pageKey = JSON.stringify([id, offset, observation]);
     const resource = useResource(
-        async () => ({pageKey, graph:await api.get(`/deep-assessments/${id}/assets`, { offset, observation })}),
+        () => api.get(`/deep-assessments/${id}/assets`, { offset, observation }),
         [id, offset, observation, reloadToken]
     );
     useInterval(() => {
         if (document.hidden) return;
         resource.reload({ silent: true });
     }, LIVE_ASSESSMENT.has(task?.status) ? 10000 : 0);
-    const graph = resource.data?.pageKey === pageKey ? resource.data.graph : null;
+    const graph = resource.data;
     const assets = graph?.assets || [];
     const coverage = graph?.coverage || {};
     const linked = coverage.linked ?? graph?.total ?? 0;
@@ -239,6 +236,7 @@ export default function AssetsTab({ id, task, observation, reloadToken }) {
     return (
         <div className="assessment-tab">
             <StatGrid metrics={metrics} columns={4} />
+            <SurfaceItems id={id} canWrite={canWrite && !task?.archived} reloadToken={reloadToken} />
             <SectionCard
                 title={t('deepAssessments.attackSurfaceGraph', null, '攻击面图')}
                 description={t('deepAssessments.assetsDesc', null, '与资产库是同一批记录。项目资产和任务中新发现的同范围服务、端点会自动出现。观察覆盖只统计已有事实的资产。')}
@@ -257,12 +255,7 @@ export default function AssetsTab({ id, task, observation, reloadToken }) {
                 )}
             >
                 <ErrorBanner error={resource.error} onRetry={() => resource.reload()} />
-                <div className="lineage-toolbar" role="group" aria-label="资产视图">
-                    <Button size="small" aria-pressed={display === 'graph'} theme={display === 'graph' ? 'solid' : 'light'} onClick={() => setDisplay('graph')}>关系图</Button>
-                    <Button size="small" aria-pressed={display === 'table'} theme={display === 'table' ? 'solid' : 'light'} onClick={() => setDisplay('table')}>资产明细</Button>
-                </div>
-                {display === 'graph' ? (graph ? <AssetDag key={pageKey} graph={graph} onAsset={setSelected} /> :
-                    resource.loading && <Text type="tertiary">正在读取资产关系…</Text>) : <DataTable
+                <DataTable
                     columns={columns}
                     dataSource={assets}
                     rowKey="id"
@@ -284,7 +277,6 @@ export default function AssetsTab({ id, task, observation, reloadToken }) {
                 </div>
             </SectionCard>
 
-            <SurfaceItems id={id} canWrite={canWrite && !task?.archived} reloadToken={reloadToken} />
             <AssetPicker
                 visible={pickerOpen}
                 task={task}

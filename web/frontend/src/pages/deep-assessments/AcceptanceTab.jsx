@@ -347,8 +347,6 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
                         <Button size="small" onClick={() => setSourcesOpen(true)}>{t('deepAssessments.browseEvidence', null, '浏览证据来源')}</Button>
                     </Space>
                 )}
-                    </Space>
-                )}
             >
                 <div className="assessment-toolbar">
                     <Space>
