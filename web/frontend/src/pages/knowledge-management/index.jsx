@@ -116,7 +116,7 @@ export default function KnowledgeManagementPage() {
                     <Space wrap>
                         {canReadConfig && (
                             <Button icon={<IconSetting />} onClick={() => navigate('/settings?section=knowledge')}>
-                                {t('knowledgeManage.settingsLink', null, '知识库设置')}
+                                {t('knowledgeManage.settingsLink', null, 'Knowledge base settings')}
                             </Button>
                         )}
                         <Button icon={<IconRefresh />} onClick={refreshAll}>{t('common.refresh', null, '刷新')}</Button>
@@ -134,10 +134,10 @@ export default function KnowledgeManagementPage() {
                     style={{ marginBottom: 16 }}
                     description={(
                         <Space wrap>
-                            <span>{list.data?.message || indexStatus.data?.message || t('knowledgeManage.disabledBanner', null, '知识库功能未启用，请先在系统设置中开启知识检索并配置嵌入模型。')}</span>
+                            <span>{list.data?.message || indexStatus.data?.message || t('knowledgeManage.disabledBanner', null, 'Knowledge base not enabled. Please go to System Settings to enable knowledge retrieval and configure the embedding model.')}</span>
                             {canReadConfig && (
                                 <Button size="small" theme="solid" type="primary" onClick={() => navigate('/settings?section=knowledge')}>
-                                    {t('knowledgeManage.goEnable', null, '前往启用知识库')}
+                                    {t('knowledgeManage.goEnable', null, 'Enable the knowledge base')}
                                 </Button>
                             )}
                         </Space>

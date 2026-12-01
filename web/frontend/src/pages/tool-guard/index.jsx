@@ -282,7 +282,7 @@ export default function ToolGuardPage() {
                                         header={(
                                             <Space spacing={8} align="center">
                                                 <span className="tool-guard-rule-number">{String(index + 1).padStart(2, '0')}</span>
-                                                <Text strong>{rule.name.trim() || t('toolGuard.unnamedRule', null, '未命名规则')}</Text>
+                                                <Text strong>{t('toolGuard.ruleNames.' + rule.id, null, rule.name.trim() || t('toolGuard.unnamedRule', null, 'Unnamed rule'))}</Text>
                                                 <Tag size="small" color={rule.enabled ? 'green' : 'grey'}>
                                                     {rule.enabled ? t('toolGuard.ruleOn', null, '已启用') : t('toolGuard.ruleOff', null, '已停用')}
                                                 </Tag>

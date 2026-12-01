@@ -601,7 +601,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                     />
                 </label>
                 <div className="settings-field">
-                    <Text id={imageModeLabelId} type="tertiary" size="small">图片输入能力</Text>
+                    <Text id={imageModeLabelId} type="tertiary" size="small">{t('settingsProbe.imageInputLabel', null, 'Image input capability')}</Text>
                     <Select
                         value={imageMode || ''}
                         onChange={value => update('image_input', value)}
@@ -611,13 +611,13 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                             {
                                 value: '',
                                 label: imageDefault === true
-                                    ? '自动识别（支持图片）'
+                                    ? t('settingsProbe.imageInputAutoSupported', null, 'Auto-detect (supports images)')
                                     : imageDefault === false
-                                        ? '自动识别（仅文本）'
-                                        : '自动识别'
+                                        ? t('settingsProbe.imageInputAutoText', null, 'Auto-detect (text only)')
+                                        : t('settingsProbe.imageInputAuto', null, 'Auto-detect')
                             },
-                            { value: 'enabled', label: '启用（该模型原生支持识图）' },
-                            { value: 'disabled', label: '禁用（仅文本 / 走下方独立视觉模型）' }
+                            { value: 'enabled', label: t('settingsProbe.imageInputEnabled', null, 'Enabled (model natively supports image recognition)') },
+                            { value: 'disabled', label: t('settingsProbe.imageInputDisabled', null, 'Disabled (text only / use independent visual model below)') }
                         ]}
                         style={{ width: '100%' }}
                     />
@@ -701,7 +701,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             {!imageEnabled && (
                 <div className="settings-image-fallback-tip">
                     <Hint>
-                        当前通道未启用原生图片输入。若所选模型本身不支持识图，可开启下方「视觉分析（analyze_image）」由独立视觉模型代为识别截图与验证码；若模型通过中转接口实际支持识图，可将「图片输入能力」切换为「启用」。
+                        {t('settingsProbe.imageFallbackTip', null, 'Current channel does not enable native image input. If the selected model does not support image recognition, enable "Visual Analysis (analyze_image)" below to have an independent visual model recognize screenshots and captchas; if the model actually supports image recognition through a relay interface, switch "Image input capability" to "Enabled".')}
                     </Hint>
                 </div>
             )}

@@ -9,6 +9,18 @@ import { DataTable, ErrorBanner, JsonViewer, KeyValueList, MarkdownView, PageHea
 
 const { Text } = Typography;
 
+function extractEnglishDesc(desc) {
+    if (!desc) return desc;
+    const parts = desc.split('。');
+    if (parts.length > 1) return parts[parts.length - 1].trim();
+    return desc;
+}
+
+function agentDisplayName(t, name) {
+    if (!name) return name;
+    return t('agentNames.' + name, null, name);
+}
+
 export default function AgentsManagementPage() {
     const t = useT();
     const { hasPermission } = useAuth();
@@ -70,7 +82,7 @@ export default function AgentsManagementPage() {
             title: t('agentsPage.title', null, '智能体'), dataIndex: 'name', render: (value, record) => (
                 <Space vertical spacing={0} align="start">
                     <Space>
-                        <Text strong>{value || record.id}</Text>
+                        <Text strong>{agentDisplayName(t, value) || record.id}</Text>
                         {record.is_orchestrator && <Tag size="small" color="purple">{t('agentsPage.badgeOrchestrator', null, '编排器')}</Tag>}
                     </Space>
                     <Text type="tertiary">{record.filename}</Text>
@@ -78,7 +90,7 @@ export default function AgentsManagementPage() {
             )
         },
         { title: t('agentsPage.fieldRole', null, '类型'), dataIndex: 'kind', width: 110, render: value => <Tag size="small">{value || 'sub'}</Tag> },
-        { title: t('agentsPage.fieldDesc', null, '描述'), dataIndex: 'description', render: value => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 460 }}>{value || '—'}</Text> },
+        { title: t('agentsPage.fieldDesc', null, '描述'), dataIndex: 'description', render: value => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 460 }}>{extractEnglishDesc(value) || '—'}</Text> },
         {
             title: t('common.actions', null, '操作'), width: 180, render: (_, record) => (
                 <Space>
@@ -146,7 +158,7 @@ export default function AgentsManagementPage() {
                 </Form>
             </Drawer>
 
-            <Drawer title={detail?.name || t('agentsPage.detailTitle', null, '智能体详情')} visible={Boolean(detail)} onCancel={() => setDetail(null)} width={720}>
+            <Drawer title={detail?.name ? agentDisplayName(t, detail.name) : t('agentsPage.detailTitle', null, '智能体详情')} visible={Boolean(detail)} onCancel={() => setDetail(null)} width={720}>
                 {detail && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         <KeyValueList items={[

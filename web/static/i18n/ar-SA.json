@@ -1354,7 +1354,11 @@
     "reloadConfirm": "توجد تغييرات غير محفوظة؛ إعادة التحميل ستتجاهلها. متابعة؟",
     "noPermission": "لا يمتلك الحساب الحالي صلاحية config:read ولا يمكنه قراءة إعدادات الاعتراض.",
     "moveUp": "تحريك لأعلى",
-    "moveDown": "تحريك لأسفل"
+    "moveDown": "تحريك لأسفل",
+    "ruleNames": {
+      "toolGuard.ruleNames.government-domains": "Government website protection",
+      "toolGuard.ruleNames.government": "Government website protection"
+    }
   },
   "hitl": {
     "pageTitle": "موافقات التدخّل البشري (HITL)",
@@ -5274,7 +5278,13 @@
     "usernameRequired": "يرجى إدخال اسم المستخدم",
     "resetPasswordLabel": "إعادة تعيين كلمة المرور (اتركها فارغة لعدم التغيير)",
     "deleteRoleNamed": "حذف الدور \"{{name}}\"؟",
-    "deleteUserNamed": "حذف المستخدم \"{{name}}\"؟"
+    "deleteUserNamed": "حذف المستخدم \"{{name}}\"؟",
+    "roleDeleted": "تم حذف الدور",
+    "userDeleted": "تم حذف المستخدم",
+    "assignmentDeleted": "تم حذف المنح",
+    "yes": "نعم",
+    "no": "لا",
+    "passwordMinLength": "حروف 8 على الأقل"
   },
   "deepAssessments": {
     "coverage": {
@@ -5856,7 +5866,11 @@
     "渗透测试": "اختبار الاختراق",
     "综合漏洞扫描": "فحص الثغرات الشامل",
     "API安全测试": "اختبار أمان API",
-    "CTF": "CTF"
+    "CTF": "CTF",
+    "只读用户": "مستخدم للقراءة فقط",
+    "审计员": "مدقق",
+    "操作员": "مشغل",
+    "管理员": "مسؤول"
   },
   "roleDescriptions": {
     "默认": "الدور الافتراضي، دون مطالبة إضافية، يستخدم MCP الافتراضي",
@@ -6153,5 +6167,67 @@
     "failedCalls": "فشل استدعاء الأدوات {{n}} مرة",
     "mcpUnconnected": "{{n}} من MCP الخارجية غير متصلة",
     "pendingApprovals": "{{n}} موافقات قيد الانتظار"
-  }
+  },
+  "agentNames": {
+    "攻击面枚举专员": "Attack Surface Enumeration Agent",
+    "清理与回滚专员": "Cleanup & Rollback Agent",
+    "参与规划专员": "Engagement Planning Agent",
+    "影响与数据外泄证明专员": "Impact & Data Exfiltration Proof Agent",
+    "信息收集专员": "Intelligence Collection Agent",
+    "内网横向专员": "Internal Lateral Movement Agent",
+    "运维安全与干扰最小化专员": "Ops Security & Minimal Interference Agent",
+    "协调主代理": "Orchestrator Agent",
+    "渗透测试专员": "Penetration Testing Agent",
+    "持久化与后续通道专员": "Persistence & C2 Agent",
+    "权限提升专员": "Privilege Escalation Agent",
+    "侦察专员": "Reconnaissance Agent",
+    "报告撰写与修复建议专员": "Reporting & Remediation Agent",
+    "漏洞分诊专员": "Vulnerability Triage Agent",
+    "Plan-Execute 规划主代理": "Plan-Execute Orchestrator Agent",
+    "Supervisor 监督主代理": "Supervisor Orchestrator Agent"
+  },
+  "rbac.statusDisabled": "معطل",
+  "rbac.statusEnabled": "مفعل",
+  "rbac.roleName": "اسم الدور",
+  "rbac.roleNameRequired": "اسم الدور مطلوب",
+  "settingsBasic.visionDetailDefault": "Default (low)",
+  "settingsBasic.visionDetailAuto": "auto (auto)",
+  "settingsBasic.visionDetailLow": "low (data saver)",
+  "settingsBasic.visionDetailHigh": "high (high detail)",
+  "settingsBasic.visionJpegQualityRange": "JPEG quality must be between 1 and 100 (leave blank or 0 for default 82)",
+  "settingsBasic.visionStatusPending": "Waiting to fill model",
+  "settingsBasic.visionCardDesc": "When the primary chat model does not support image input (e.g. pure text reasoning model), or security testing needs to identify local screenshots, captcha images, enable to mount analyze_image tool, an independent visual model will recognize images and return only text summary to the primary model.",
+  "settingsBasic.visionSaveButton": "Save visual model",
+  "settingsProbe.visionApplyFailed": "Visual model config written but apply failed.",
+  "settingsProbe.imageInputLabel": "Image input capability",
+  "settingsProbe.imageInputAutoSupported": "Auto-detect (supports images)",
+  "settingsProbe.imageInputAutoText": "Auto-detect (text only)",
+  "settingsProbe.imageInputAuto": "Auto-detect",
+  "settingsProbe.imageInputEnabled": "Enabled (model natively supports image recognition)",
+  "settingsProbe.imageInputDisabled": "Disabled (text only / use independent visual model below)",
+  "settingsProbe.imageFallbackTip": "Current channel does not enable native image input. If the selected model does not support image recognition, enable \"Visual Analysis (analyze_image)\" below to have an independent visual model recognize screenshots and captchas; if the model actually supports image recognition through a relay interface, switch \"Image input capability\" to \"Enabled\".",
+  "settingsBasic.visionBaseUrlReuseChannel": "Leave blank to reuse default channel: {url}",
+  "knowledgeManage.disabledBanner": "Knowledge base not enabled. Please go to System Settings to enable knowledge retrieval and configure the embedding model.",
+  "knowledgeManage.settingsLink": "Knowledge base settings",
+  "knowledgeManage.goEnable": "Enable the knowledge base",
+  "infoCollectPage.description": "Use FOFA spatial survey syntax to search assets and import results directly into the database.",
+  "infoCollect.projectNone": "No project",
+  "infoCollect.enterQueryHint": "Enter query syntax and click Query.",
+  "infoCollect.noPermission": "Current account lacks fofa:execute permission.",
+  "infoCollect.preset.minimalFields": "Minimal fields",
+  "infoCollect.preset.webCommon": "Web common",
+  "infoCollect.preset.intelEnhanced": "Intelligence enhanced",
+  "infoCollect.example.apacheChina": "Apache + China",
+  "infoCollect.example.loginPageChina": "Login page + China",
+  "infoCollect.example.specifiedDomain": "Specified domain",
+  "infoCollect.example.specifiedIp": "Specified IP",
+  "infoCollect.example.sshService": "SSH service",
+  "infoCollect.example.httpChina": "HTTP + China",
+  "infoCollect.example.port443": "Port 443",
+  "infoCollect.example.nginxChina": "Nginx + China",
+  "infoCollect.example.certDomain": "Certificate domain",
+  "infoCollect.example.plainCountry": "product:nginx country:CN",
+  "infoCollect.enterFofaQuery": "Enter FOFA query syntax",
+  "infoCollectPage.fillExample": "Fill example:",
+  "infoCollect.example.amazon443": "Amazon 443"
 }

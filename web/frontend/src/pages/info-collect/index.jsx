@@ -36,6 +36,26 @@ const DEFAULT_FORM = {
 
 export default function InfoCollectPage() {
     const t = useT();
+
+    const presetLabel = label => {
+        const map = {
+            '最小字段': 'infoCollect.preset.minimalFields',
+            'Web 常用': 'infoCollect.preset.webCommon',
+            '情报增强': 'infoCollect.preset.intelEnhanced',
+            'Apache + 中国': 'infoCollect.example.apacheChina',
+            '登录页 + 中国': 'infoCollect.example.loginPageChina',
+            '指定域名': 'infoCollect.example.specifiedDomain',
+            '指定 IP': 'infoCollect.example.specifiedIp',
+            'SSH 服务': 'infoCollect.example.sshService',
+            'HTTP + 中国': 'infoCollect.example.httpChina',
+            '443 端口': 'infoCollect.example.port443',
+            'Nginx + 中国': 'infoCollect.example.nginxChina',
+            '证书域名': 'infoCollect.example.certDomain',
+            'Amazon 443': 'infoCollect.example.amazon443'
+        };
+        const key = map[label];
+        return key ? t(key, null, label) : label;
+    };
     const { hasPermission } = useAuth();
     const canSearch = hasPermission('fofa:execute');
     const canImport = hasPermission('asset:write');
@@ -202,7 +222,7 @@ export default function InfoCollectPage() {
         <div className="info-collect-page">
             <PageHeader
                 title={t('infoCollectPage.title', null, '信息收集')}
-                description="使用 FOFA 等空间测绘语法检索资产，并把结果直接入库。"
+                description={t('infoCollectPage.description', null, 'Use FOFA spatial survey syntax to search assets and import results directly into the database.')}
                 extra={(
                     <Space>
                         <Button icon={<IconRefresh />} onClick={() => { if (result) runSearch(currentPage); }}>
@@ -272,7 +292,7 @@ export default function InfoCollectPage() {
                         <Text type="tertiary" size="small">{t('infoCollectPage.fillExample', null, '示例')}：</Text>
                         {config.queryPresets.map(([label, query]) => (
                             <Button key={label} size="small" theme="borderless" onClick={() => update({ query })}>
-                                {label}
+                                {presetLabel(label)}
                             </Button>
                         ))}
                     </Space>
@@ -287,7 +307,7 @@ export default function InfoCollectPage() {
                         />
                         {config.fieldPresets.map(([label, value]) => (
                             <Button key={label} size="small" theme="borderless" onClick={() => update({ fields: value })}>
-                                {label}
+                                {presetLabel(label)}
                             </Button>
                         ))}
                     </Space>
@@ -295,7 +315,7 @@ export default function InfoCollectPage() {
                     <Space className="info-collect-form-row">
                         <Select
                             value={projectId}
-                            optionList={[{ value: '', label: '不归入项目集合' }, ...activeProjectOptions(projects, t, { currentId: projectId })]}
+                            optionList={[{ value: '', label: t('infoCollect.projectNone', null, 'No project') }, ...activeProjectOptions(projects, t, { currentId: projectId })]}
                             placeholder="归入项目"
                             style={{ width: 220 }}
                             onChange={value => setProjectId(value || '')}
@@ -364,7 +384,7 @@ export default function InfoCollectPage() {
                 {!result && !loading && !error ? (
                     <Empty
                         title={t('infoCollect.noResults', null, '暂无结果')}
-                        description={canSearch ? '输入查询语法后点击“查询”。' : '当前账号缺少 fofa:execute 权限。'}
+                        description={canSearch ? t('infoCollect.enterQueryHint', null, 'Enter query syntax and click Query.') : t('infoCollect.noPermission', null, 'Current account lacks fofa:execute permission.')}
                         style={{ padding: 40 }}
                     />
                 ) : (

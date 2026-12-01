@@ -6,6 +6,7 @@ import { IconDelete, IconEdit, IconPlus, IconRefresh } from '@douyinfe/semi-icon
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
+import { roleDisplayName, roleDescription } from '../../lib/roles';
 import { useResource } from '../../components/hooks';
 import {
     Drawer, DataTable, ErrorBanner, PageHeader, SectionCard, confirmAction, toastError, toastSuccess
@@ -72,9 +73,8 @@ export default function PlatformRbacPage() {
     const roleRows = Array.isArray(roles.data?.roles) ? roles.data.roles : [];
     const userRows = Array.isArray(users.data?.users) ? users.data.users : [];
     const assignmentRows = Array.isArray(assignments.data?.assignments) ? assignments.data.assignments : [];
-    const roleOptions = roleRows.map(role => ({ value: role.id, label: role.name }));
+    const roleOptions = roleRows.map(role => ({ value: role.id, label: roleDisplayName(t, role.name) }));
 
-    const roleNames = new Map(roleRows.map(role => [role.id, role.name]));
     const userNames = new Map(userRows.map(user => [user.id, user.display_name || user.username]));
 
     const saveRole = async () => {
@@ -126,10 +126,10 @@ export default function PlatformRbacPage() {
     };
 
     const removeRole = role => confirmAction({
-        title: t('rbac.deleteRoleNamed', { name: role.name }, `删除角色「${role.name}」？`),
+        title: t('rbac.deleteRoleNamed', { name: roleDisplayName(t, role.name) }, `删除角色「${roleDisplayName(t, role.name)}」？`),
         onOk: async () => {
             await api.del(`/rbac/roles/${encodeURIComponent(role.id)}`);
-            toastSuccess(t('agentsPage.deleteOk', null, '已删除'));
+            toastSuccess(t('rbac.roleDeleted', null, '已删除'));
             roles.reload();
         }
     });
@@ -138,7 +138,7 @@ export default function PlatformRbacPage() {
         title: t('rbac.deleteUserNamed', { name: user.username }, `删除用户「${user.username}」？`),
         onOk: async () => {
             await api.del(`/rbac/users/${encodeURIComponent(user.id)}`);
-            toastSuccess(t('agentsPage.deleteOk', null, '已删除'));
+            toastSuccess(t('rbac.userDeleted', null, '已删除'));
             users.reload();
         }
     });
@@ -148,7 +148,7 @@ export default function PlatformRbacPage() {
         content: `${row.resourceType || ''} ${row.resourceId || ''}`,
         onOk: async () => {
             await api.del(`/rbac/resource-assignments/${encodeURIComponent(row.id)}`);
-            toastSuccess(t('agentsPage.deleteOk', null, '已删除'));
+            toastSuccess(t('rbac.assignmentDeleted', null, '已删除'));
             assignments.reload();
         }
     });
@@ -168,10 +168,10 @@ export default function PlatformRbacPage() {
                         <ErrorBanner error={roles.error} onRetry={() => roles.reload()} />
                         <DataTable
                             columns={[
-                                { title: t('nav.roles', null, '角色'), dataIndex: 'name', render: (value, record) => <Space vertical spacing={0} align="start"><Text strong>{value}</Text><Text type="tertiary">{record.description || '—'}</Text></Space> },
+                                { title: t('nav.roles', null, '角色'), dataIndex: 'name', render: (value, record) => <Space vertical spacing={0} align="start"><Text strong>{roleDisplayName(t, value)}</Text><Text type="tertiary">{roleDescription(t, record.name) || '—'}</Text></Space> },
                                 { title: t('rbac.scope', null, '数据范围'), dataIndex: 'scope', width: 130, render: value => (value ? <Tag size="small">{value}</Tag> : '—') },
                                 { title: t('rbac.permissions', null, '权限数'), dataIndex: 'permissions', width: 100, render: value => (Array.isArray(value) ? value.length : 0) },
-                                { title: t('rbac.systemBuiltin', null, '系统内置'), dataIndex: 'is_system', width: 100, render: value => (value ? <Tag size="small" color="blue">是</Tag> : '否') },
+                                { title: t('rbac.systemBuiltin', null, '系统内置'), dataIndex: 'is_system', width: 100, render: value => (value ? <Tag size="small" color="blue">{t('rbac.yes', null, '是')}</Tag> : <Tag size="small" color="grey">{t('rbac.no', null, '否')}</Tag>) },
                                 {
                                     title: t('common.actions', null, '操作'), width: 160, render: (_, record) => (
                                         <Space>
@@ -194,8 +194,8 @@ export default function PlatformRbacPage() {
                         <DataTable
                             columns={[
                                 { title: t('rbac.username', null, '用户名'), dataIndex: 'username', render: (value, record) => <Space vertical spacing={0} align="start"><Text strong>{value}</Text><Text type="tertiary">{record.display_name || '—'}</Text></Space> },
-                                { title: t('nav.roles', null, '角色'), dataIndex: 'roles', width: 260, render: value => (Array.isArray(value) && value.length ? <Space wrap spacing={4}>{value.map(role => <Tag size="small" key={role}>{roleNames.get(role) || role}</Tag>)}</Space> : '—') },
-                                { title: t('assets.status', null, '状态'), dataIndex: 'enabled', width: 100, render: value => (value === false ? <Tag size="small" color="grey">停用</Tag> : <Tag size="small" color="green">启用</Tag>) },
+                                { title: t('nav.roles', null, '角色'), dataIndex: 'roles', width: 260, render: value => (Array.isArray(value) && value.length ? <Space wrap spacing={4}>{value.map(role => <Tag size="small" key={role}>{roleDisplayName(t, role)}</Tag>)}</Space> : '—') },
+                                { title: t('assets.status', null, '状态'), dataIndex: 'enabled', width: 100, render: value => (value === false ? <Tag size="small" color="grey">{t('rbac.statusDisabled', null, 'Disabled')}</Tag> : <Tag size="small" color="green">{t('rbac.statusEnabled', null, 'Enabled')}</Tag>) },
                                 {
                                     title: t('common.actions', null, '操作'), width: 160, render: (_, record) => (
                                         <Space>
@@ -300,7 +300,7 @@ export default function PlatformRbacPage() {
                     >
                         <Form.Input field="username" label={t('rbac.username', null, '用户名')} disabled={Boolean(userEditor.user)} rules={[{ required: true, message: t('rbac.usernameRequired', null, '请输入用户名') }]} />
                         <Form.Input field="display_name" label={t('rbac.displayName', null, '显示名称')} />
-                        <Form.Input field="password" label={userEditor.user ? t('rbac.resetPasswordLabel', null, '重置密码（留空不修改）') : t('rbac.password', null, '密码')} mode="password" rules={userEditor.user ? [] : [{ required: true, min: 8, message: '至少 8 位' }]} />
+                        <Form.Input field="password" label={userEditor.user ? t('rbac.resetPasswordLabel', null, '重置密码（留空不修改）') : t('rbac.password', null, '密码')} mode="password" rules={userEditor.user ? [] : [{ required: true, min: 8, message: t('rbac.passwordMinLength', null, '至少 8 位') }]} />
                         <Form.Select field="roles" label={t('nav.roles', null, '角色')} multiple optionList={roleOptions} />
                         <Form.Slot label={t('dashboard.enabled', null, '启用')}><Form.Switch field="enabled" /></Form.Slot>
                     </Form>

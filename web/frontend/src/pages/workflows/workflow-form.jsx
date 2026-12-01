@@ -5,7 +5,7 @@ import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { useAuth } from '../../lib/auth';
 import { Drawer, toastError, toastSuccess } from '../../components/ui';
-import { GRAPH_TEMPLATE, NODE_TYPES, errText, graphSummary } from './helpers';
+import { GRAPH_TEMPLATE, NODE_TYPES, errText, graphSummary, nodeTypeLabel } from './helpers';
 
 const { Text } = Typography;
 

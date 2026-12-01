@@ -14,7 +14,7 @@ export const LANGUAGES = [
 ];
 
 const STORAGE_KEY = 'csai_lang';
-const DEFAULT_LANG = 'zh-CN';
+const DEFAULT_LANG = 'en-US';
 const RESOURCE_PREFIX = '/static/i18n';
 const cache = new Map();
 

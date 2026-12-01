@@ -12,7 +12,7 @@ import {
 
 const { Text } = Typography;
 
-function GraphPreview({ raw }) {
+function GraphPreview({ raw, t }) {
     const summary = useMemo(() => graphSummary(raw), [raw]);
     if (summary.error) {
         return <Text type="danger" size="small">{t('workflows.graphError', null, 'graph 解析失败：')}{summary.error}</Text>;
@@ -161,7 +161,7 @@ export default function WorkflowDetailDrawer({ workflowId, visible, canWrite, ca
 
                     <div>
                         <Text strong>{t('workflows.nodeProperties', null, '节点属性')}</Text>
-                        <GraphPreview raw={workflow.graph_json} />
+                        <GraphPreview raw={workflow.graph_json} t={t} />
                     </div>
 
                     <JsonViewer value={workflow.graph_json ? safeParse(workflow.graph_json) : {}} title="graph JSON" collapsed />

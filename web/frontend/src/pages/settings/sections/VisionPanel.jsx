@@ -132,10 +132,10 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
     }
 
     const detailOptions = [
-        { value: '', label: '默认（low）' },
-        { value: 'auto', label: 'auto（自动）' },
-        { value: 'low', label: 'low（省流快速）' },
-        { value: 'high', label: 'high（高清细节）' }
+        { value: '', label: t('settingsBasic.visionDetailDefault', null, 'Default (low)') },
+        { value: 'auto', label: t('settingsBasic.visionDetailAuto', null, 'auto (auto)') },
+        { value: 'low', label: t('settingsBasic.visionDetailLow', null, 'low (data saver)') },
+        { value: 'high', label: t('settingsBasic.visionDetailHigh', null, 'high (high detail)') }
     ];
 
     const update = (field, value) => {
@@ -175,7 +175,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
             parsedNums[key] = num;
         }
         if (parsedNums.jpeg_quality > 100) {
-            throw new Error('JPEG 质量需在 1 ~ 100 之间（留空或 0 使用默认 82）');
+            throw new Error(t('settingsBasic.visionJpegQualityRange', null, 'JPEG quality must be between 1 and 100 (leave blank or 0 for default 82)'));
         }
         return {
             enabled: Boolean(form.enabled),
@@ -287,9 +287,9 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
 
     const statusTag = form.enabled
         ? (form.model.trim()
-            ? <Tag color="green" size="small">{`${t('common.enabled', null, '已启用')} · ${form.model.trim()}`}</Tag>
-            : <Tag color="amber" size="small">待填写模型</Tag>)
-        : <Tag color="grey" size="small">{t('common.disabled', null, '未启用')}</Tag>;
+            ? <Tag color="green" size="small">{`${t('common.enabled', null, 'Enabled')} · ${form.model.trim()}`}</Tag>
+            : <Tag color="amber" size="small">{t('settingsBasic.visionStatusPending', null, 'Waiting to fill model')}</Tag>)
+        : <Tag color="grey" size="small">{t('common.disabled', null, 'Disabled')}</Tag>;
 
     const listedModels = probe.key === 'list' && Array.isArray(probe.payload?.models) ? probe.payload.models : [];
 
@@ -303,7 +303,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         {dirty && <Tag color="amber" size="small">{t('settings.unsaved', null, '有未保存修改')}</Tag>}
                     </Space>
                 )}
-                description="当主对话模型不支持图片识别（如纯文本推理模型），或安全测试中需要识别本地截图、验证码图片时，开启后将挂载 analyze_image 工具，由独立视觉模型代为识图并仅向主模型返回文字摘要。"
+                description={t('settingsBasic.visionCardDesc', null, 'When the primary chat model does not support image input (e.g. pure text reasoning model), or security testing needs to identify local screenshots, captcha images, enable to mount analyze_image tool, an independent visual model will recognize images and return only text summary to the primary model.')}
                 className="settings-vision-panel"
                 extra={canWrite ? (
                     <Space wrap>
@@ -312,15 +312,15 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                                 {t('toolGuard.reset', null, '撤销修改')}
                             </Button>
                         )}
-                        <Button
-                            theme="solid"
-                            type="primary"
-                            loading={saving}
-                            disabled={!dirty || Boolean(busy)}
-                            onClick={save}
-                        >
-                            保存视觉模型
-                        </Button>
+                            <Button
+                                theme="solid"
+                                type="primary"
+                                loading={saving}
+                                disabled={!dirty || Boolean(busy)}
+                                onClick={save}
+                            >
+                                {t('settingsBasic.visionSaveButton', null, 'Save visual model')}
+                            </Button>
                     </Space>
                 ) : (
                     <Tag color="grey" size="small">{t('settingsProbe.channelReadOnly', null, '只读')}</Tag>
@@ -367,8 +367,8 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                             onChange={value => update('base_url', value)}
                             readOnly={locked}
                             placeholder={fallbackChannel.openai.base_url
-                                ? `留空复用默认通道（${fallbackChannel.openai.base_url}）`
-                                : t('settingsBasic.visionBaseUrlPlaceholder', null, '留空则复用 OpenAI Base URL')}
+                                ? t('settingsBasic.visionBaseUrlReuseChannel', { url: fallbackChannel.openai.base_url }, `Leave blank to reuse default channel: ${fallbackChannel.openai.base_url}`)
+                                : t('settingsBasic.visionBaseUrlPlaceholder', null, 'Leave blank to reuse OpenAI Base URL')}
                         />
                     </label>
                     <label className="settings-field">
@@ -387,14 +387,14 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                 {(applyPending || saveError) && (
                     <div className="settings-channel-notices">
                         {applyPending && (
-                            <Banner type="warning" bordered closeIcon={null} description={(
-                                <Space wrap>
-                                    <span>视觉模型配置已写入，但应用失败。</span>
-                                    <Button size="small" disabled={locked} onClick={retryApply}>
-                                        {t('settingsProbe.retryApply', null, '重试应用')}
-                                    </Button>
-                                </Space>
-                            )} />
+                                <Banner type="warning" bordered closeIcon={null} description={(
+                                    <Space wrap>
+                                        <span>{t('settingsProbe.visionApplyFailed', null, 'Visual model config written but apply failed.')}</span>
+                                        <Button size="small" disabled={locked} onClick={retryApply}>
+                                            {t('settingsProbe.retryApply', null, 'Retry apply')}
+                                        </Button>
+                                    </Space>
+                                )} />
                         )}
                         <ErrorBanner error={saveError} />
                     </div>

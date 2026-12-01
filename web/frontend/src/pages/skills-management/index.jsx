@@ -10,6 +10,13 @@ import { formatBytes, formatDateTime } from '../../lib/format';
 
 const { Text } = Typography;
 
+function extractEnglishDesc(desc) {
+    if (!desc) return desc;
+    const parts = desc.split('。');
+    if (parts.length > 1) return parts[parts.length - 1].trim();
+    return desc;
+}
+
 export default function SkillsManagementPage() {
     const t = useT();
     const { hasPermission } = useAuth();
@@ -64,7 +71,7 @@ export default function SkillsManagementPage() {
             title: t('skillsManage.columnSkill', null, '技能'), dataIndex: 'name', render: (value, record) => (
                 <Space vertical spacing={0} align="start">
                     <Text strong>{value || record.id}</Text>
-                    <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 420 }}>{record.description}</Text>
+                    <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 420 }}>{extractEnglishDesc(record.description)}</Text>
                 </Space>
             )
         },
@@ -182,7 +189,7 @@ function SkillDetail({ skill, onClose, canWrite }) {
                         { label: t('skillsManage.triggers', null, '触发词'), value: Array.isArray(skill.triggers) ? skill.triggers.join('、') : '—' },
                         { label: t('skillsManage.tags', null, '标签'), value: Array.isArray(skill.tags) ? skill.tags.join('、') : '—' }
                     ]} />
-                    <Text type="tertiary">{skill.description}</Text>
+                    <Text type="tertiary">{extractEnglishDesc(skill.description)}</Text>
                     <div style={{ display: 'grid', gridTemplateColumns: '220px minmax(0, 1fr)', gap: 12 }}>
                         <div style={{ border: '1px solid var(--semi-color-border)', borderRadius: 8, maxHeight: 420, overflow: 'auto' }}>
                             <List
@@ -204,7 +211,7 @@ function SkillDetail({ skill, onClose, canWrite }) {
                             </Space>
                             {activeFile
                                 ? <TextArea value={content} onChange={setContent} autosize={{ minRows: 20, maxRows: 30 }} disabled={!canWrite} />
-                                : <MarkdownView content={skill.description || '—'} />}
+                                : <MarkdownView content={extractEnglishDesc(skill.description) || '—'} />}
                             {loading && <Text type="tertiary">{t('skillsManage.reading', null, '读取中…')}</Text>}
                         </div>
                     </div>

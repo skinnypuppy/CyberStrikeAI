@@ -42,12 +42,12 @@ export default function RolesManagementPage() {
     }, [roles.data, search]);
 
     const remove = role => confirmAction({
-        title: t('roles.deleteNamed', { name: role.name }, `删除角色「${role.name}」？`),
+        title: t('roles.deleteNamed', { name: roleDisplayName(t, role.name) }, `删除角色「${roleDisplayName(t, role.name)}」？`),
         content: t('roles.deleteWarning', null, '已绑定该角色的对话将失去对应提示词与工具配置。'),
         onOk: async () => {
             try {
                 await api.del(`/roles/${encodeURIComponent(role.name)}`);
-                toastSuccess(t('agentsPage.deleteOk', null, '已删除'));
+                toastSuccess(t('rbac.roleDeleted', null, '已删除'));
                 roles.reload();
             } catch (error) {
                 toastError(error, t('roles.deleteFailed', null, '删除角色失败'));
@@ -124,7 +124,7 @@ export default function RolesManagementPage() {
                             theme="borderless"
                             type="danger"
                             icon={<IconDelete />}
-                            aria-label={t('roles.deleteAria', { name: record.name }, `删除 ${record.name}`)}
+                            aria-label={t('roles.deleteAria', { name: roleDisplayName(t, record.name) }, `删除 ${roleDisplayName(t, record.name)}`)}
                             onClick={() => remove(record)}
                         />
                     )}
