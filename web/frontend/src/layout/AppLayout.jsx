@@ -248,7 +248,7 @@ function UserMenu({ navigate }) {
             >
                 <Button theme="borderless" type="tertiary" className="cs-user-trigger" aria-label={t('auth.userMenu', null, '用户菜单')}>
                     <Avatar size="extra-small" color="blue">{(user?.display_name || user?.username || 'A').slice(0, 1).toUpperCase()}</Avatar>
-                    <span className="cs-user-name">{user?.display_name || user?.username || 'admin'}</span>
+                    <span className="cs-user-name" translate="no">{user?.display_name || user?.username || 'admin'}</span>
                 </Button>
             </Dropdown>
             <Drawer
