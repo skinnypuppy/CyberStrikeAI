@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-01 · English Translation — Final Fixes & Completion
+
+Final cleanup pass on the English translation track (`i18n/english-translation`):
+
+- **Fixed page crashes:** added missing `roleDescription` import to the platform-rbac page (caused a `ReferenceError` that crashed the whole page); passed `t` as a prop to `GraphPreview` in the workflows detail drawer (module-level component lacked access to i18n); added missing `nodeTypeLabel` import from workflows helpers (caused a build-time crash in the workflow form).
+- **Replaced remaining hardcoded frontend strings:** info-collect preset buttons, example labels, page description, empty-state hints, and project placeholder now use `t()` with translated fallback keys (e.g. `infoCollect.preset.*`, `infoCollect.example.*`); added `rbac.roleDeleted`, `rbac.userDeleted`, `rbac.assignmentDeleted`, `rbac.yes`, `rbac.no`, `rbac.passwordMinLength` across all four locale files.
+- **Corrected locale data:** `zh-CN.roleNames` values were set to English; restored Chinese values; fixed `ru-RU`/`ar-SA` builtin system-role names to proper Russian/Arabic; added `rbac.yes`/`rbac.no`.
+- **Rebuilt** the `web/static/app` frontend bundles and verified build success.
+
+### Known remaining hardcoded Chinese (backend-authored data; requires backend-side work, out of scope for this frontend pass)
+
+- MCP tool descriptions (e.g. C2 tool descriptions like “获取 C2 事件”) come from backend API responses; frontend `t()` cannot translate server-generated data.
+- System settings category names (e.g. “Agent 工作区”, “工具输出缓存”) and audit-log messages (e.g. “登录成功”) are backend-authored.
+- User-created skill/agent markdown bodies and custom role YAML descriptions are backend-authored by design.
+
 ## 2026-11-29 · English Translation (Complete)
 
 Full English localization of the web console, from the first translation work through completion:
