@@ -262,7 +262,9 @@ func (m *Manager) reconcileInstance(ctx context.Context, install database.Plugin
 	if interrupted.ID != "" {
 		_ = m.db.InterruptPluginOperation(ctx, m.owner, interrupted.ID)
 	}
-	result.Observed, result.Endpoint, result.Port = "stopped", "", 0
+	if install.Desired == "running" {
+		result.Observed, result.Endpoint, result.Port = "stopped", "", 0
+	}
 	if result.Version == "" {
 		result.Desired = "stopped"
 		if interrupted.Kind == "install" {

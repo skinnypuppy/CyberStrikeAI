@@ -49,15 +49,17 @@ func (m *Manager) webAuthorization(ctx context.Context, id, token string) bool {
 
 func (m *Manager) webTarget(ctx context.Context, id string) (webproxy.Target, error) {
 	i, err := m.db.RuntimePluginInstall(ctx, id)
-	if err != nil || i.Observed != "healthy" || i.Endpoint == "" || i.Version == "" {
+	if err != nil || i.Observed == "removed" || i.Endpoint == "" || i.Version == "" {
 		return webproxy.Target{}, webproxy.ErrUnavailable
 	}
-	spec, _, err := m.spec(ctx, id, i.Version)
-	if err != nil {
-		return webproxy.Target{}, webproxy.ErrUnavailable
+	route, entryPath, bearer := "root", "/", []string{"/api"}
+	if spec, _, err := m.spec(ctx, id, i.Version); err == nil && spec.Declaration != nil {
+		route = spec.Declaration.Web.Route
+		entryPath = spec.Declaration.Web.EntryPath
+		bearer = spec.Declaration.Access.ApplicationBearer
 	}
-	return webproxy.Target{Endpoint: i.Endpoint, Generation: i.Generation, Route: spec.Declaration.Web.Route,
-		EntryPath: spec.Declaration.Web.EntryPath, ApplicationBearer: spec.Declaration.Access.ApplicationBearer}, nil
+	return webproxy.Target{Endpoint: i.Endpoint, Generation: i.Generation, Route: route,
+		EntryPath: entryPath, ApplicationBearer: bearer}, nil
 }
 
 func (m *Manager) AvailableLLMChannels() (string, []llmgateway.ChannelOption) {

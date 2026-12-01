@@ -21,7 +21,7 @@ func Entries() []Entry {
 		{
 			ID:           "artex",
 			Title:        "ARTEX",
-			Repository:   "https://github.com/RuoJi6/ARTEX",
+			Repository:   "https://github.com/BaaRai/ARTEX",
 			Summary:      "AI autonomous penetration testing platform (Go + Next.js + PostgreSQL) with CSAI LLM gateway reuse.",
 			Availability: "plan_available",
 			Builtin:      true,
