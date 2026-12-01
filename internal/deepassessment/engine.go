@@ -509,6 +509,11 @@ func (e *Engine) run(parent context.Context, id string) {
 					if persistErr == nil && !userPausedResult && errors.Is(runErr, ErrRetryable) {
 						persistErr = runErr
 					}
+					if persistErr == nil && out.Status == "completed" {
+						if latest, getErr := e.Store.Get(id); getErr == nil {
+							_, _ = e.Store.SyncInheritedAcceptance(latest)
+						}
+					}
 					return result{kind: "worker", id: step.ID, err: persistErr}
 				})
 			}
@@ -635,6 +640,12 @@ func (e *Engine) run(parent context.Context, id string) {
 			case "decompose":
 				decomposing = false
 				if r.err != nil {
+					// Shutdown and explicit cancellation already changed the task
+					// status. Marking the task blocked would hide that and keep a
+					// resume from retrying decomposition cleanly.
+					if ctx.Err() != nil || errors.Is(r.err, context.Canceled) {
+						return
+					}
 					stop("blocked", "目标拆解失败: "+r.err.Error())
 					return
 				}

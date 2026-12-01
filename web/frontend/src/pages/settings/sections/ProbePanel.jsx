@@ -6,12 +6,13 @@ import { Banner, Button, Collapse, Input, Select, Space, Tag, Typography } from 
 import { api } from '../../../lib/http';
 import { useT } from '../../../lib/i18n';
 import { modelChannelOptions, selectedModelChannelName } from '../../../lib/model-channel';
-import { ErrorBanner, KeyValueList, SectionCard, toastSuccess } from '../../../components/ui';
+import { ErrorBanner, KeyValueList, SectionCard, confirmAction, toastSuccess } from '../../../components/ui';
 import { Hint } from './common';
 
 const { Text } = Typography;
 
 const MAIN_CHANNEL = '__main__';
+const NEW_CHANNEL = Symbol('new channel draft');
 const NO_CHANNELS = {};
 const DEFAULT_FORM_CONTEXT_WINDOW = 1048576;
 const PROVIDERS = [
@@ -214,15 +215,19 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const channelIds = Object.keys(channels);
     const defaultId = config.ai?.default_channel;
     const [selectedId, setSelectedId] = useState('');
+    const [newChannelId, setNewChannelId] = useState(null);
+    const creating = newChannelId !== null;
     const channelId = [selectedId, defaultId].find(id => Object.hasOwn(channels, id)) || channelIds[0] || MAIN_CHANNEL;
     const legacy = channelId === MAIN_CHANNEL;
-    const baseline = channelValues((legacy ? config.openai : channels[channelId]) || {});
+    const savedChannel = legacy ? config.openai : channels[channelId];
+    const baseline = channelValues(creating ? {} : (savedChannel || {}));
+    const draftKey = creating ? NEW_CHANNEL : legacy ? (defaultId || 'default') : channelId;
     const [drafts, setDrafts] = useState({});
-    const draft = drafts[channelId] || {};
+    const draft = drafts[draftKey] || {};
     const form = { ...baseline, ...draft };
     const [listedDefaults, setListedDefaults] = useState(null);
     const listedModel = listedDefaults && Object.hasOwn(listedDefaults, form.model) ? listedDefaults[form.model] : undefined;
-    const sameModelEndpoint = ['model', 'base_url', 'provider'].every(field => form[field] === baseline[field]);
+    const sameModelEndpoint = !creating && ['model', 'base_url', 'provider'].every(field => form[field] === baseline[field]);
     const imageMode = draft.image_input ?? (sameModelEndpoint ? baseline.image_input : '');
     const imageDefault = sameModelEndpoint ? config.image_input_defaults?.[legacy ? '' : channelId] : listedModel?.image_input;
     const imageEnabled = imageMode === 'enabled' || (imageMode !== 'disabled' && imageDefault === true);
@@ -244,7 +249,9 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState(null);
     const [applyPending, setApplyPending] = useState(false);
-    const locked = !canWrite || saving || busy === 'list';
+    const locked = !canWrite || saving || busy === 'list' || busy === 'delete';
+    const deleteHint = channelIds.length <= 1 || legacy ? t('settingsProbe.keepOneChannel')
+        : channelId === defaultId ? t('settingsProbe.changeDefaultFirst') : '';
     const channelOptions = legacy
         ? [{ value: MAIN_CHANNEL, label: t('settingsProbe.mainChannel', null, '主模型通道') }]
         : modelChannelOptions(Object.entries(channels));
@@ -256,7 +263,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const clearDraft = () => {
         setDrafts(current => {
             const next = { ...current };
-            delete next[channelId];
+            delete next[draftKey];
             return next;
         });
     };
@@ -267,18 +274,27 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             setState(EMPTY_PROBE);
         }
         setDrafts(current => {
-            const next = { ...current[channelId] };
+            const next = { ...current[draftKey] };
             const modelFields = ['model', 'base_url', 'provider'];
             if (modelFields.includes(key) && value !== form[key]) delete next.image_input;
             const baselineValue = key === 'image_input' && !sameModelEndpoint ? '' : baseline[key];
             if (value === String(baselineValue)) delete next[key];
             else next[key] = value;
-            return { ...current, [channelId]: next };
+            return { ...current, [draftKey]: next };
         });
     };
     const selectChannel = id => {
         setListedDefaults(null);
         setSelectedId(id);
+        setState(EMPTY_PROBE);
+        if (!applyPending) setSaveError(null);
+    };
+
+    const startCreating = () => {
+        let n = 1;
+        while (Object.hasOwn(channels, 'channel-' + n)) n++;
+        setNewChannelId('channel-' + n);
+        setListedDefaults(null);
         setState(EMPTY_PROBE);
         if (!applyPending) setSaveError(null);
     };
@@ -304,6 +320,21 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const save = async (makeDefault = false) => {
         if (locked || busy || (!dirty && !makeDefault)) return;
         setSaveError(null);
+        const targetId = creating ? newChannelId.trim() : legacy ? '' : channelId;
+        if (creating) {
+            if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(targetId)) {
+                setSaveError(new Error(t('settingsProbe.invalidChannelId')));
+                return;
+            }
+            if (Object.hasOwn(channels, targetId)) {
+                setSaveError(new Error(t('settingsProbe.duplicateChannelId')));
+                return;
+            }
+            if (!form.model.trim()) {
+                setSaveError(new Error(t('settingsProbe.modelRequired')));
+                return;
+            }
+        }
         const invalidLimit = TOKEN_LIMITS.find(([key]) => !/^\d*$/.test(String(form[key]).trim())
             || !Number.isSafeInteger(Number(form[key])));
         if (invalidLimit) {
@@ -322,12 +353,19 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
 
         setSaving(true);
         try {
-            await api.put('/config', { ai_channel: { channel_id: legacy ? '' : channelId, make_default: makeDefault, ...changes } });
-            clearDraft();
+            await api.put('/config', { ai_channel: {
+                channel_id: targetId, make_default: makeDefault,
+                ...(creating ? { create: true, provider: form.provider } : {}), ...changes
+            } });
             await apply(makeDefault
                 ? t('settingsBasic.aiChannelDefaultSaved', null, '已设为默认通道')
                 : t('settingsBasic.aiChannelSaved', null, '通道已保存'));
             await reloadConfig({ silent: true });
+            clearDraft();
+            if (creating) {
+                setSelectedId(targetId);
+                setNewChannelId(null);
+            }
         } catch (error) {
             setSaveError(error);
         } finally {
@@ -346,6 +384,33 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
         }
     };
 
+    const requestDelete = () => {
+        if (creating || locked || busy || deleteHint) return;
+        const name = savedChannel.name?.trim();
+        const label = name && name !== channelId ? `${name} · ID ${channelId}` : channelId;
+        confirmAction({
+            title: t('settingsProbe.deleteChannel'),
+            content: t('settingsBasic.aiChannelDeleteConfirm', { name: label }),
+            okText: t('common.delete'),
+            cancelText: t('common.cancel'),
+            onOk: async () => {
+                setBusy('delete');
+                setSaveError(null);
+                try {
+                    await api.put('/config', { ai_channel: { channel_id: channelId, delete: true } });
+                    clearDraft();
+                    selectChannel('');
+                    await apply(t('settingsBasic.aiChannelDeleted'));
+                    await reloadConfig({ silent: true, force: true });
+                } catch (error) {
+                    setSaveError(error);
+                } finally {
+                    setBusy('');
+                }
+            }
+        });
+    };
+
     const run = async (key, path, body) => {
         if (locked || busy) return;
         setBusy(key);
@@ -360,14 +425,14 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                 && !payload.context_runtime_unknown && !(useDefaultWindow && matchesServerDefault && detectedWindow === defaultWindow)) {
                 const value = String(detectedWindow);
                 setDrafts(current => {
-                    const next = { ...current[channelId] };
+                    const next = { ...current[draftKey] };
                     // The response may arrive after the user has changed the model or window.
                     if (['provider', 'base_url', 'api_key', 'model', 'context_window'].some(field => next[field] !== draft[field])) {
                         return current;
                     }
                     if (value === baseline.context_window) delete next.context_window;
                     else next.context_window = value;
-                    return { ...current, [channelId]: next };
+                    return { ...current, [draftKey]: next };
                 });
             }
             setState({ key, payload, error: null });
@@ -378,10 +443,13 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
         }
     };
 
+    const probeChannel = {
+        channel_id: creating || legacy ? undefined : channelId,
+        credential_scope: creating ? 'new_channel' : legacy ? 'openai' : undefined
+    };
     const probeBody = () => ({
         provider: form.provider,
-        channel_id: legacy ? undefined : channelId,
-        credential_scope: legacy ? 'openai' : undefined,
+        ...probeChannel,
         base_url: form.base_url,
         api_key: form.api_key,
         model: form.model,
@@ -526,15 +594,31 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             className="settings-channel-panel"
             extra={canWrite ? (
                 <Space wrap>
-                    {dirty && (
+                    {creating ? (
+                        <Button disabled={saving || !!busy} onClick={() => { discardDraft(); setNewChannelId(null); }}>
+                            {t('common.cancel', null, '取消')}
+                        </Button>
+                    ) : (
+                        <Button disabled={saving || !!busy} onClick={startCreating}>
+                            {t('settingsProbe.newChannel')}
+                        </Button>
+                    )}
+                    {dirty && !creating && (
                         <Button disabled={saving || !!busy} onClick={discardDraft}>
                             {t('toolGuard.reset', null, '撤销修改')}
                         </Button>
                     )}
-                    {!legacy && channelId !== defaultId && (
+                    {!creating && !legacy && channelId !== defaultId && (
                         <Button disabled={saving || !!busy} onClick={() => save(true)}>
                             {t('settingsBasic.aiChannelSetDefault', null, '设为默认')}
                         </Button>
+                    )}
+                    {!creating && (
+                        <span title={deleteHint || undefined}>
+                            <Button type="danger" disabled={Boolean(deleteHint) || saving || !!busy} onClick={requestDelete}>
+                                {t('settingsProbe.deleteChannel')}
+                            </Button>
+                        </span>
                     )}
                     <Button theme="solid" type="primary" loading={saving} disabled={!dirty || !!busy} onClick={() => save()}>
                         {t('settingsProbe.saveChannel', null, '保存通道')}
@@ -545,18 +629,25 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             )}
         >
             <div className="settings-probe-form">
-                <div className="settings-field">
-                    <Text id={channelLabelId} type="tertiary" size="small">{t('settings.checkChannel', null, '通道')}</Text>
-                    <Select
-                        value={channelId}
-                        onChange={selectChannel}
-                        optionList={channelOptions}
-                        renderSelectedItem={selectedModelChannelName}
-                        aria-labelledby={channelLabelId}
-                        disabled={saving || !!busy}
-                        style={{ width: '100%' }}
-                    />
-                </div>
+                {creating ? (
+                    <label className="settings-field">
+                        <Text type="tertiary" size="small">{t('settingsProbe.channelId')}</Text>
+                        <Input autoFocus value={newChannelId} onChange={setNewChannelId} readOnly={locked} />
+                    </label>
+                ) : (
+                    <div className="settings-field">
+                        <Text id={channelLabelId} type="tertiary" size="small">{t('settings.checkChannel', null, '通道')}</Text>
+                        <Select
+                            value={channelId}
+                            onChange={selectChannel}
+                            optionList={channelOptions}
+                            renderSelectedItem={selectedModelChannelName}
+                            aria-labelledby={channelLabelId}
+                            disabled={saving || !!busy}
+                            style={{ width: '100%' }}
+                        />
+                    </div>
+                )}
                 <label className="settings-field">
                     <Text type="tertiary" size="small">{t('settingsBasic.apiProvider', null, 'API 提供商')}</Text>
                     <Select
@@ -582,7 +673,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                 </label>
                 <label className="settings-field">
                     <Text type="tertiary" size="small">{t('settingsBasic.aiChannelName', null, '通道名称')}</Text>
-                    <Input value={form.name} onChange={value => update('name', value)} readOnly={locked} placeholder={legacy ? '' : channelId} />
+                    <Input value={form.name} onChange={value => update('name', value)} readOnly={locked} placeholder={creating ? newChannelId : legacy ? '' : channelId} />
                 </label>
                 <label className="settings-field">
                     <Text type="tertiary" size="small">{t('settingsBasic.apiKey', null, 'API 密钥')}</Text>
@@ -649,7 +740,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                     {applyPending && (
                         <Banner type="warning" bordered closeIcon={null} description={(
                             <Space wrap>
-                                {t('settingsProbe.savedApplyFailed', null, '通道已写入配置，应用失败。')}
+                                {t('settingsProbe.savedApplyFailed', null, '通道配置修改已保存，应用失败。')}
                                 <Button size="small" disabled={locked || !!busy} onClick={retryApply}>
                                     {t('settingsProbe.retryApply', null, '重试应用')}
                                 </Button>
@@ -681,8 +772,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                     onClick={() => run('list', '/config/list-models', {
                         context_profile: form.context_profile,
                         provider: form.provider,
-                        channel_id: legacy ? undefined : channelId,
-                        credential_scope: legacy ? 'openai' : undefined,
+                        ...probeChannel,
                         base_url: form.base_url,
                         api_key: form.api_key
                     })}

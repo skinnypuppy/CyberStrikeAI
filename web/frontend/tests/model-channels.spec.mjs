@@ -16,6 +16,129 @@ function modelConfig() {
 test.describe('model channel editing', () => {
     test.use({ appPermissions: [...UI_PERMISSIONS, 'config:write'] });
 
+    test('confirms the exact channel before deleting it and returns to the default', async ({ page, mockApi }) => {
+        const config = modelConfig();
+        const id = 'qwen-max';
+        config.ai.channels.primary.name = '同名模型';
+        config.ai.channels[id].name = '同名模型';
+        mockApi.respond('GET', '/api/config', () => ({ json: config }));
+        await page.goto('/static/app/#/settings?section=models');
+        const panel = (await ready(page)).locator('.settings-channel-panel');
+        const remove = panel.getByRole('button', { name: '删除通道', exact: true });
+        const channel = panel.getByRole('combobox', { name: '通道', exact: true });
+        const model = panel.locator('.settings-probe-form').getByLabel('模型', { exact: true });
+        const dialog = page.getByRole('dialog');
+        const confirm = dialog.getByRole('button', { name: '删除', exact: true });
+
+        await expect(remove).toBeDisabled();
+        await channel.click();
+        await page.getByRole('option', { name: '同名模型 · ID qwen-max' }).click();
+        await expect(model).toHaveValue('deepseek-flash');
+        await model.fill('unsaved-model');
+        await expect(panel.getByRole('button', { name: '保存通道' })).toBeEnabled();
+        await remove.click();
+        await expect(dialog.getByText('确定删除 AI 通道「同名模型 · ID qwen-max」吗？')).toBeVisible();
+        await dialog.getByRole('button', { name: '取消' }).click();
+        await expect(model).toHaveValue('unsaved-model');
+        expect(mockApi.writes()).toEqual([]);
+
+        mockApi.fail('PUT', '/api/config', '写入配置失败');
+        await remove.click();
+        await confirm.click();
+        await expect(panel.getByText('写入配置失败', { exact: true })).toBeVisible();
+        await expect(model).toHaveValue('unsaved-model');
+        expect(mockApi.calls('POST', '/api/config/apply')).toHaveLength(0);
+
+        mockApi.respond('PUT', '/api/config', ({ body }) => {
+            delete config.ai.channels[body.ai_channel.channel_id];
+            return { json: {} };
+        });
+        mockApi.fail('POST', '/api/config/apply', '应用失败');
+        await remove.click();
+        await confirm.click();
+        await expect(model).toHaveValue('primary-model');
+        await expect(remove).toBeDisabled();
+        expect(mockApi.calls('PUT', '/api/config').map(call => call.body)).toEqual([
+            { ai_channel: { channel_id: id, delete: true } },
+            { ai_channel: { channel_id: id, delete: true } }
+        ]);
+        mockApi.respond('POST', '/api/config/apply', { json: {} });
+        await panel.getByRole('button', { name: '重试应用' }).click();
+        await expect(panel.getByRole('button', { name: '重试应用' })).toHaveCount(0);
+        expect(mockApi.calls('PUT', '/api/config')).toHaveLength(2);
+        await page.reload();
+        await expect(remove).toBeDisabled();
+        await channel.click();
+        await expect(page.getByRole('option')).toHaveCount(1);
+    });
+
+    test('creates and selects a separate channel while preserving the original draft and default', async ({ page, mockApi }) => {
+        const config = modelConfig();
+        mockApi.respond('GET', '/api/config', () => ({ json: config }));
+        mockApi.respond('PUT', '/api/config', ({ body }) => {
+            const { create, channel_id, make_default, ...channel } = body.ai_channel;
+            config.ai.channels[channel_id] = channel;
+            return { json: {} };
+        });
+        mockApi.respond('POST', '/api/config/apply', { json: {} });
+        mockApi.respond('POST', '/api/config/test-openai', { json: { success: true, model: 'new-model' } });
+        await page.goto('/static/app/#/settings?section=models');
+        const panel = (await ready(page)).locator('.settings-channel-panel');
+        const form = panel.locator('.settings-probe-form');
+        const model = form.getByLabel('模型', { exact: true });
+        const id = form.getByLabel('通道 ID', { exact: true });
+        const name = form.getByLabel('通道名称', { exact: true });
+        const key = form.getByLabel('API 密钥', { exact: true });
+        const channel = form.getByRole('combobox', { name: '通道', exact: true });
+        const create = panel.getByRole('button', { name: '新建通道' });
+        const save = panel.getByRole('button', { name: '保存通道' });
+
+        await model.fill('original-draft');
+        await create.click();
+        await expect(panel.getByRole('button', { name: '删除通道' })).toHaveCount(0);
+        await expect(model).toHaveValue('');
+        await expect(key).toHaveValue('');
+        await name.fill('discard this');
+        await panel.getByRole('button', { name: '取消', exact: true }).click();
+        await expect(model).toHaveValue('original-draft');
+        expect(mockApi.writes()).toEqual([]);
+
+        await create.click();
+        await expect(name).toHaveValue('');
+        await expect(id).toHaveValue('channel-1');
+        await name.fill('备用通道');
+        await id.fill('primary');
+        await save.click();
+        await expect(panel.getByText('这个通道 ID 已被使用，请换一个')).toBeVisible();
+        await id.fill('backup');
+        await save.click();
+        await expect(panel.getByText('请填写模型名称')).toBeVisible();
+        expect(mockApi.writes()).toEqual([]);
+        await model.fill('new-model');
+        await form.getByLabel('API 地址').fill('https://backup.example.test/v1');
+        await key.fill('fixture-new');
+        await panel.getByRole('button', { name: '测试连接', exact: true }).click();
+        await expect(panel.getByText('连接成功', { exact: true })).toBeVisible();
+        const probe = mockApi.calls('POST', '/api/config/test-openai')[0].body;
+        expect(probe).toMatchObject({ api_key: 'fixture-new', model: 'new-model', credential_scope: 'new_channel' });
+        expect(probe.channel_id).toBeUndefined();
+        await save.click();
+        await expect(channel).toHaveText('备用通道');
+        await expect(model).toHaveValue('new-model');
+        expect(mockApi.calls('PUT', '/api/config')[0].body.ai_channel).toMatchObject({
+            create: true, channel_id: 'backup', make_default: false, name: '备用通道', provider: 'openai_compatible'
+        });
+        expect(mockApi.calls('POST', '/api/config/apply')).toHaveLength(1);
+        await channel.click();
+        await page.getByRole('option', { name: 'primary' }).click();
+        await expect(model).toHaveValue('original-draft');
+        await page.reload();
+        await expect(model).toHaveValue('primary-model');
+        await channel.click();
+        await page.getByRole('option', { name: '备用通道' }).click();
+        await expect(model).toHaveValue('new-model');
+    });
+
     test('selects a fetched model beyond the first 120 and saves it on the active channel', async ({ page, mockApi }) => {
         const config = modelConfig();
         config.ai.default_channel = 'qwen-max';
@@ -288,6 +411,8 @@ test('model configuration remains readable with view permission', async ({ page,
     await expect(model).toHaveValue('primary-model');
     await expect(model).not.toBeEditable();
     await expect(panel.getByRole('button', { name: '保存通道' })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: '新建通道' })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: '删除通道' })).toHaveCount(0);
     expect(mockApi.writes()).toEqual([]);
 });
 

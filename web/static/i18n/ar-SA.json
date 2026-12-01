@@ -3535,7 +3535,7 @@
     "aiChannelLimitsSection": "الحدود",
     "aiChannelLimitsHint": "تتحكّم حدود الرموز (Tokens) في نافذة السياق ومخرجات الاستجابة الواحدة.",
     "aiChannelUntitled": "قناة جديدة",
-    "aiChannelDeleteConfirm": "هل تريد حذف قناة الذكاء الاصطناعي \"{name}\"؟",
+    "aiChannelDeleteConfirm": "هل تريد حذف قناة الذكاء الاصطناعي \"{{name}}\"؟",
     "aiChannelSaved": "تم حفظ القناة",
     "aiChannelDefaultSaved": "تم حفظ القناة الافتراضية",
     "aiChannelCount": "تم حفظ {count} قناة",
@@ -5604,7 +5604,12 @@
     "surfaceKindCredential": "بيانات الاعتماد",
     "surfaceKindOther": "أدلة أخرى",
     "intents": "النيات",
-    "reportTab": "التقرير"
+    "reportTab": "التقرير",
+    "autoLink": "ربط الأدلة تلقائيًا",
+    "sourceLink": "مصدر الرابط",
+    "sourceAgent": "تم ربطه تلقائيًا بواسطة الوكيل",
+    "sourceManual": "مقفول للمراجعة اليدوية",
+    "sourceNone": "غير مرتبط"
   },
   "vulnerabilityRetest": {
     "startFailed": "لم يُرسَل إعادة الاختبار. مُوجّهه محفوظ في الفرع؛ عُد إليه للمتابعة.",
@@ -5621,6 +5626,14 @@
     "branchCreated": "تم إنشاء فرع إعادة الاختبار. تابع التحقّق في ذلك الفرع."
   },
   "settingsProbe": {
+    "deleteChannel": "حذف القناة",
+    "keepOneChannel": "يجب الاحتفاظ بقناة نموذج واحدة على الأقل.",
+    "changeDefaultFirst": "عيّن قناة أخرى كقناة افتراضية قبل حذف هذه القناة.",
+    "newChannel": "إنشاء قناة",
+    "channelId": "معرّف القناة",
+    "invalidChannelId": "استخدم أحرفًا لاتينية صغيرة وأرقامًا، مع شرطة واحدة للفصل بين الأجزاء.",
+    "duplicateChannelId": "معرّف القناة مستخدم بالفعل. اختر معرّفًا آخر.",
+    "modelRequired": "أدخل اسم النموذج.",
     "auditModelTitle": "نموذج التدقيق",
     "auditInherit": "يرث النموذج الأساسي",
     "imageInputSupported": "يدعم الصور",

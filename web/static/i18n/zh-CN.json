@@ -3685,6 +3685,14 @@
     "cleanupDuration": "清理耗时"
   },
   "settingsProbe": {
+    "deleteChannel": "删除通道",
+    "keepOneChannel": "至少需要保留一个模型通道",
+    "changeDefaultFirst": "请先将其他通道设为默认，再删除此通道",
+    "newChannel": "新建通道",
+    "channelId": "通道 ID",
+    "invalidChannelId": "通道 ID 仅支持小写字母、数字和分隔用的单个连字符",
+    "duplicateChannelId": "这个通道 ID 已被使用，请换一个",
+    "modelRequired": "请填写模型名称",
     "auditModelTitle": "审计模型",
     "auditInherit": "继承主模型",
     "imageInputSupported": "支持图片",
@@ -3707,7 +3715,7 @@
     "saveChannel": "保存通道",
     "channelReadOnly": "只读",
     "invalidLimit": "{{field}}请输入非负整数",
-    "savedApplyFailed": "通道已写入配置，应用失败。",
+    "savedApplyFailed": "通道配置修改已保存，应用失败。",
     "retryApply": "重试应用",
     "result": "测试结果",
     "latency": "响应耗时",
@@ -3844,7 +3852,7 @@
     "aiChannelLimitsSection": "额度设置",
     "aiChannelLimitsHint": "Token 上限控制上下文窗口和单次输出。",
     "aiChannelUntitled": "新通道",
-    "aiChannelDeleteConfirm": "确定删除 AI 通道「{name}」吗？",
+    "aiChannelDeleteConfirm": "确定删除 AI 通道「{{name}}」吗？",
     "aiChannelSaved": "通道已保存",
     "aiChannelDefaultSaved": "已设为默认通道",
     "aiChannelCount": "已保存 {count} 个通道",
@@ -6774,7 +6782,12 @@
     "surfaceKindCredential": "账号凭据",
     "surfaceKindOther": "其他线索",
     "intents": "意图",
-    "reportTab": "报告"
+    "reportTab": "报告",
+    "autoLink": "自动关联证据",
+    "sourceLink": "关联来源",
+    "sourceAgent": "Agent 自动关联",
+    "sourceManual": "人工审阅锁定",
+    "sourceNone": "未关联"
   },
   "assessmentFindingLinks": {
     "source": "来源深度测评",

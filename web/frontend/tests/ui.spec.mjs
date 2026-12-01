@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import {
     test, expect, visit, ready, screenshot, label, conversationListFixture,
-    READ_PERMISSIONS, UI_PERMISSIONS, PROJECT, FACT, VULNERABILITY, ASSESSMENT,
+    READ_PERMISSIONS, UI_PERMISSIONS, PROJECT, FACT, VULNERABILITY, ASSESSMENT, EMPTY_COVERAGE,
     CONVERSATION, STREAM_REPLY, APP_VERSION
 } from './fixtures.mjs';
 
@@ -14,6 +14,7 @@ const PAGE_READS = {
     dashboard: ['/api/vulnerabilities/stats', '/api/monitor/stats', '/api/usage/tokens', '/api/projects/dashboard-summary'],
     chat: ['/api/conversations', '/api/projects', '/api/roles'],
     'deep-assessments': ['/api/deep-assessments', `/api/deep-assessments/${ASSESSMENT.id}`],
+    'plugin-hub': ['/api/plugins/installs', '/api/plugins/catalog', '/api/plugins/llm/channels'],
     hitl: ['/api/hitl/pending'],
     'tool-guard': ['/api/tool-guard'],
     projects: ['/api/projects', `/api/projects/${PROJECT.id}`, `/api/projects/${PROJECT.id}/facts`],
@@ -654,7 +655,12 @@ for (const width of [1440, 390]) {
             await expect(composer.locator('.chat-composer-effort')).toHaveText(label('chat.reasoningEffortLabels.high'));
             await expect(popover).toBeInViewport({ ratio: 1 });
             const bounds = await popover.boundingBox();
-            expect(bounds.height).toBeLessThanOrEqual(110);
+            const vision = popover.locator('.chat-vision-entry');
+            await expect(vision.getByRole('button', { name: '配置视觉模型' })).toBeInViewport({ ratio: 1 });
+            // The original 110px budget covers the reasoning controls. The vision shortcut gets one extra row.
+            const visionHeight = await vision.evaluate(el => el.offsetHeight + parseFloat(getComputedStyle(el).marginTop));
+            expect(visionHeight).toBeLessThanOrEqual(40);
+            expect(await popover.evaluate(el => el.offsetHeight) - visionHeight).toBeLessThanOrEqual(110);
             expect(bounds.width).toBeLessThanOrEqual(234);
             expect(bounds.x).toBeGreaterThanOrEqual(0);
             expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
@@ -1186,6 +1192,7 @@ test('deep assessment: auto-generated names do not repeat the objective in the h
         const name = objective.length > 80 ? `${objective.slice(0, 80)}…` : objective;
         mockApi.respond('GET', path, { json: { task: { ...ASSESSMENT, id, name, objective } } });
         mockApi.respond('GET', `${path}/events`, { json: { events: [] } });
+        mockApi.respond('GET', `${path}/coverage`, { json: EMPTY_COVERAGE });
         await page.goto(`/static/app/#/deep-assessments?id=${id}`);
         const main = await ready(page);
         await expect(main.locator('.cs-page-title')).toHaveText(name);
@@ -1204,6 +1211,7 @@ test('deep assessment: graph label color follows the theme with the graph open',
     } });
     await page.goto(`/static/app/#/deep-assessments?id=${ASSESSMENT.id}&tab=graph`);
     const main = await ready(page);
+    await main.getByRole('radiogroup', {name: '图谱视图'}).getByText('主链路', {exact: true}).click();
     const nodeLabel = main.getByRole('group', { name: '探索图' }).getByRole('button', { name: title });
     await expect(nodeLabel).toHaveCSS('color', 'rgb(25, 36, 56)');
     const reads = mockApi.calls('GET', `${path}/graph`).length;
@@ -1251,6 +1259,7 @@ test('deep assessment: dense graph keeps labels readable and locates a cross-pag
     await page.addInitScript(() => localStorage.setItem('cyberstrike-theme', 'dark'));
     await page.goto(`/static/app/#/deep-assessments?id=${ASSESSMENT.id}&tab=graph`);
     const main = await ready(page);
+    await main.getByRole('radiogroup', {name: '图谱视图'}).getByText('主链路', {exact: true}).click();
     const graph = main.getByRole('group', { name: '探索图' });
     const labels = graph.getByRole('button');
     await expect(graph.getByRole('button', { name: goal.title, exact: true })).toBeVisible();
@@ -1361,6 +1370,7 @@ test('deep assessment: graph polls saved progress without moving the selection o
     mockApi.respond('GET', `${path}/graph/node`, { json: { node } });
     await page.goto(`/static/app/#/deep-assessments?id=${ASSESSMENT.id}&tab=graph`);
     const main = await ready(page);
+    await main.getByRole('radiogroup', {name: '图谱视图'}).getByText('主链路', {exact: true}).click();
     const graph = main.getByRole('group', { name: '探索图' });
     const brief = main.locator('.assessment-graph-brief');
     await brief.locator('summary').click();
@@ -1425,6 +1435,7 @@ test('deep assessment: graph switches views and resets pagination on a narrow sc
     } });
     await page.goto(`/static/app/#/deep-assessments?id=${ASSESSMENT.id}&tab=graph`);
     const main = await ready(page);
+    await main.getByRole('radiogroup', {name: '图谱视图'}).getByText('主链路', {exact: true}).click();
     const filter = main.getByRole('radiogroup', { name: '图谱视图' });
     const summary = filter.getByRole('radio', { name: '主链路' });
     const full = filter.getByRole('radio', { name: '执行记录' });
@@ -1801,11 +1812,20 @@ test('project: list height follows the active detail tab', async ({ page, mockAp
     mockApi.respond('GET', `/api/projects/${PROJECT.id}/conversations`, { json: { conversations: [] } });
     const main = await visit(page, 'projects');
     for (const name of [label('projects.tabSettings', '设置'), label('projects.tabConversations', '关联对话'), label('projects.tabFacts', '事实黑板')]) {
-        await main.getByRole('tab', { name, exact: true }).click();
+        const tab = main.getByRole('tab', { name, exact: true });
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
         await ready(page);
-        const listBox = await main.locator('.project-list-card').boundingBox();
-        const detailBottom = await main.locator('.project-detail .cs-section-card').last().boundingBox();
-        expect(Math.abs(listBox.y + listBox.height - detailBottom.y - detailBottom.height)).toBeLessThanOrEqual(1);
+        if (name === label('projects.tabFacts', '事实黑板')) {
+            await expect(main.getByRole('button', { name: FACT.summary, exact: true })).toBeVisible();
+        }
+        // Tab content can finish loading between separate boundingBox calls.
+        const difference = await main.evaluate(el => {
+            const list = el.querySelector('.project-list-card');
+            const detail = [...el.querySelectorAll('.project-detail .cs-section-card')].at(-1);
+            return Math.abs(list.getBoundingClientRect().bottom - detail.getBoundingClientRect().bottom);
+        });
+        expect(difference).toBeLessThanOrEqual(1);
     }
     expect(mockApi.writes()).toEqual([]);
 });
