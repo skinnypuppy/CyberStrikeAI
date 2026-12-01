@@ -330,7 +330,7 @@ export default function PluginHubPage() {
             title: t('common.actions', null, '操作'),
             width: 300,
             render: (_, record) => {
-                const isRunning = record.observed_state === 'healthy';
+                const isRunning = record.observed_state === 'healthy' || record.observed_state === 'running';
                 const isBusy = busyInstallId === record.id || ['installing', 'starting', 'stopping'].includes(record.observed_state);
                 return (
                     <Space spacing={4} wrap>

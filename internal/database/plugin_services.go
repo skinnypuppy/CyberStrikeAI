@@ -43,7 +43,7 @@ func (db *DB) PluginWebOrigins(ctx context.Context) ([]PluginWebOrigin, error) {
 
 func (db *DB) SavePluginWebOrigin(ctx context.Context, origin PluginWebOrigin) error {
 	result, err := db.ExecContext(ctx, `INSERT INTO plugin_web_origins(install_id,mode,listener_port,hostname,created_at)
-		SELECT id,?,?,?,? FROM plugin_installs WHERE id=? AND observed_state='healthy'`,
+		SELECT id,?,?,?,? FROM plugin_installs WHERE id=? AND observed_state IN ('healthy','running')`,
 		origin.Mode, origin.Port, origin.Hostname, time.Now().UTC(), origin.InstallID)
 	return changedExactlyOne(result, err, ErrPluginOperationConflict)
 }
