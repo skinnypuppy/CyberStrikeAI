@@ -147,7 +147,7 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
                     )))}
                 </Space>
                 <Checkbox checked={edit.needs_review} disabled={saving}
-                    onChange={event => onEdit('needs_review', event.target.checked)}>标记待人工复核</Checkbox>
+                    onChange={event => onEdit('needs_review', event.target.checked)}>{t('deepAssessments.markedNeedsReview', null, '标记待人工复核')}</Checkbox>
                 <TextArea aria-label={t('vulnerabilityPage.detailRetestNotes', null, '复核说明')} placeholder={t('vulnerabilityPage.detailRetestNotes', null, '复核说明')} value={edit.review_note} disabled={saving}
                     onChange={value => onEdit('review_note', value)} />
                 <ErrorBanner error={saveError} />
@@ -270,7 +270,7 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
             render: (value, record) => (
                 <div className="assessment-list-name">
                     <Text ellipsis={{ showTooltip: true }}>{value || '—'}</Text>
-                    {record.review_note ? <Text type="tertiary" size="small" className="assessment-ellipsis">复核说明：{truncateText(record.review_note, 80)}</Text> : null}
+                    {record.review_note ? <Text type="tertiary" size="small" className="assessment-ellipsis">{t('deepAssessments.reviewNote', null, '复核说明')}：{truncateText(record.review_note, 80)}</Text> : null}
                 </div>
             )
         },

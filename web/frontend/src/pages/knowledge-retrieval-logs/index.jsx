@@ -44,7 +44,7 @@ export default function KnowledgeRetrievalLogsPage() {
         },
         { title: t('krl.columnRiskType', null, '风险类型'), dataIndex: 'riskType', width: 140, render: value => (value ? <Tag size="small">{value}</Tag> : '—') },
         {
-            title: '命中知识项', dataIndex: 'retrievedItems', width: 120,
+            title: t('krl.columnHits', null, '命中知识项'), dataIndex: 'retrievedItems', width: 120,
             render: value => <Text type="tertiary">{t('krl.hitsCount', { count: Array.isArray(value) ? value.length : 0 }, `${Array.isArray(value) ? value.length : 0} 条`)}</Text>
         },
         { title: t('hitl.conversationLabel', null, '会话'), dataIndex: 'conversationId', width: 200, render: value => <Text type="tertiary" ellipsis={{ showTooltip: true }}>{value || '—'}</Text> },

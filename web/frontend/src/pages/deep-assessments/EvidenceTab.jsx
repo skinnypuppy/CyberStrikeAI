@@ -318,7 +318,7 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                 <DataTable
                                     columns={[
                                         { title: t('deepAssessments.earlierRuns', null, '较早测评'), dataIndex: 'name', render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.task_id}</Text> },
-                                        { title: '状态', dataIndex: 'state', width: 110, render: value => statusText(t, value) },
+                                        { title: t('deepAssessments.status', null, '状态'), dataIndex: 'state', width: 110, render: value => statusText(t, value) },
                                         { title: t('deepAssessments.observedFacts', null, '有效观察'), dataIndex: 'observed_facts', width: 100 },
                                         { title: t('deepAssessments.observedEndpoints', null, '证据端点'), dataIndex: 'observed_endpoints', width: 100 },
                                         { title: t('deepAssessments.newObservations', null, '新增观察'), dataIndex: 'new_observations', width: 100 },
@@ -373,7 +373,7 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                         { title: t('deepAssessments.methodColumn', null, '方法'), dataIndex: 'method', width: 90 },
                                         { title: t('skillsManage.pathLabel', null, '路径'), dataIndex: 'path', render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
                                         { title: t('deepAssessments.name', null, '名称'), dataIndex: 'title', width: 220, render: value => value || '—' },
-                                        { title: '证据状态', dataIndex: 'status', width: 120, render: value => <Tag size="small">{stateText(t, value)}</Tag> }
+                                        { title: t('deepAssessments.evidenceStatus', null, '证据状态'), dataIndex: 'status', width: 120, render: value => <Tag size="small">{stateText(t, value)}</Tag> }
                                     ]}
                                     dataSource={endpoints.endpoints || []}
                                     rowKey="id"

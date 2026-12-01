@@ -125,7 +125,7 @@ export default function FactsTab({ id, reloadToken }) {
                         <KeyValueList
                             columns={2}
                             items={[
-                                { label: '置信度', value: <Tag color={CONFIDENCE_COLOR[selected.confidence] || 'grey'}>{confidenceText(t, selected.confidence)}</Tag> },
+                                { label: t('deepAssessments.confidenceColumn', null, '置信度'), value: <Tag color={CONFIDENCE_COLOR[selected.confidence] || 'grey'}>{confidenceText(t, selected.confidence)}</Tag> },
                                 { label: t('deepAssessments.pathFact', null, '事实 ID'), value: selected.id },
                                 { label: t('deepAssessments.findingSourceIntent', null, '来源意图'), value: selected.step_id || '—' },
                                 { label: t('deepAssessments.timeColumn', null, '时间'), value: formatDateTime(selected.created_at) },

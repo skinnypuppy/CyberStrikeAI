@@ -18,13 +18,13 @@ import './page.css';
 
 const { Text } = Typography;
 
-const SOURCE_OPTIONS = [
-    { value: 'all', label: '全部' },
-    { value: 'upload', label: '对话附件' },
-    { value: 'reduction', label: '工具输出' },
-    { value: 'workspace', label: '工作目录' },
-    { value: 'conversation_artifact', label: '会话产物' }
-];
+const sourceOptions = t => ([
+    { value: 'all', label: t('chatFilesPage.sourceAll', null, '全部') },
+    { value: 'upload', label: t('chatFilesPage.sourceUpload', null, '对话附件') },
+    { value: 'reduction', label: t('chatFilesPage.sourceToolOutput', null, '工具输出') },
+    { value: 'workspace', label: t('chatFilesPage.sourceWorkspace', null, '工作目录') },
+    { value: 'conversation_artifact', label: t('chatFilesPage.sourceArtifact', null, '会话产物') }
+]);
 
 const SOURCE_LABEL = {
     upload: '对话附件',
@@ -342,7 +342,7 @@ export default function ChatFilesPage() {
                         <Select
                             value={source}
                             onChange={value => { setSource(value || 'all'); setPage(1); }}
-                            optionList={SOURCE_OPTIONS}
+                            optionList={sourceOptions(t)}
                             style={{ width: 160 }}
                         />
                     </div>

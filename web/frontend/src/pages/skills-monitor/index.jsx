@@ -76,7 +76,7 @@ export default function SkillsMonitorPage() {
                     { id: 'skills', label: t('skillsMonitor.statSkills', null, '技能总数'), value: formatNumber(stats.data?.total_skills || 0), loading: stats.loading },
                     { id: 'calls', label: t('skillsMonitor.statCalls', null, '调用总数'), value: formatNumber(total), loading: stats.loading },
                     { id: 'success', label: t('skillsMonitor.statSuccess', null, '成功次数'), value: formatNumber(success), loading: stats.loading },
-                    { id: 'rate', label: '成功率', value: rate === null ? '—' : formatPercent(rate), tone: rate !== null && rate < 0.8 ? 'warning' : 'success', loading: stats.loading }
+                    { id: 'rate', label: t('skillsMonitor.successRate', null, '成功率'), value: rate === null ? '—' : formatPercent(rate), tone: rate !== null && rate < 0.8 ? 'warning' : 'success', loading: stats.loading }
                 ]}
             />
             <SectionCard title={t('skillsMonitor.bySkill', null, '按技能统计')}>

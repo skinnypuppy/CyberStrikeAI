@@ -138,7 +138,7 @@ export default function GraphTab({
                 ]}
                 onChange={event => { setView(event.target.value); setOffset(0); }}
             />
-            <Button size="small" onClick={() => { setScope(''); setOffset(0); }} disabled={!scope && offset === 0}>全图概览</Button>
+            <Button size="small" onClick={() => { setScope(''); setOffset(0); }} disabled={!scope && offset === 0}>{t('deepAssessments.fullGraphOverview', null, '全图概览')}</Button>
             <Button size="small" onClick={() => refresh()} loading={resource.loading}>{t('deepAssessments.refresh', null, '刷新')}</Button>
         </Space>
     );
@@ -146,7 +146,7 @@ export default function GraphTab({
     const nodeOptions = nodes.map(item => ({
         value: item.id,
         title: item.title || item.id,
-        label: `${item.boundary ? '引用 · ' : ''}${kindText(t, item.kind)} · ${truncateText(item.title || item.id, 40)}`
+        label: `${item.boundary ? t('deepAssessments.boundaryRef', null, '跨页引用') + ' · ' : ''}${kindText(t, item.kind)} · ${truncateText(item.title || item.id, 40)}`
     }));
 
     return (
@@ -176,7 +176,7 @@ export default function GraphTab({
                     {scope ? (
                         <Space>
                             <Tag size="small" color="blue">{t('deepAssessments.focusedOn', { scope }, `已聚焦 ${scope}`)}</Tag>
-                            <Button size="small" theme="borderless" onClick={() => { setScope(''); setOffset(0); }}>返回全图</Button>
+                            <Button size="small" theme="borderless" onClick={() => { setScope(''); setOffset(0); }}>{t('deepAssessments.returnGraph', null, '返回全图')}</Button>
                         </Space>
                     ) : null}
                     <Space spacing={6}>
@@ -259,7 +259,7 @@ export default function GraphTab({
                                                                     theme="borderless"
                                                                     onClick={() => relation.node?.id && selectNode(relation.node.id, { center: true })}
                                                                 >
-                                                                    {relation.direction === 'upstream' ? '上游' : '下游'} · {relation.relation} · {truncateText(relation.node?.title, 30)}
+                                                                    {relation.direction === 'upstream' ? t('deepAssessments.upstream', null, '上游') : t('deepAssessments.downstream', null, '下游')} · {relation.relation} · {truncateText(relation.node?.title, 30)}
                                                                 </Button>
                                                             ))}
                                                         </div>

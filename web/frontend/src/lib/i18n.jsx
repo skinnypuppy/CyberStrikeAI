@@ -66,10 +66,12 @@ export function I18nProvider({ children }) {
     const [lang, setLang] = useState(detectLanguage);
     const [resources, setResources] = useState({});
     const [ready, setReady] = useState(false);
+    const [reloadToken, setReloadToken] = useState(0);
     const loadedRef = useRef(false);
 
     useEffect(() => {
         let cancelled = false;
+        setReady(false);
         Promise.all([loadResource(lang), loadResource(DEFAULT_LANG), loadResource('en-US')])
             .then(([current, fallback, english]) => {
                 if (cancelled) return;
@@ -81,7 +83,7 @@ export function I18nProvider({ children }) {
         document.documentElement.dir = lang === 'ar-SA' ? 'rtl' : 'ltr';
         try { localStorage.setItem(STORAGE_KEY, lang); } catch (error) { /* ignore */ }
         return () => { cancelled = true; };
-    }, [lang]);
+    }, [lang, reloadToken]);
 
     const t = useCallback((key, vars, fallback) => {
         if (!key) return fallback ?? '';
@@ -93,11 +95,14 @@ export function I18nProvider({ children }) {
     }, [resources]);
 
     const setLanguage = useCallback(next => {
-        if (!next || next === lang) return;
+        if (!next) return;
         setReady(false);
         setLang(next);
+        // Force a reload even if next === lang (e.g. the stored lang's resource
+        // failed to load and needs a retry).
+        setReloadToken(token => token + 1);
         window.dispatchEvent(new CustomEvent('csai:languagechange', { detail: { lang: next } }));
-    }, [lang]);
+    }, []);
 
     const value = useMemo(() => ({ lang, t, ready, setLanguage }), [lang, t, ready, setLanguage]);
     latestT = t;

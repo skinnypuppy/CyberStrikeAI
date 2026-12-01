@@ -292,7 +292,7 @@ function AssetLibraryWorkspace({ projectId, scope, projectResource, searchParams
     if (!canRead) {
         return (
             <div className="asset-library-page">
-                <PageHeader title={t('assets.libraryTitle', null, '资产库')} description="资产列表、批量操作与导入需要资产读取权限。" />
+                <PageHeader title={t('assets.libraryTitle', null, '资产库')} description={t('assets.libraryDesc', null, '资产列表、批量操作与导入需要资产读取权限。')} />
                 <Banner
                     type="warning"
                     bordered

@@ -30,16 +30,15 @@ const WRITABLE_SECTIONS = [
     'mcp', 'tools', 'agent', 'hitl', 'knowledge', 'robots', 'multi_agent', 'c2', 'storage'
 ];
 
-const EDITOR_HEADER = [
-    '系统设置 · 原始配置（由 GET /config 生成）',
+const editorHeader = t => [
+    t('settingsBasic.editorHeaderTitle', null, '系统设置 · 原始配置（由 GET /config 生成）'),
     '',
-    '· 视觉模型与知识库设置现可直接在左侧「模型与工具」与「知识库」页签可视化启用。',
-    '· 密钥字段显示为 ********：原样保存会沿用已保存的凭据，填写新值即替换。',
-    '· 保存 = PUT /config（写入 config.yaml）+ POST /config/apply（重新加载）。',
-    '· 只提交文本里有修改的段落，省略的段落沿用服务端配置。',
-    '· storage（清理策略）不在 GET /config 里，请到「存储清理」分区编辑。',
-    '· server / auth / log / audit / monitor / database / security / external_mcp / update',
-    '  不在本接口的写入范围，保存时会被忽略（这些段落请改 config.yaml 或其他页面）。'
+    t('settingsBasic.editorHeaderVisual', null, '· 视觉模型与知识库设置现可直接在左侧「模型与工具」与「知识库」页签可视化启用。'),
+    t('settingsBasic.editorHeaderSecrets', null, '· 密钥字段显示为 ********：原样保存会沿用已保存的凭据，填写新值即替换。'),
+    t('settingsBasic.editorHeaderSave', null, '· 保存 = PUT /config（写入 config.yaml）+ POST /config/apply（重新加载）。'),
+    t('settingsBasic.editorHeaderPartial', null, '· 只提交文本里有修改的段落，省略的段落沿用服务端配置。'),
+    t('settingsBasic.editorHeaderStorage', null, '· storage（清理策略）不在 GET /config 里，请到「存储清理」分区编辑。'),
+    t('settingsBasic.editorHeaderScope', null, '· server / auth / log / audit / monitor / database / security / external_mcp / update\n  不在本接口的写入范围，保存时会被忽略（这些段落请改 config.yaml 或其他页面）。')
 ].join('\n');
 
 function normalizeTools(tools) {
@@ -76,7 +75,7 @@ export default function BasicSection({ active = true }) {
             image_input_defaults: _imageDefaults,
             ...configuration
         } = config.data;
-        const next = dumpYaml(configuration, { header: EDITOR_HEADER });
+        const next = dumpYaml(configuration, { header: editorHeader(t) });
         setText(next);
         setBaseline(next);
         setParseError('');
@@ -116,7 +115,7 @@ export default function BasicSection({ active = true }) {
                 label: t('settings.visionLabel', null, '视觉模型'),
                 value: (
                     <span className="settings-overview-inline">
-                        <span>{data.vision?.enabled ? (data.vision.model || '已启用') : '未启用'}</span>
+                        <span>{data.vision?.enabled ? (data.vision.model || t('common.enabled', null, '已启用')) : t('common.disabled', null, '未启用')}</span>
                         <Button
                             size="small"
                             theme="borderless"
@@ -124,7 +123,7 @@ export default function BasicSection({ active = true }) {
                             className="settings-overview-link"
                             onClick={() => navigate('/settings?section=models&focus=vision')}
                         >
-                            {visionOn ? '配置' : '去启用'}
+                            {visionOn ? t('settings.configure', null, '配置') : t('settings.goEnable', null, '去启用')}
                         </Button>
                     </span>
                 )
@@ -133,7 +132,7 @@ export default function BasicSection({ active = true }) {
                 label: t('settings.knowledge.title', null, '知识库设置'),
                 value: (
                     <span className="settings-overview-inline">
-                        <span>{knowledgeOn ? '已启用' : '未启用'}</span>
+                        <span>{knowledgeOn ? t('common.enabled', null, '已启用') : t('common.disabled', null, '未启用')}</span>
                         <Button
                             size="small"
                             theme="borderless"
@@ -141,12 +140,12 @@ export default function BasicSection({ active = true }) {
                             className="settings-overview-link"
                             onClick={() => navigate('/settings?section=knowledge')}
                         >
-                            {knowledgeOn ? '配置' : '去启用'}
+                            {knowledgeOn ? t('settings.configure', null, '配置') : t('settings.goEnable', null, '去启用')}
                         </Button>
                     </span>
                 )
             },
-            { label: 'C2', value: data.c2?.enabled ? '已启用' : '未启用' }
+            { label: 'C2', value: data.c2?.enabled ? t('common.enabled', null, '已启用') : t('common.disabled', null, '未启用') }
         ];
     }, [config.data, navigate, t]);
 
@@ -159,9 +158,9 @@ export default function BasicSection({ active = true }) {
     const reload = useCallback(() => {
         if (dirty) {
             confirmAction({
-                title: '重新加载配置',
-                content: '当前有未保存修改，重新加载会丢弃这些修改。确认继续？',
-                okText: '确定',
+                title: t('settings.reloadConfigTitle', null, '重新加载配置'),
+                content: t('settings.reloadConfigConfirm', null, '当前有未保存修改，重新加载会丢弃这些修改。确认继续？'),
+                okText: t('common.confirm', null, '确定'),
                 onOk: doReload
             });
             return;
@@ -173,13 +172,13 @@ export default function BasicSection({ active = true }) {
         try {
             const value = parseYaml(text);
             if (!value || typeof value !== 'object' || Array.isArray(value)) {
-                setParseError('顶层必须是键值映射（key: value），不能是列表或标量。');
+                setParseError(t('settings.parseMappingError', null, '顶层必须是键值映射（key: value），不能是列表或标量。'));
                 return;
             }
-            setText(dumpYaml(value, { header: EDITOR_HEADER }));
+            setText(dumpYaml(value, { header: editorHeader(t) }));
             setParseError('');
         } catch (error) {
-            setParseError(errorMessage(error, 'YAML 解析失败'));
+            setParseError(errorMessage(error, t('settings.parseFailed', null, 'YAML 解析失败')));
         }
     };
 
@@ -188,11 +187,11 @@ export default function BasicSection({ active = true }) {
         try {
             parsed = parseYaml(text);
         } catch (error) {
-            setParseError(errorMessage(error, 'YAML 解析失败'));
+            setParseError(errorMessage(error, t('settings.parseFailed', null, 'YAML 解析失败')));
             return;
         }
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            setParseError('顶层必须是键值映射（key: value），不能是列表或标量。');
+            setParseError(t('settings.parseMappingError', null, '顶层必须是键值映射（key: value），不能是列表或标量。'));
             return;
         }
         setParseError('');
@@ -208,8 +207,8 @@ export default function BasicSection({ active = true }) {
         }
         if (payload.tools) payload.tools = normalizeTools(payload.tools);
         if (!Object.keys(payload).length) {
-            setNotice('没有需要保存的配置修改。');
-            if (ignored.length) toastWarning(`已忽略不支持的字段：${ignored.join('、')}`);
+            setNotice(t('settings.noChanges', null, '没有需要保存的配置修改。'));
+            if (ignored.length) toastWarning(t('settings.apply.ignoredSections', { list: ignored.join('、') }, `已忽略后端不接收的字段：${ignored.join('、')}`));
             return;
         }
 

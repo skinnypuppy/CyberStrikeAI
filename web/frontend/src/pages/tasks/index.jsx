@@ -291,7 +291,7 @@ export default function TasksPage() {
                 onChange={key => navigate(undefined, key)}
                 tabList={[
                     { itemKey: 'queues', tab: t('tasks.batchQueueTitle', null, '批量任务队列') },
-                    { itemKey: 'live', tab: `${t('tasks.runningLabel', null, '执行中')}任务` }
+                    { itemKey: 'live', tab: t('tasks.liveTab', null, '执行中任务') }
                 ]}
                 className="task-tabs"
             />

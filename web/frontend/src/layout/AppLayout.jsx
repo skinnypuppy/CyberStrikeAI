@@ -83,6 +83,7 @@ function LanguageMenu() {
         <Dropdown
             trigger="click"
             position="bottomRight"
+            className="csai-lang-menu"
             menu={LANGUAGES.map(item => ({
                 node: 'item',
                 name: item.label,
@@ -90,7 +91,7 @@ function LanguageMenu() {
                 onClick: () => setLanguage(item.id)
             }))}
         >
-            <Button theme="borderless" type="tertiary" icon={<IconLanguage />} aria-label={lang} />
+            <Button theme="borderless" type="tertiary" icon={<IconLanguage />} aria-label={lang} translate="no" />
         </Dropdown>
     );
 }
@@ -295,7 +296,7 @@ export default function AppLayout() {
     }, [location.pathname, page?.parent]);
 
     useEffect(() => {
-        document.title = `${page ? t(page.i18n, null, page.fallback) : '工作台'} · CyberStrikeAI`;
+        document.title = `${page ? t(page.i18n, null, page.fallback) : t('nav.groupWorkspace', null, '工作台')} · CyberStrikeAI`;
     }, [page, t]);
 
     const onSelect = ({ itemKey }) => {

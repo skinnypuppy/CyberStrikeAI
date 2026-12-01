@@ -5,11 +5,11 @@ import { useT } from '../../lib/i18n';
 const { Text } = Typography;
 
 const TASK_STATUS = {
-    pending: { color: 'grey', label: '待处理' },
-    in_progress: { color: 'blue', label: '进行中' },
-    completed: { color: 'green', label: '已完成' },
-    blocked: { color: 'orange', label: '阻塞' },
-    deleted: { color: 'grey', label: '已删除' }
+    pending: { color: 'grey', key: 'chat.planStatusPending', fallback: '待处理' },
+    in_progress: { color: 'blue', key: 'chat.planStatusInProgress', fallback: '进行中' },
+    completed: { color: 'green', key: 'chat.planStatusCompleted', fallback: '已完成' },
+    blocked: { color: 'orange', key: 'chat.planStatusBlocked', fallback: '阻塞' },
+    deleted: { color: 'grey', key: 'chat.planStatusDeleted', fallback: '已删除' }
 };
 
 function PlanTasksPanel({ plan, loading, onRefresh }) {
@@ -51,7 +51,7 @@ function PlanTasksPanel({ plan, loading, onRefresh }) {
                             <div className="chat-plan-item-head">
                                 <span className="chat-plan-index">{index + 1}</span>
                                 <span className="chat-plan-subject">{task.subject || task.activeForm || '—'}</span>
-                                <Tag size="small" color={meta.color} shape="circle">{meta.label}</Tag>
+                                <Tag size="small" color={meta.color} shape="circle">{t(meta.key, null, meta.fallback)}</Tag>
                             </div>
                             {task.description && <div className="chat-plan-desc">{task.description}</div>}
                         </div>

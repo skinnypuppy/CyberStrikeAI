@@ -257,7 +257,7 @@ export default function Composer({
                                     <IconPaperclip size="small" />
                                     <span className="chat-file-name" title={file.fileName}>{file.fileName}</span>
                                     <span className="chat-file-state">
-                                        {file.uploading ? '上传中…' : (file.error ? '上传失败' : '已上传')}
+                                        {file.uploading ? t('chat.attachmentUploading', null, '上传中…') : (file.error ? t('chat.fileUploadFailed', null, '上传失败') : t('chat.fileUploaded', null, '已上传'))}
                                     </span>
                                 </Tag>
                             ))}
@@ -265,17 +265,17 @@ export default function Composer({
                     )}
                     {hasImageAttachment && canReadConfig && !model.config.loading && model.vision?.nativeMode !== 'enabled' && (
                         <div className={`chat-image-vision-tip${model.vision?.ready ? ' is-ready' : ''}`}>
-                            <span>
-                                {model.vision?.ready
-                                    ? `已启用独立视觉模型（${model.vision.model}），若当前模型不支持图片输入将自动通过 analyze_image 识图。`
-                                    : '若当前对话模型不支持识别图片，可开启独立「视觉分析模型」代为识图（或为支持识图的通道启用原生图片输入）。'}
-                            </span>
+<span>
+                                 {model.vision?.ready
+                                     ? t('chat.visionModelReadyTip', { model: model.vision.model }, `已启用独立视觉模型（${model.vision.model}），若当前模型不支持图片输入将自动通过 analyze_image 识图。`)
+                                     : t('chat.visionModelFallbackTip', null, '若当前对话模型不支持识别图片，可开启独立「视觉分析模型」代为识图（或为支持识图的通道启用原生图片输入）。')}
+                             </span>
                             <button
                                 type="button"
                                 className="chat-vision-entry-link"
                                 onClick={() => navigate('/settings?section=models&focus=vision')}
                             >
-                                {model.vision?.ready ? '切换视觉模型' : '去开启视觉模型'}
+                                {model.vision?.ready ? t('chat.visionSwitchModel', null, '切换视觉模型') : t('chat.visionEnableModel', null, '去开启视觉模型')}
                             </button>
                         </div>
                     )}

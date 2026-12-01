@@ -15,11 +15,11 @@ import {
 const { Text } = Typography;
 
 const STATUS_TAG = {
-    running: { color: 'blue', label: '执行中' },
-    success: { color: 'green', label: '完成' },
-    failed: { color: 'red', label: '失败' },
-    cancelled: { color: 'grey', label: '已取消' },
-    blocked: { color: 'orange', label: '已拦截' }
+    running: { color: 'blue', key: 'chat.toolStatusRunning', fallback: '执行中' },
+    success: { color: 'green', key: 'chat.toolStatusSuccess', fallback: '完成' },
+    failed: { color: 'red', key: 'chat.toolStatusFailed', fallback: '失败' },
+    cancelled: { color: 'grey', key: 'chat.toolStatusCancelled', fallback: '已取消' },
+    blocked: { color: 'orange', key: 'chat.toolStatusBlocked', fallback: '已拦截' }
 };
 
 function isPanelActive(activeKey) {
@@ -33,6 +33,7 @@ function ReasoningBlock({ block, defaultOpen }) {
     const [loadError, setLoadError] = useState('');
     const abortRef = useRef(null);
 
+    const { t } = useI18n();
     const effectiveText = block.text || loadedText;
     const textLength = effectiveText ? effectiveText.length : (Number(block.textLength) || 0);
     const needsFetch = Boolean(block.payloadDeferred && block.detailId && !effectiveText);
@@ -50,7 +51,7 @@ function ReasoningBlock({ block, defaultOpen }) {
             const detail = payload?.processDetail;
             setLoadedText(String(detail?.message || ''));
         } catch (error) {
-            if (!controller.signal.aborted) setLoadError(errorMessage(error, '加载思考过程失败'));
+            if (!controller.signal.aborted) setLoadError(errorMessage(error, t('chat.loadReasoningFailed', null, '加载思考过程失败')));
         } finally {
             if (abortRef.current === controller) {
                 abortRef.current = null;
@@ -70,21 +71,23 @@ function ReasoningBlock({ block, defaultOpen }) {
     const displayText = useMemo(() => (open && effectiveText ? truncateText(effectiveText) : ''), [open, effectiveText]);
 
     if (!effectiveText.trim() && !block.payloadDeferred) return null;
-    const title = block.label === 'reasoning_chain' ? '🔗 推理过程' : '🤔 思考过程';
+    const title = block.label === 'reasoning_chain'
+        ? t('chat.reasoningChainTitle', null, '🔗 推理过程')
+        : t('chat.thinkingTitle', null, '🤔 思考过程');
     return (
         <Collapse
             className="chat-block-collapse"
             activeKey={open ? ['1'] : []}
             onChange={activeKey => setOpen(isPanelActive(activeKey))}
         >
-            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{title} · {textLength} 字符</span>}>
+            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{title} · {t('chat.reasoningCharCount', { count: textLength }, `${textLength} 字符`)}</span>}>
                 {open && loading && (
-                    <div className="chat-tool-loading"><Spin size="small" /><span>正在加载思考过程…</span></div>
+                    <div className="chat-tool-loading"><Spin size="small" /><span>{t('chat.loadingReasoning', null, '正在加载思考过程…')}</span></div>
                 )}
                 {open && loadError && (
                     <div className="chat-tool-error">
                         <span>{loadError}</span>
-                        <button type="button" className="chat-link-btn" onClick={() => void fetchDetail()}>重试</button>
+                        <button type="button" className="chat-link-btn" onClick={() => void fetchDetail()}>{t('chat.retry', null, '重试')}</button>
                     </div>
                 )}
                 {open && displayText && <pre className="chat-pre">{displayText}</pre>}
@@ -135,7 +138,7 @@ function ToolBlock({ block, index, total }) {
                 }
             }
         } catch (error) {
-            if (!controller.signal.aborted) setLoadError(errorMessage(error, '加载工具详情失败'));
+            if (!controller.signal.aborted) setLoadError(errorMessage(error, t('chat.loadToolDetailFailed', null, '加载工具详情失败')));
         } finally {
             if (abortRef.current === controller) {
                 abortRef.current = null;
@@ -176,24 +179,24 @@ function ToolBlock({ block, index, total }) {
                 onChange={activeKey => setOpen(isPanelActive(activeKey))}
             >
                 <Collapse.Panel itemKey="1" header={header}>
-                    {open && loading && (
-                        <div className="chat-tool-loading"><Spin size="small" /><span>正在加载工具详情…</span></div>
-                    )}
-                    {open && loadError && (
-                        <div className="chat-tool-error">
-                            <span>{loadError}</span>
-                            <button type="button" className="chat-link-btn" onClick={() => void fetchDeferredDetails()}>重试</button>
-                        </div>
-                    )}
+                {open && loading && (
+                    <div className="chat-tool-loading"><Spin size="small" /><span>{t('chat.loadingToolDetail', null, '正在加载工具详情…')}</span></div>
+                )}
+                {open && loadError && (
+                    <div className="chat-tool-error">
+                        <span>{loadError}</span>
+                        <button type="button" className="chat-link-btn" onClick={() => void fetchDeferredDetails()}>{t('chat.retry', null, '重试')}</button>
+                    </div>
+                )}
                     {open && argsText && (
                         <>
-                            <Text type="tertiary" size="small">参数</Text>
+                            <Text type="tertiary" size="small">{t('chat.toolArgs', null, '参数')}</Text>
                             <pre className="chat-pre">{argsText}</pre>
                         </>
                     )}
                     {open && resultText && (
                         <>
-                            <Text type="tertiary" size="small">结果</Text>
+                            <Text type="tertiary" size="small">{t('chat.toolResult', null, '结果')}</Text>
                             <pre className="chat-pre">{resultText}</pre>
                         </>
                     )}
@@ -204,6 +207,7 @@ function ToolBlock({ block, index, total }) {
 }
 
 function NoteBlock({ block }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const tone = block.tone || 'info';
     return (
@@ -212,12 +216,12 @@ function NoteBlock({ block }) {
                 <span className="chat-note-title">{block.title}</span>
                 {block.data && (
                     <button type="button" className="chat-link-btn" onClick={() => setOpen(!open)}>
-                        {open ? '收起 JSON' : '查看 JSON'}
+                        {open ? t('chat.collapseJson', null, '收起 JSON') : t('chat.viewJson', null, '查看 JSON')}
                     </button>
                 )}
             </div>
             {block.message && <div className="chat-note-body">{block.message}</div>}
-            {open && block.data && <JsonViewer value={block.data} collapsed={false} title="事件数据" />}
+            {open && block.data && <JsonViewer value={block.data} collapsed={false} title={t('chat.eventData', null, '事件数据')} />}
         </div>
     );
 }
@@ -249,10 +253,11 @@ function UsageSummaryBlock({ data }) {
 }
 
 function EventLog({ events }) {
+    const { t } = useI18n();
     if (!events || !events.length) return null;
     return (
         <Collapse className="chat-block-collapse chat-event-log">
-            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">🧾 原始事件 · {events.length} 条</span>}>
+            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{t('chat.rawEventLog', { count: events.length }, `🧾 原始事件 · ${events.length} 条`)}</span>}>
                 <pre className="chat-pre">
                     {events.map((event, index) => `${index + 1}. ${JSON.stringify(event)}`).join('\n')}
                 </pre>
@@ -310,7 +315,7 @@ const TurnBody = memo(function TurnBody({
             ) : streaming ? (
                 <pre className="chat-pre chat-stream-text">{body}</pre>
             ) : <MarkdownView content={body} />)}
-            {!body.trim() && streaming && <div className="chat-stream-placeholder">正在生成…</div>}
+            {!body.trim() && streaming && <div className="chat-stream-placeholder">{t('chat.generating', null, '正在生成…')}</div>}
         </div>
     );
 });

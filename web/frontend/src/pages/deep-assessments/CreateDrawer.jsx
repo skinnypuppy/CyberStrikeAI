@@ -10,19 +10,19 @@ import { useResource } from '../../components/hooks';
 import { Drawer, ErrorBanner, toastError, toastSuccess } from '../../components/ui';
 import ProjectFormModal from '../projects/project-form';
 
-const HITL_OPTIONS = [
-    { value: '', label: '系统默认' },
-    { value: 'off', label: '关闭审批' },
-    { value: 'human', label: '人工审批' },
-    { value: 'audit_agent', label: '审计代理审批' },
-    { value: 'review_edit', label: '复核并允许编辑' }
+const HITL_OPTIONS = t => [
+    { value: '', label: t('deepAssessments.hitlDefault', null, '系统默认') },
+    { value: 'off', label: t('deepAssessments.hitlOff', null, '关闭审批') },
+    { value: 'human', label: t('deepAssessments.hitlHuman', null, '人工审批') },
+    { value: 'audit_agent', label: t('deepAssessments.hitlAuditAgent', null, '审计代理审批') },
+    { value: 'review_edit', label: t('deepAssessments.hitlReviewEdit', null, '复核并允许编辑') }
 ];
-const NOISE_PROFILE_OPTIONS = [
-    { value: '', label: '继承项目设置 / 默认不限速' },
-    { value: 'off', label: '关闭限速提示（off）' },
-    { value: 'quiet', label: '低噪串行（quiet · 2 RPS）' },
-    { value: 'balanced', label: '均衡速率（balanced · 5 RPS）' },
-    { value: 'aggressive', label: '维护窗口高吞吐（aggressive · 20 RPS）' }
+const NOISE_PROFILE_OPTIONS = t => [
+    { value: '', label: t('deepAssessments.noiseInherit', null, '继承项目设置 / 默认不限速') },
+    { value: 'off', label: t('deepAssessments.noiseOff', null, '关闭限速提示（off）') },
+    { value: 'quiet', label: t('deepAssessments.noiseQuiet', null, '低噪串行（quiet · 2 RPS）') },
+    { value: 'balanced', label: t('deepAssessments.noiseBalanced', null, '均衡速率（balanced · 5 RPS）') },
+    { value: 'aggressive', label: t('deepAssessments.noiseAggressive', null, '维护窗口高吞吐（aggressive · 20 RPS）') }
 ];
 const DEFAULT_ROLE = '默认';
 
@@ -84,11 +84,11 @@ function ProjectAssetScope({ projectId }) {
         .filter(Boolean);
     let message = t('common.loading', null, '加载中…');
     if (!assets.loading && assets.error) {
-        message = '资产库暂时读不到。保存后仍使用该项目在资产库中的资产。';
+        message = t('deepAssessments.assetLibraryUnavailable', null, '资产库暂时读不到。保存后仍使用该项目在资产库中的资产。');
     } else if (!assets.loading && total === 0) {
-        message = '这个项目的资产库还是空的。测评中新发现的目标会写进资产库，对话和批量任务也能看到。';
+        message = t('deepAssessments.assetLibraryEmpty', null, '这个项目的资产库还是空的。测评中新发现的目标会写进资产库，对话和批量任务也能看到。');
     } else if (!assets.loading && total != null) {
-        message = `资产范围是资产库里这个项目的 ${total} 个资产。对话、批量任务和这次测评用的是同一批，会自动交给模型。`;
+        message = t('deepAssessments.assetScopeDesc', { total }, `资产范围是资产库里这个项目的 ${total} 个资产。对话、批量任务和这次测评用的是同一批，会自动交给模型。`);
     }
     return (
         <Form.Slot label={t('deepAssessments.assetScope', null, '资产范围')}>
@@ -106,7 +106,7 @@ function ProjectAssetScope({ projectId }) {
             {!assets.loading && !assets.error && total === 0 && factCount > 0 ? (
                 <div className="assessment-scope-hint">
                     <Typography.Text type="tertiary" size="small">
-                        {`该项目已有 ${factCount} 条对话沉淀事实，测评启动时会自动带入上下文。`}
+                        {t('deepAssessments.factCountHint', { n: factCount }, `该项目已有 ${factCount} 条对话沉淀事实，测评启动时会自动带入上下文。`)}
                     </Typography.Text>
                 </div>
             ) : null}
@@ -216,7 +216,7 @@ export default function CreateAssessmentDrawer({ visible, onCancel, onCreated })
             {error ? (
                 <div className="assessment-error-block">
                     <ErrorBanner error={error} />
-                    <Button size="small" onClick={loadOptions}>重试</Button>
+                    <Button size="small" onClick={loadOptions}>{t('deepAssessments.retryLoad', null, '重试')}</Button>
                 </div>
             ) : null}
             {!options && !error ? (
@@ -234,35 +234,35 @@ export default function CreateAssessmentDrawer({ visible, onCancel, onCreated })
                         field="name"
                         label={t('deepAssessments.name', null, '测评名称')}
                         maxLength={200}
-                        placeholder="留空则取目标前 80 个字符"
+                        placeholder={t('deepAssessments.placeholderName', null, '留空则取目标前 80 个字符')}
                     />
                     <Form.TextArea
                         field="objective"
                         label={t('deepAssessments.objective', null, '目标')}
                         rows={3}
                         maxLength={16000}
-                        placeholder="要达成的最终结果，例如：评估 example.com 对外接口的认证与越权风险并给出可复现证据。"
-                        rules={[{ required: true, message: '请填写测评目标' }]}
+                        placeholder={t('deepAssessments.placeholderObjective', null, '要达成的最终结果，例如：评估 example.com 对外接口的认证与越权风险并给出可复现证据。')}
+                        rules={[{ required: true, message: t('deepAssessments.fillGoal', null, '请填写测评目标') }]}
                     />
                     <Form.TextArea
                         field="scope"
                         label={t('deepAssessments.scopeOptional', null, '补充限制与排除项（选填）')}
                         rows={2}
                         maxLength={16000}
-                        placeholder="例如：排除支付接口；不修改生产数据；不做压力测试。留空表示无额外限制。"
+                        placeholder={t('deepAssessments.placeholderScope', null, '例如：排除支付接口；不修改生产数据；不做压力测试。留空表示无额外限制。')}
                     />
                     <Form.TextArea
                         field="criteria"
                         label={t('deepAssessments.criteriaOptional', null, '验收条件（选填）')}
                         rows={3}
                         maxLength={8000}
-                        placeholder="每行一条验收条件，例如：确认的漏洞附复现步骤和原始证据。留空沿用目标。"
+                        placeholder={t('deepAssessments.placeholderCriteria', null, '每行一条验收条件，例如：确认的漏洞附复现步骤和原始证据。留空沿用目标。')}
                     />
                     <div className="assessment-form-grid">
                         <Form.Select
                             field="model"
                             label={t('deepAssessments.model', null, '模型渠道')}
-                            optionList={[{ value: '', label: '系统默认' }, ...models]}
+                            optionList={[{ value: '', label: t('deepAssessments.default', null, '系统默认') }, ...models]}
                             renderSelectedItem={selectedModelChannelName}
                             style={{ width: '100%' }}
                         />
@@ -282,7 +282,7 @@ export default function CreateAssessmentDrawer({ visible, onCancel, onCreated })
                             <Form.Select
                                 field="project_id"
                                 label={t('deepAssessments.project', null, '关联项目')}
-                                optionList={[{ value: '', label: '不关联' }, ...projects]}
+                                optionList={[{ value: '', label: t('deepAssessments.none', null, '不关联') }, ...projects]}
                                 style={{ width: '100%' }}
                                 onChange={changeProject}
                             />
@@ -310,14 +310,14 @@ export default function CreateAssessmentDrawer({ visible, onCancel, onCreated })
                     <div className="assessment-form-grid">
                         <Form.Select
                             field="hitl_policy"
-                            label="人工审批策略"
-                            optionList={HITL_OPTIONS}
+                            label={t('deepAssessments.labelHitl', null, '人工审批策略')}
+                            optionList={HITL_OPTIONS(t)}
                             style={{ width: '100%' }}
                         />
                         <Form.Select
                             field="noise_profile"
                             label={t('deepAssessments.noiseProfile', null, '任务速率/噪音档位')}
-                            optionList={NOISE_PROFILE_OPTIONS}
+                            optionList={NOISE_PROFILE_OPTIONS(t)}
                             style={{ width: '100%' }}
                         />
                     </div>
@@ -330,7 +330,7 @@ export default function CreateAssessmentDrawer({ visible, onCancel, onCreated })
                         bordered
                         closeIcon={null}
                         className="assessment-form-note"
-                        description="创建后保存为草稿，需要手动点击“开始 / 继续”才会执行。关联项目后，资产范围直接使用资产库中的项目资产。"
+                        description={t('deepAssessments.formNote', null, '创建后保存为草稿，需要手动点击“开始 / 继续”才会执行。关联项目后，资产范围直接使用资产库中的项目资产。')}
                     />
                 </Form>
             )}
