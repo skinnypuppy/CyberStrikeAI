@@ -246,6 +246,14 @@ export function assetsToCsv(assets) {
     return `\uFEFF${rows.join('\r\n')}`;
 }
 
+export function assetExportRows(assets) {
+    const columns = exportColumns(latestT);
+    return [
+        columns.map(([, label]) => label),
+        ...assets.map(asset => columns.map(([key]) => exportValue(asset, key)))
+    ];
+}
+
 /** 触发浏览器下载（仅创建临时 a 元素，不查询 DOM）。 */
 export function downloadTextFile(filename, content, mime = 'text/csv;charset=utf-8') {
     const blob = new Blob([content], { type: mime });

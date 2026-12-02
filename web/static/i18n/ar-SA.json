@@ -1594,6 +1594,7 @@
     "toolFailed": "فشل"
   },
   "tasks": {
+    "disableSchedule": "تعطيل الجدولة",
     "statusEndedWithFailures": "انتهت ({{count}} فشلت)",
     "finishedProgressHint": "يحتسب التقدّم المهامّ المنتهية، بما في ذلك حالات الفشل والإلغاء؛ وهو ليس معدّل النجاح.",
     "title": "إدارة المهامّ",
@@ -4259,6 +4260,11 @@
     "deleteFailed": "فشل الحذف",
     "unnamedConversation": "محادثة بلا اسم"
   },
+  "robotAlerts": {
+    "unbind": "إلغاء ربط الحساب",
+    "instructions": "أرسل «bind {{code}}» إلى روبوت التنبيهات.",
+    "expires": "تنتهي الصلاحية في {{time}}"
+  },
   "contextMenu": {
     "viewAttackChain": "عرض سلسلة الهجوم",
     "viewVulnerabilities": "عرض الثغرات",
@@ -5659,6 +5665,7 @@
     "windowConfigured": "مُهيأ يدويًا"
   },
   "updateUi": {
+    "containerModeHint": "تعمل هذه النسخة في وضع حاوية Docker، حيث يتم تعطيل سحب الشيفرة المصدرية وإعادة البناء داخل الحاوية. قم بالترقية عبر سحب الصورة الجديدة أو إعادة بنائها (مثل: docker compose pull && docker compose up -d)، مع الاحتفاظ بوحدات التخزين والإعدادات تلقائيًا.",
     "targetBranch": "الفرع المستهدف",
     "branchSwitchPending": "بانتظار التبديل",
     "followDefaultBranch": "اتباع الفرع الافتراضي",
@@ -5691,6 +5698,21 @@
     "externalRepoHint": "يبقى الكود في مستودع المؤلف",
     "openWorkspace": "فتح التطبيق",
     "oneClickInstall": "تثبيت",
+    "oneClickInstallAndOpen": "تثبيت وفتح",
+    "installingAndEnteringBtn": "جارٍ التثبيت…",
+    "startAndOpen": "تشغيل وفتح",
+    "retryInstallOrStart": "إعادة المحاولة والفتح",
+    "reviewPlanTooltip": "مراجعة خطة التثبيت وبصمة SHA-256",
+    "preparingReview": "جارٍ إعداد خطة التثبيت…",
+    "autoInstallAndEnterQueued": "جارٍ تثبيت \"{{name}}\" مع إعادة استخدام إعدادات نماذج CSAI؛ سيتم فتح الواجهة تلقائياً…",
+    "startingAndEntering": "جارٍ تشغيل \"{{name}}\"؛ سيتم فتح الواجهة تلقائياً…",
+    "autoOpeningBanner": "جارٍ تجهيز \"{{name}}\" مع بوابة نماذج CSAI؛ سيتم فتح الصفحة تلقائياً عند الجاهزية…",
+    "cancelAutoEnter": "البقاء هنا",
+    "backToCSAI": "العودة إلى محادثة CSAI",
+    "llmReusedBadge": "نموذج CSAI مفعّل",
+    "llmReusedBadgeWithModel": "نموذج CSAI: {{model}}",
+    "llmUnboundBadge": "نموذج CSAI غير مرتبط",
+    "clickToConfigureLLM": "انقر لعرض أو تبديل قناة نموذج CSAI",
     "inspectAndImport": "فحص واستيراد",
     "pluginTitle": "تطبيق الإضافة",
     "observedState": "الحالة",

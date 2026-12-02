@@ -1583,6 +1583,7 @@
     "toolFailed": "失败"
   },
   "tasks": {
+    "disableSchedule": "关闭定时调度",
     "statusEndedWithFailures": "已结束（{{count}} 项失败）",
     "finishedProgressHint": "进度表示已结束的任务比例，包含失败和取消，不表示成功率。",
     "title": "任务管理",
@@ -3766,6 +3767,7 @@
   },
   "updateUi": {
     "pageHint": "点击「更新」会检查更新源，并自动安装可用版本。",
+    "containerModeHint": "当前实例运行在 Docker 容器模式，容器内源码拉取与重编译已禁用。请通过拉取新镜像或重新构建升级（如 docker compose pull && docker compose up -d），挂载的数据卷与配置会自动保留。",
     "sourceSaveOnly": "保存会修改配置文件中的 update.repo。下次点击「更新」时使用新地址。",
     "sourcePermission": "需要更新管理权限才能在这里保存地址。也可以在服务实际使用的配置文件中修改 update.repo。",
     "sourceResponseMissing": "服务端未返回更新源，刷新后可核对配置。",
@@ -4592,6 +4594,11 @@
     "confirmDeleteN": "确定要删除选中的 {{count}} 条对话吗？对话消息将不可恢复，但已记录的漏洞会保留在漏洞库中。",
     "deleteFailed": "删除失败",
     "unnamedConversation": "未命名对话"
+  },
+  "robotAlerts": {
+    "unbind": "解除绑定",
+    "instructions": "在接收提醒的机器人中发送「绑定 {{code}}」。",
+    "expires": "有效期至 {{time}}"
   },
   "contextMenu": {
     "viewAttackChain": "查看攻击链",
@@ -6821,6 +6828,21 @@
     "externalRepoHint": "代码保留在原作者仓库",
     "openWorkspace": "打开应用",
     "oneClickInstall": "一键下载安装",
+    "oneClickInstallAndOpen": "一键安装并进入",
+    "installingAndEnteringBtn": "正在安装并进入…",
+    "startAndOpen": "启动并进入",
+    "retryInstallOrStart": "重试并进入",
+    "reviewPlanTooltip": "审阅安装计划与制品 SHA-256",
+    "preparingReview": "正在生成安装计划…",
+    "autoInstallAndEnterQueued": "正在自动安装「{{name}}」并复用 CSAI 模型设置，就绪后将自动进入页面…",
+    "startingAndEntering": "正在启动「{{name}}」，就绪后将自动进入页面…",
+    "autoOpeningBanner": "正在准备「{{name}}」（自动注入 CSAI 模型网关设置），健康就绪后将自动进入应用页面…",
+    "cancelAutoEnter": "留在当前页",
+    "backToCSAI": "返回 CSAI 对话",
+    "llmReusedBadge": "已复用 CSAI 模型通道",
+    "llmReusedBadgeWithModel": "已复用 CSAI 模型: {{model}}",
+    "llmUnboundBadge": "未启用 CSAI 模型托管（点击配置）",
+    "clickToConfigureLLM": "点击查看或切换复用的 CSAI 模型通道",
     "inspectAndImport": "探测并导入",
     "pluginTitle": "插件应用",
     "observedState": "运行状态",
