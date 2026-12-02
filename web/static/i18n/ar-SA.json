@@ -1,6 +1,6 @@
 {
   "lang": {
-    "zhCN": "中文",
+    "zhCN": "Simplified Chinese",
     "enUS": "English",
     "ruRU": "Русский",
     "arSA": "العربية"
@@ -1108,7 +1108,7 @@
     "agentModePiSingle": "Pi مفرد (ADK)",
     "agentModePiSingleHint": "Pi ChatModelAgent + Runner مع أدوات MCP ‏(/api/agent)",
     "agentModeDeep": "عميق (DeepAgent)",
-    "agentModeDeepHint": "Pi 多代理 للاختبارات الأمنية المعقّدة، وتفويض المهامّ متعدّد المراحل، والتركيب",
+    "agentModeDeepHint": "Pi multi-agent for complex security testing, multi-stage task delegation, and synthesis",
     "agentModePlanExecuteLabel": "التخطيط والتنفيذ",
     "agentModePlanExecuteHint": "التخطيط ← التنفيذ ← إعادة التخطيط (مُنفّذ واحد مع أدوات)",
     "agentModeSupervisorLabel": "المشرف (توجيه الخبراء)",
@@ -1572,7 +1572,7 @@
     "maxIterSummary": "بلغ الحدّ الأقصى للتكرارات، جارٍ إنشاء الملخّص...",
     "analyzingRequestShort": "جارٍ تحليل طلبك...",
     "analyzingRequestPlanning": "جارٍ تحليل طلبك والتخطيط لاستراتيجية الاختبار...",
-    "startingPiDeepAgent": "جارٍ بدء Pi 多代理...",
+    "startingPiDeepAgent": "Starting Pi multi-agent...",
     "startingPiMultiAgent": "جارٍ بدء تعدّد الوكلاء في Pi...",
     "agentName": "وكيل Pi: {{name}}",
     "peAgentPlanner": "المخطّط",
@@ -3630,7 +3630,7 @@
     "latestUserTailRunes": "معاينة نهاية أحدث إدخال للمستخدم",
     "latestUserTailRunesHint": "عدد أحرف النهاية التي تبقى مرئية للنموذج في إدخال المستخدم الحالي المفرط في الحجم.",
     "multiAgentBatchUse": "استخدام تعدّد الوكلاء في قوائم انتظار المهامّ المجمّعة",
-    "multiAgentBatchUseHint": "عند التفعيل، تُنفَّذ كلّ مهمّة فرعية عبر قائمة الانتظار في إدارة المهامّ من خلال Pi 多代理 (يتطلّب تعدّد الوكلاء).",
+    "multiAgentBatchUseHint": "When enabled, each sub-task executed by queue in Task Management will run through Pi multi-agent (requires multi-agent).",
     "enableKnowledge": "تفعيل استرجاع المعرفة",
     "knowledgeBasePath": "مسار قاعدة المعرفة",
     "knowledgeBasePathPlaceholder": "knowledge_base",
@@ -5701,7 +5701,7 @@
     "oneClickInstallAndOpen": "تثبيت وفتح",
     "installingAndEnteringBtn": "جارٍ التثبيت…",
     "startAndOpen": "تشغيل وفتح",
-    "retryInstallOrStart": "إعادة المحاولة والفتح",
+    "retryInstallOrStart": "إعادة محاولة التثبيت / التشغيل",
     "reviewPlanTooltip": "مراجعة خطة التثبيت وبصمة SHA-256",
     "preparingReview": "جارٍ إعداد خطة التثبيت…",
     "autoInstallAndEnterQueued": "جارٍ تثبيت \"{{name}}\" مع إعادة استخدام إعدادات نماذج CSAI؛ سيتم فتح الواجهة تلقائياً…",
@@ -5887,7 +5887,6 @@
     "agentFixBtn": "إصلاح عبر Agent",
     "officialDownload": "تنزيل رسمي",
     "recheckDriver": "إعادة الفحص",
-    "retryInstallOrStart": "إعادة محاولة التثبيت / التشغيل",
     "handoffToAgent": "تم تسليم مهمة التثبيت إلى CSAI Agent — جارٍ فتح مساحة الدردشة…",
     "handoffTroubleshoot": "تم تسليم مهمة التشخيص والإصلاح إلى CSAI Agent — جارٍ فتح مساحة الدردشة…"
   },

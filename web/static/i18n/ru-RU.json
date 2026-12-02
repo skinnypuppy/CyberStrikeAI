@@ -1,6 +1,6 @@
 {
   "lang": {
-    "zhCN": "中文",
+    "zhCN": "Simplified Chinese",
     "enUS": "English",
     "ruRU": "Русский",
     "arSA": "العربية"
@@ -1121,7 +1121,7 @@
     "agentModePiSingle": "Pi, один агент (ADK)",
     "agentModePiSingleHint": "Pi ChatModelAgent + Runner с инструментами MCP (/api/agent)",
     "agentModeDeep": "Deep (DeepAgent)",
-    "agentModeDeepHint": "Pi 多代理 для сложных проверок безопасности, многоэтапного делегирования задач и синтеза",
+    "agentModeDeepHint": "Pi multi-agent for complex security testing, multi-stage task delegation, and synthesis",
     "agentModePlanExecuteLabel": "Plan-Execute",
     "agentModePlanExecuteHint": "План → выполнение → перепланирование (один исполнитель с инструментами)",
     "agentModeSupervisorLabel": "Supervisor (маршрутизация к экспертам)",
@@ -1585,7 +1585,7 @@
     "maxIterSummary": "Достигнут предел итераций, формируется сводка...",
     "analyzingRequestShort": "Анализ запроса...",
     "analyzingRequestPlanning": "Анализ запроса и план стратегии проверки...",
-    "startingPiDeepAgent": "Запуск Pi 多代理...",
+    "startingPiDeepAgent": "Starting Pi multi-agent...",
     "startingPiMultiAgent": "Запуск многоагентного режима Pi...",
     "agentName": "Агент Pi: {{name}}",
     "peAgentPlanner": "Планировщик",
@@ -3834,7 +3834,7 @@
     "latestUserTailRunes": "Конец предпросмотра последнего ввода",
     "latestUserTailRunesHint": "Символы конца слишком длинного текущего ввода, видимые модели.",
     "multiAgentBatchUse": "Мультиагент для пакетных очередей задач",
-    "multiAgentBatchUseHint": "Если включено, каждая подзадача очереди в управлении задачами выполняется через Pi 多代理 (нужен мультиагент).",
+    "multiAgentBatchUseHint": "When enabled, each sub-task executed by queue in Task Management will run through Pi multi-agent (requires multi-agent).",
     "enableKnowledge": "Включить поиск по базе знаний",
     "knowledgeBasePath": "Путь к базе знаний",
     "knowledgeBasePathPlaceholder": "knowledge_base",
@@ -6793,7 +6793,7 @@
     "oneClickInstallAndOpen": "Установить и открыть",
     "installingAndEnteringBtn": "Установка…",
     "startAndOpen": "Запустить и открыть",
-    "retryInstallOrStart": "Повторить и открыть",
+    "retryInstallOrStart": "Повторить установку / запуск",
     "reviewPlanTooltip": "Проверить план установки и SHA-256",
     "preparingReview": "Подготовка плана установки…",
     "autoInstallAndEnterQueued": "Установка «{{name}}» с моделями CSAI; страница откроется автоматически…",
@@ -6979,7 +6979,6 @@
     "agentFixBtn": "Починить Agent",
     "officialDownload": "Официальная загрузка",
     "recheckDriver": "Проверить снова",
-    "retryInstallOrStart": "Повторить установку / запуск",
     "handoffToAgent": "Задача установки передана CSAI Agent — переход в чат…",
     "handoffTroubleshoot": "Задача диагностики передана CSAI Agent — переход в чат…"
   },

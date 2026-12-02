@@ -1,6 +1,6 @@
 {
   "lang": {
-    "zhCN": "中文",
+    "zhCN": "简体中文",
     "enUS": "English",
     "ruRU": "Русский",
     "arSA": "العربية"
@@ -1097,7 +1097,7 @@
     "agentModePiSingle": "单代理",
     "agentModePiSingleHint": "使用设置中选择的 Pi 或兼容运行时执行单代理任务",
     "agentModeDeep": "Deep（DeepAgent）",
-    "agentModeDeepHint": "Pi 多代理，适合复杂安全测试、多阶段 task 子代理委派与汇总",
+    "agentModeDeepHint": "Pi 多代理，用于复杂安全测试、多阶段任务委派和综合分析",
     "agentModePlanExecuteLabel": "Plan-Execute",
     "agentModePlanExecuteHint": "规划 → 执行 → 重规划（单执行器带工具）",
     "agentModeSupervisorLabel": "Supervisor（专家路由）",
@@ -1561,7 +1561,7 @@
     "maxIterSummary": "达到最大迭代次数，正在生成总结...",
     "analyzingRequestShort": "正在分析您的请求...",
     "analyzingRequestPlanning": "开始分析请求并制定测试策略",
-    "startingPiDeepAgent": "正在启动 Pi 多代理（DeepAgent）...",
+    "startingPiDeepAgent": "正在启动 Pi 多代理…",
     "startingPiMultiAgent": "正在启动 Pi 多代理...",
     "agentName": "Pi 代理：{{name}}",
     "peAgentPlanner": "规划器",
@@ -3965,7 +3965,7 @@
     "latestUserTailRunes": "最新用户输入尾部预览",
     "latestUserTailRunesHint": "超长最新 user 保留给模型看的尾部字符数。",
     "multiAgentBatchUse": "批量任务队列也使用多代理",
-    "multiAgentBatchUseHint": "开启后，任务管理中按队列执行的每个子任务将走 Pi 多代理（需启用多代理）。",
+    "multiAgentBatchUseHint": "启用后，任务管理中的每个子任务都将通过队列在 Pi 多代理中运行（需要多代理支持）。",
     "enableKnowledge": "启用知识检索功能",
     "knowledgeBasePath": "知识库路径",
     "knowledgeBasePathPlaceholder": "knowledge_base",
@@ -6831,7 +6831,7 @@
     "oneClickInstallAndOpen": "一键安装并进入",
     "installingAndEnteringBtn": "正在安装并进入…",
     "startAndOpen": "启动并进入",
-    "retryInstallOrStart": "重试并进入",
+    "retryInstallOrStart": "重试安装 / 启动",
     "reviewPlanTooltip": "审阅安装计划与制品 SHA-256",
     "preparingReview": "正在生成安装计划…",
     "autoInstallAndEnterQueued": "正在自动安装「{{name}}」并复用 CSAI 模型设置，就绪后将自动进入页面…",
@@ -7017,7 +7017,6 @@
     "agentFixBtn": "Agent 排错",
     "officialDownload": "官方下载",
     "recheckDriver": "重新检测",
-    "retryInstallOrStart": "重试安装 / 启动",
     "handoffToAgent": "已将安装任务交给 CSAI Agent，正在跳转对话工作台…",
     "handoffTroubleshoot": "已将排错与修复任务交给 CSAI Agent，正在跳转对话工作台…"
   },
