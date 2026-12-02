@@ -1,66 +1,44 @@
 name: "prowler"
 command: "prowler"
 enabled: true
-short_description: "云安全评估工具（AWS, Azure, GCP）"
-description: |
-  Prowler是一个全面的云安全评估工具，支持AWS、Azure和GCP。
-
-  **主要功能：**
-  - 云安全评估
-  - 合规性检查
-  - 安全最佳实践检查
-  - 多种输出格式
-
-  **使用场景：**
-  - 云安全审计
-  - 合规性检查
-  - 安全评估
-  - 云配置审计
+short_description: ' cloud security assessment tool (AWS, Azure, GCP) '
+description: "Prowler is a all face cloud security assessment tool ， support AWS、Azure and GCP。\n\n** main need function can ：**\n- cloud security assessment \n- compliance check \n- security best practices check \n- multiple output formats \n\n** use scenario ：**\n- cloud security audit \n- compliance check \n- security assessment \n- cloud configuration audit \n"
 parameters:
-  - name: "provider"
-    type: "string"
-    description: "云提供商（aws, azure, gcp）"
-    required: false
-    default: "aws"
-    position: 0
-    format: "positional"
-  - name: "profile"
-    type: "string"
-    description: "AWS配置文件"
-    required: false
-    flag: "-p"
-    format: "flag"
-    default: "default"
-  - name: "region"
-    type: "string"
-    description: "要扫描的特定区域"
-    required: false
-    flag: "-r"
-    format: "flag"
-  - name: "checks"
-    type: "string"
-    description: "要运行的特定检查"
-    required: false
-    flag: "-c"
-    format: "flag"
-  - name: "output_format"
-    type: "string"
-    description: "输出格式（json, csv, html）"
-    required: false
-    flag: "-M"
-    format: "flag"
-    default: "json"
-  - name: "additional_args"
-    type: "string"
-    description: |
-      额外的prowler参数。用于传递未在参数列表中定义的prowler选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
-    required: false
-    format: "positional"
+- name: "provider"
+  type: "string"
+  description: ' cloud provide merchant （ aws, azure, gcp ）'
+  required: false
+  default: "aws"
+  position: 0
+  format: "positional"
+- name: "profile"
+  type: "string"
+  description: 'AWS configuration file '
+  required: false
+  flag: "-p"
+  format: "flag"
+  default: "default"
+- name: "region"
+  type: "string"
+  description: ' to scan special set area domain '
+  required: false
+  flag: "-r"
+  format: "flag"
+- name: "checks"
+  type: "string"
+  description: ' need run line special set check '
+  required: false
+  flag: "-c"
+  format: "flag"
+- name: "output_format"
+  type: "string"
+  description: ' output format （json, csv, html）'
+  required: false
+  flag: "-M"
+  format: "flag"
+  default: "json"
+- name: "additional_args"
+  type: "string"
+  description: " extra prowler parameter 。 used to pass items not defined in the parameter list prowler option 。\n\n** example value ：**\n- add common parameter examples based on tool characteristics \n\n** note matter item ：**\n- multiple parameters separated by spaces \n- ensure parameter format is correct ， avoid command injection \n- this parameter will be appended directly to the end of the command \n"
+  required: false
+  format: "positional"

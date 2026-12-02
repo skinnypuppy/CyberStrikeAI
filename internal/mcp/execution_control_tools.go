@@ -29,8 +29,8 @@ func RegisterExecutionControlTools(server *Server, external *ExternalMCPManager)
 
 	server.RegisterTool(Tool{
 		Name:             builtin.ToolGetToolExecution,
-		Description:      "查询后台工具 execution 的当前状态、结果和错误。用于外部 MCP 工具等待超时后，凭 execution_id 继续查看进度。",
-		ShortDescription: "查询后台工具执行状态",
+		Description:      "Query current status, result and error of a background tool execution. Used by external MCP tools to continue checking progress after timeout, using execution_id.",
+		ShortDescription: "Query background tool execution status",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -54,8 +54,8 @@ func RegisterExecutionControlTools(server *Server, external *ExternalMCPManager)
 
 	server.RegisterTool(Tool{
 		Name:             builtin.ToolWaitToolExecution,
-		Description:      "继续等待一个后台工具 execution 完成。每次等待都有 timeout_seconds 上限；若仍未完成，会返回当前状态，模型可稍后再次调用。",
-		ShortDescription: "有界等待后台工具执行",
+		Description:      "Continue waiting for a background tool execution to complete. Each wait has a timeout_seconds limit; if still not complete, returns current status and the model can call again later.",
+		ShortDescription: "Bounded wait for background tool execution",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -88,8 +88,8 @@ func RegisterExecutionControlTools(server *Server, external *ExternalMCPManager)
 
 	server.RegisterTool(Tool{
 		Name:             builtin.ToolCancelToolExecution,
-		Description:      "取消一个后台工具 execution。用于外部 MCP 工具长时间运行、误调用或用户要求停止时。",
-		ShortDescription: "取消后台工具执行",
+		Description:      "Cancel a background tool execution. Used for external MCP tools running too long, mis-invocation, or user request to stop.",
+		ShortDescription: "Cancel background tool execution",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

@@ -1,53 +1,36 @@
 name: "gobuster"
 command: "gobuster"
 enabled: false
-short_description: "Web内容扫描工具，用于发现目录、文件和子域名"
-description: |
-  Gobuster是一个快速的内容发现工具，用于Web应用程序的目录、文件和子域名枚举。
-
-  **主要功能：**
-  - 目录和文件发现
-  - DNS子域名枚举
-  - 虚拟主机发现
-  - 支持多种模式（dir, dns, fuzz, vhost）
-
-  **使用场景：**
-  - Web应用安全测试
-  - 目录枚举和文件发现
-  - 子域名发现
-  - 渗透测试信息收集
+short_description: ' web content scanning tool, used to discover directories, files and subdomains '
+description: " Gobuster is a fast content discovery tool, used for directory, file and subdomain enumeration of web applications 。\n\n** main need function can ：**\n- directory and file discovery \n- DNS subdomain enumeration \n- virtual host discovery \n- support multiple modes (dir, dns, fuzz, vhost) \n\n** use scenario ：**\n- web application security testing \n- directory enumeration and file discovery \n- subdomain discovery \n- penetration testing information collection \n"
 parameters:
-  - name: "mode"
-    type: "string"
-    description: |
-      扫描模式（Gobuster子命令），对应以下取值：
-      - `dir`: 目录/文件枚举
-      - `dns`: DNS子域名枚举
-      - `fuzz`: 模板FUZZ扫描
-      - `vhost`: 虚拟主机发现
-
-      **注意：**
-      Gobuster要求第一个参数为模式子命令，因此这里作为位置参数传递。
-    required: false
-    default: "dir"
-    position: 0
-    format: "positional"
-    options: ["dir", "dns", "fuzz", "vhost"]
-  - name: "url"
-    type: "string"
-    description: "目标URL"
-    required: true
-    flag: "-u"
-    format: "flag"
-  - name: "wordlist"
-    type: "string"
-    description: "字典文件路径"
-    required: false
-    default: "/usr/share/wordlists/dirb/common.txt"
-    flag: "-w"
-    format: "flag"
-  - name: "additional_args"
-    type: "string"
-    description: "额外的Gobuster参数"
-    required: false
-    format: "positional"
+- name: "mode"
+  type: "string"
+  description: " scan mode （Gobuster sub command ）， corresponding so down get value ：\n- `dir`: directory / file enumeration \n- `dns`: DNS subdomain enumeration \n- `fuzz`: mode board FUZZ scan \n- `vhost`: virtual host discovery \n\n** note ：**\nGobuster need request th one parameter for mode sub command ， because this this inside work for position set parameter transmit deliver 。\n"
+  required: false
+  default: "dir"
+  position: 0
+  format: "positional"
+  options:
+  - "dir"
+  - "dns"
+  - "fuzz"
+  - "vhost"
+- name: "url"
+  type: "string"
+  description: ' target URL'
+  required: true
+  flag: "-u"
+  format: "flag"
+- name: "wordlist"
+  type: "string"
+  description: ' dictionary file path '
+  required: false
+  default: "/usr/share/wordlists/dirb/common.txt"
+  flag: "-w"
+  format: "flag"
+- name: "additional_args"
+  type: "string"
+  description: ' extra Gobuster parameter '
+  required: false
+  format: "positional"

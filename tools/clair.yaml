@@ -1,53 +1,31 @@
 name: "clair"
 command: "clair"
 enabled: false
-short_description: "容器漏洞分析工具"
-description: |
-  Clair是一个容器漏洞分析工具，用于扫描容器镜像中的漏洞。
-
-  **主要功能：**
-  - 容器镜像扫描
-  - 漏洞检测
-  - 多种数据库支持
-  - API接口
-
-  **使用场景：**
-  - 容器安全扫描
-  - 漏洞检测
-  - CI/CD集成
-  - 安全审计
+short_description: ' container vulnerability analysis tool '
+description: " Clair is a container vulnerability analysis tool, used to scan vulnerabilities in container images 。\n\n** main need function can ：**\n- container image scanning \n- vulnerability detection \n- multiple database support \n- API interface \n\n** use scenario ：**\n- container security scanning \n- vulnerability detection \n- CI/CD integration \n- security audit \n"
 parameters:
-  - name: "image"
-    type: "string"
-    description: "要扫描的容器镜像"
-    required: true
-    flag: "--image"
-    format: "flag"
-  - name: "config"
-    type: "string"
-    description: "Clair配置文件"
-    required: false
-    flag: "--config"
-    format: "flag"
-    default: "/etc/clair/config.yaml"
-  - name: "output_format"
-    type: "string"
-    description: "输出格式（json, yaml）"
-    required: false
-    flag: "--format"
-    format: "flag"
-    default: "json"
-  - name: "additional_args"
-    type: "string"
-    description: |
-      额外的clair参数。用于传递未在参数列表中定义的clair选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
-    required: false
-    format: "positional"
+- name: "image"
+  type: "string"
+  description: ' to scan capacity device image '
+  required: true
+  flag: "--image"
+  format: "flag"
+- name: "config"
+  type: "string"
+  description: 'Clair configuration file '
+  required: false
+  flag: "--config"
+  format: "flag"
+  default: "/etc/clair/config.yaml"
+- name: "output_format"
+  type: "string"
+  description: ' output format （json, yaml）'
+  required: false
+  flag: "--format"
+  format: "flag"
+  default: "json"
+- name: "additional_args"
+  type: "string"
+  description: " extra clair parameter 。 used to pass items not defined in the parameter list clair option 。\n\n** example value ：**\n- add common parameter examples based on tool characteristics \n\n** note matter item ：**\n- multiple parameters separated by spaces \n- ensure parameter format is correct ， avoid command injection \n- this parameter will be appended directly to the end of the command \n"
+  required: false
+  format: "positional"

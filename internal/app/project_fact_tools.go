@@ -55,13 +55,13 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	upsertTool := mcp.Tool{
 		Name: builtin.ToolUpsertProjectFact,
-		Description: "写入或更新项目黑板事实，用于跨会话沉淀可复现上下文（非正式漏洞条目；可交付漏洞另用 record_vulnerability）。" +
-			"边渗透边记录：每确认新认知（端口/入口/凭据/可利用点）后立即调用，同 fact_key 覆盖更新，勿等会话结束。" +
-			"禁止仅写结论：summary 须含什么+在哪+如何验证；body 须含攻击链/请求响应/命令等复现细节。" +
-			"发现类建议 fact_key 为 finding|chain|exploit|poc/<slug>，category 对应 finding|chain|exploit|poc，body 按攻击链模板填写。" +
-			"脚本成果用 category=note、artifact/<slug>，body 记工作目录相对路径、依赖、调用方式与成功证据；测试结果用 category=note、test/<slug>，body 记已测条件、证据及复测触发条件，阴性结论勿用 deprecated。" +
-			"环境类用 target|auth|infra|business/<slug>。同 fact_key 覆盖更新。需当前对话已绑定项目。",
-		ShortDescription: "写入/更新项目事实（含攻击链 body）",
+		Description: "Write or update project blackboard facts, used to persist reproducible context across sessions (not formal vulnerability entries; deliverable vulnerabilities use record_vulnerability separately)." +
+			"Record while testing: call immediately after confirming new cognition (port/entry/credential/exploitable point) with same fact_key overwrites update, do not wait until session ends." +
+			"Prohibited to write only conclusions: summary must contain what+where+how to verify; body must contain attack chain/request-response/command and other reproducible details." +
+			"Discovery type recommends fact_key as finding|chain|exploit|poc/<slug>, category corresponds to finding|chain|exploit|poc, body filled per attack chain template." +
+			"Script results use category=note、artifact/<slug>, body records working directory relative path, dependencies, invocation method and success evidence; test results use category=note、test/<slug>, body records tested conditions, evidence and retest trigger conditions, negative conclusions do not use deprecated." +
+			"Environment type uses target|auth|infra|business/<slug>. Same fact_key overwrites update. Current conversation must be bound to a project.",
+		ShortDescription: "Write/update project fact (including attack chain body)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -214,8 +214,8 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	getTool := mcp.Tool{
 		Name:             builtin.ToolGetProjectFact,
-		Description:      "按 fact_key 获取项目事实完整 body 与元数据。默认读取共享事实和当前会话续接记录；其他会话续接须显式 include_history=true，仅作历史参考。摘要不足时调用，禁止臆造细节。",
-		ShortDescription: "按 key 获取事实详情",
+		Description:      "Get full body and metadata of project fact by fact_key. Default reads shared facts and current session continuation records; other session continuations require explicit include_history=true, for historical reference only. Call when summary is insufficient, do not fabricate details.",
+		ShortDescription: "Get fact details by key",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -275,8 +275,8 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	listTool := mcp.Tool{
 		Name:             builtin.ToolListProjectFacts,
-		Description:      "列出当前项目共享事实与当前会话续接记录（分页）；include_history=true 可显式查本项目历史续接。",
-		ShortDescription: "列出项目事实",
+		Description:      "List current project shared facts and current session continuation records (paginated); include_history=true can explicitly view this project history continuation.",
+		ShortDescription: "List project facts",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -318,8 +318,8 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	searchTool := mcp.Tool{
 		Name:             builtin.ToolSearchProjectFacts,
-		Description:      "按关键词搜索本项目共享事实和当前会话续接（summary/body/fact_key）；其他会话续接需 include_history=true。",
-		ShortDescription: "搜索项目事实",
+		Description:      "Search current project shared facts and current session continuation (summary/body/fact_key); other session continuations require include_history=true.",
+		ShortDescription: "Search project facts",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -356,8 +356,8 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	deprecateTool := mcp.Tool{
 		Name:             builtin.ToolDeprecateProjectFact,
-		Description:      "将事实标记为 deprecated，从黑板索引中排除。",
-		ShortDescription: "废弃项目事实",
+		Description:      "Mark a fact as deprecated, excluding it from blackboard index.",
+		ShortDescription: "Deprecate project fact",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -386,8 +386,8 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	restoreTool := mcp.Tool{
 		Name:             builtin.ToolRestoreProjectFact,
-		Description:      "将已废弃（deprecated）的事实恢复为 tentative 或 confirmed，重新参与黑板索引。",
-		ShortDescription: "恢复已废弃的项目事实",
+		Description:      "Restore a deprecated (deprecated) fact to tentative or confirmed, re-engaging it in blackboard index.",
+		ShortDescription: "Restore deprecated project fact",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

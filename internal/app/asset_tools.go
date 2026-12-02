@@ -25,8 +25,8 @@ func registerAssetTools(server *mcp.Server, db *database.DB, logger *zap.Logger)
 	properties := assetMutationProperties()
 
 	server.RegisterTool(mcp.Tool{
-		Name: builtin.ToolCreateAsset, ShortDescription: "新增或去重更新资产",
-		Description: "向资产库新增资产。按目标+端口+协议去重；若资产已存在则更新非空字段。至少提供 host、ip、domain 之一。",
+		Name: builtin.ToolCreateAsset, ShortDescription: "Create or deduplicate update asset",
+		Description: "Add an asset to the asset library. Deduplicated by target+port+protocol; if asset already exists, update non-empty fields. At least one of host, ip, domain must be provided.",
 		// Bedrock rejects tool schemas with top-level oneOf/allOf/anyOf. The
 		// host/ip/domain requirement is enforced by assetFromCreateArgs below.
 		InputSchema: map[string]interface{}{"type": "object", "properties": properties},
@@ -69,7 +69,7 @@ func registerAssetTools(server *mcp.Server, db *database.DB, logger *zap.Logger)
 	})
 
 	server.RegisterTool(mcp.Tool{
-		Name: builtin.ToolGetAsset, ShortDescription: "按 ID 查看资产详情", Description: "按资产 ID 返回完整资产详情。查询列表时先用 query_assets，避免一次拉取过多详情。",
+		Name: builtin.ToolGetAsset, ShortDescription: "View asset details by ID", Description: "Return full asset details by asset ID. Use query_assets first when listing to avoid fetching too many details at once.",
 		InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{"id": map[string]interface{}{"type": "string", "description": "资产 ID"}}, "required": []string{"id"}},
 	}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, projectScoped, err := agentAssetProjectScope(db, ctx)
@@ -90,8 +90,8 @@ func registerAssetTools(server *mcp.Server, db *database.DB, logger *zap.Logger)
 	})
 
 	server.RegisterTool(mcp.Tool{
-		Name: builtin.ToolQueryAssets, ShortDescription: "灵活分页查询资产",
-		Description: "分页查询资产。支持精确字段、时间范围、扫描状态和白名单排序。查最久未扫描资产请使用 sort_by=last_scan_at、sort_order=asc；从未扫描资产会排在最前。默认每页 20 条，最大 50 条，返回精简摘要；使用 get_asset 获取单条详情。",
+		Name: builtin.ToolQueryAssets, ShortDescription: "Flexibly paginate query assets",
+		Description: "Paginated query of assets. Supports exact field matching, time range, scan status, and whitelist sorting. To get longest-unscanned assets use sort_by=last_scan_at, sort_order=asc; never-scanned assets sort first. Default 20 per page, max 50, returns simplified summary; use get_asset for single item details.",
 		InputSchema: assetQuerySchema(),
 	}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		filter, page, pageSize, err := assetFilterFromToolArgs(args)
@@ -129,8 +129,8 @@ func registerAssetTools(server *mcp.Server, db *database.DB, logger *zap.Logger)
 	updateProperties := assetMutationProperties()
 	updateProperties["id"] = map[string]interface{}{"type": "string", "description": "资产 ID"}
 	server.RegisterTool(mcp.Tool{
-		Name: builtin.ToolUpdateAsset, ShortDescription: "局部更新资产",
-		Description: "按 ID 局部更新资产，只修改显式传入的字段；可传空 project_id 清除项目绑定，可传空 tags 清空标签。",
+		Name: builtin.ToolUpdateAsset, ShortDescription: "Partial update asset",
+		Description: "Partially update asset by ID, only modifies explicitly provided fields; passing empty project_id clears project binding, passing empty tags clears tags.",
 		InputSchema: map[string]interface{}{"type": "object", "properties": updateProperties, "required": []string{"id"}},
 	}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		id := strings.TrimSpace(strArg(args, "id"))
@@ -153,7 +153,7 @@ func registerAssetTools(server *mcp.Server, db *database.DB, logger *zap.Logger)
 	})
 
 	server.RegisterTool(mcp.Tool{
-		Name: builtin.ToolDeleteAsset, ShortDescription: "删除资产", Description: "按 ID 永久删除资产记录。仅在用户明确要求删除时调用。",
+		Name: builtin.ToolDeleteAsset, ShortDescription: "Delete asset", Description: "Permanently delete asset record by ID. Only call when user explicitly requests deletion.",
 		InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{"id": map[string]interface{}{"type": "string", "description": "资产 ID"}}, "required": []string{"id"}},
 	}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		id := strings.TrimSpace(strArg(args, "id"))
@@ -165,8 +165,8 @@ func registerAssetTools(server *mcp.Server, db *database.DB, logger *zap.Logger)
 
 	server.RegisterTool(mcp.Tool{
 		Name:             builtin.ToolCompleteAssetScan,
-		ShortDescription: "完成资产扫描并回写结果",
-		Description:      "目标扫描完成后调用：把资产的上次扫描时间更新为当前时间，并关联当前对话。相关漏洞数量不手填，而是自动统计当前扫描对话中通过 record_vulnerability 保存的漏洞。应在漏洞均已落库后调用；一个扫描对话建议只对应一个资产。",
+		ShortDescription: "Complete asset scan and write back results",
+		Description:      "Call after target scan completes: update asset's last_scan_at to current time and associate with current conversation. Related vulnerability count is not manually filled, but automatically counted from vulnerabilities saved via record_vulnerability in the current scan conversation. Call after all vulnerabilities are stored; one scan conversation should correspond to one asset.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

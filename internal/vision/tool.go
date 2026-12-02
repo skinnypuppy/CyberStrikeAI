@@ -44,20 +44,20 @@ func RegisterAnalyzeImageTool(mcpServer *mcp.Server, cfg *config.Config, logger 
 
 	tool := mcp.Tool{
 		Name: builtin.ToolAnalyzeImage,
-		Description: "分析服务器上的本地图片并返回文字描述（验证码、UI 元素、报错、架构图要点等）。" +
-			"输入为文件路径（如用户上传的 chat_uploads 路径或工具截图路径）。" +
-			"输出仅为文本，不含图片数据。不要对二进制图片使用 read_file 指望理解内容。",
-		ShortDescription: "分析本地图片并返回文字描述（验证码/UI/报错等）",
+		Description: "Analyze local images on the server and return a text description (CAPTCHA, UI elements, errors, architecture diagram highlights, etc.)." +
+			"Input is a file path (e.g., chat_uploads path uploaded by the user or tool screenshot path)." +
+			"Output is text only, no image data. Do not use read_file on binary images expecting to understand content.",
+		ShortDescription: "Analyze local images and return text description (CAPTCHA/UI/errors, etc.)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"path": map[string]interface{}{
 					"type":        "string",
-					"description": "服务器本地图片的绝对路径或相对进程工作目录的路径，文件名须使用实际图片格式对应的扩展名，例如 .png 或 .jpg",
+					"description": "Absolute path or path relative to the process working directory of the local image on the server. The filename must use the actual image format extension, e.g. .png or .jpg",
 				},
 				"question": map[string]interface{}{
 					"type":        "string",
-					"description": "可选：希望模型重点回答的问题。验证码图建议：只输出验证码字符，不要空格和解释",
+					"description": "Optional: question you want the model to focus on answering. For CAPTCHA images, it is recommended to output only the CAPTCHA characters, no spaces or explanations",
 				},
 			},
 			"required": []string{"path"},

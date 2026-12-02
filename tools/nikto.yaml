@@ -1,70 +1,19 @@
 name: "nikto"
 command: "nikto"
 enabled: true
-# 允许的退出码列表：nikto在找到漏洞时会返回退出码1，这是正常的成功状态
-allowed_exit_codes: [1]
-# 简短描述（用于工具列表，减少token消耗）
-short_description: "Web服务器扫描工具，用于检测Web服务器和应用程序中的已知漏洞和配置错误"
-# 工具详细描述
-description: |
-  Web服务器扫描工具，用于检测Web服务器和应用程序中的已知漏洞、配置错误和潜在安全问题。
-
-  **主要功能：**
-  - 检测Web服务器版本和配置问题
-  - 识别已知的Web漏洞和CVE
-  - 检测危险文件和目录
-  - 检查服务器配置错误
-  - 识别过时的软件版本
-  - 检测默认文件和脚本
-
-  **使用场景：**
-  - Web应用安全评估
-  - 服务器配置审计
-  - 漏洞扫描和发现
-  - 渗透测试前期信息收集
-
-  **注意事项：**
-  - 扫描可能产生大量日志，注意日志管理
-  - 某些扫描可能触发WAF或IDS告警
-  - 建议在授权范围内使用
-  - 扫描结果需要人工验证
-# 参数定义
+allowed_exit_codes:
+- 1
+short_description: ' web server scanning tool ， used to detect Web service device and apply use program sequence center already know vulnerability and configuration error '
+description: " web server scanning tool, used to detect known vulnerabilities, misconfigurations and potential security issues in web servers and applications 。\n\n** main need function can ：**\n- detect web server version and configuration issues \n- identification already know Web vulnerability and CVE\n- detect danger risk file and directory \n- check service device configuration error \n- identification time soft item version original \n- detect default file and script \n\n** use scenario ：**\n- Web apply use security assessment \n- service device configuration audit \n- vulnerability scanning and discovery \n- penetration testing preliminary information gathering \n\n** note matter item ：**\n- scan can can produce generate big amount log ， note log manage manage \n- some some scan can can touch send WAF or IDS tell alert \n- build meet in authorize right range in use \n- scan result need person work verify certificate \n"
 parameters:
-  - name: "target"
-    type: "string"
-    description: |
-      目标URL或IP地址。可以是完整的URL或IP地址。
-
-      **格式要求：**
-      - 可以包含协议（http:// 或 https://）
-      - 可以只提供IP地址或域名
-      - 如果只提供IP，默认使用http协议
-
-      **示例值：**
-      - 完整URL: "http://example.com"
-      - HTTPS: "https://example.com"
-      - IP地址: "192.168.1.1"
-      - 带端口: "http://example.com:8080"
-      - 带路径: "http://example.com/admin"
-
-      **注意事项：**
-      - 如果只提供IP，工具会使用http协议
-      - 建议提供完整URL以确保正确扫描
-      - 必需参数，不能为空
-    required: true
-    flag: "-h"
-    format: "flag"
-  - name: "additional_args"
-    type: "string"
-    description: |
-      额外的nikto参数。用于传递未在参数列表中定义的nikto选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
-    required: false
-    format: "positional"
+- name: "target"
+  type: "string"
+  description: " target URL or IP address 。 can so complete whole URL or IP address 。\n\n** format need request ：**\n- can so include protocol （http:// or https://）\n- can so only provide IP address or domain name \n- if only provide IP， default use http protocol \n\n** example value ：**\n- complete whole URL: \"http://example.com\"\n- HTTPS: \"https://example.com\"\n- IP address: \"192.168.1.1\"\n- with port: \"http://example.com:8080\"\n- with path: \"http://example.com/admin\"\n\n** note matter item ：**\n- if only provide IP， tool will use http protocol \n- build meet provide complete whole URL so ensure correct scan \n- required parameter ， cannot be empty \n"
+  required: true
+  flag: "-h"
+  format: "flag"
+- name: "additional_args"
+  type: "string"
+  description: " extra nikto parameter 。 used to pass items not defined in the parameter list nikto option 。\n\n** example value ：**\n- add common parameter examples based on tool characteristics \n\n** note matter item ：**\n- multiple parameters separated by spaces \n- ensure parameter format is correct ， avoid command injection \n- this parameter will be appended directly to the end of the command \n"
+  required: false
+  format: "positional"

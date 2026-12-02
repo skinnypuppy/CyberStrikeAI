@@ -27,8 +27,8 @@ func RegisterKnowledgeTool(
 	// 注册第一个工具：获取所有可用的风险类型列表
 	listRiskTypesTool := mcp.Tool{
 		Name:             builtin.ToolListKnowledgeRiskTypes,
-		Description:      "获取知识库中所有可用的风险类型（risk_type）列表。在搜索知识库之前，可以先调用此工具获取可用的风险类型，然后使用正确的风险类型进行精确搜索，这样可以大幅减少检索时间并提高检索准确性。",
-		ShortDescription: "获取知识库中所有可用的风险类型列表",
+		Description:      "Get a list of all available risk types (risk_type) in the knowledge base. Before searching the knowledge base, you can call this tool first to get available risk types, then use the correct risk type for precise search, which can significantly reduce retrieval time and improve retrieval accuracy.",
+		ShortDescription: "Get all available risk type list in knowledge base",
 		InputSchema: map[string]interface{}{
 			"type":       "object",
 			"properties": map[string]interface{}{},
@@ -85,18 +85,18 @@ func RegisterKnowledgeTool(
 	// 注册第二个工具：搜索知识库（保持原有功能）
 	searchTool := mcp.Tool{
 		Name:             builtin.ToolSearchKnowledgeBase,
-		Description:      "在知识库中搜索相关的安全知识。当你需要了解特定漏洞类型、攻击技术、检测方法等安全知识时，可以使用此工具进行检索。工具基于向量嵌入与余弦相似度检索（与 Agent retriever 语义一致）。建议：在搜索前可以先调用 " + builtin.ToolListKnowledgeRiskTypes + " 工具获取可用的风险类型，然后使用正确的 risk_type 参数进行精确搜索，这样可以大幅减少检索时间。",
-		ShortDescription: "搜索知识库中的安全知识（向量语义检索）",
+		Description:      "Search for relevant security knowledge in the knowledge base. Use this tool when you need to understand specific vulnerability types, attack techniques, detection methods, etc. The tool is based on vector embedding and cosine similarity retrieval (consistent with Agent retriever semantics). Suggestion: Before searching, you can first call " + builtin.ToolListKnowledgeRiskTypes + " tool to get available risk types, then use the correct risk_type parameter for precise search, which can significantly reduce retrieval time.",
+		ShortDescription: "Search security knowledge in knowledge base (vector semantic retrieval)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"query": map[string]interface{}{
 					"type":        "string",
-					"description": "搜索查询内容，描述你想要了解的安全知识主题",
+					"description": "Search query content, describe the security knowledge topic you want to understand",
 				},
 				"risk_type": map[string]interface{}{
 					"type":        "string",
-					"description": "可选：指定风险类型（如：SQL注入、XSS、文件上传等）。建议先调用 " + builtin.ToolListKnowledgeRiskTypes + " 工具获取可用的风险类型列表，然后使用正确的风险类型进行精确搜索，这样可以大幅减少检索时间。如果不指定则搜索所有类型。",
+					"description": "Optional: specify risk type (e.g. SQL injection, XSS, file upload, etc.). It is recommended to first call " + builtin.ToolListKnowledgeRiskTypes + " tool to get available risk type list, then use the correct risk type for precise search, which can significantly reduce retrieval time. If not specified, search all types.",
 				},
 			},
 			"required": []string{"query"},
@@ -282,14 +282,14 @@ func RegisterKnowledgeTool(
 func RegisterTaxonomyTool(server *mcp.Server, logger *zap.Logger) {
 	server.RegisterTool(mcp.Tool{
 		Name:             builtin.ToolLookupSecurityTaxonomy,
-		Description:      "离线查询 WSTG、CWE 或 MITRE ATT&CK 分类编号与简述，用于标注和核对报告。",
-		ShortDescription: "查询安全分类编号与简述",
+		Description:      "Offline query WSTG, CWE, or MITRE ATT&CK classification numbers and brief descriptions, used for labeling and verifying reports.",
+		ShortDescription: "Query security classification numbers and brief descriptions",
 		Annotations:      map[string]bool{"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"source": map[string]any{"type": "string", "enum": []string{"wstg", "cwe", "attack"}},
-				"query":  map[string]any{"type": "string", "description": "完整编号或以空格分隔的关键词"},
+				"query":  map[string]any{"type": "string", "description": "Full number or space-separated keywords"},
 				"limit":  map[string]any{"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
 			},
 			"required": []string{"source", "query"},

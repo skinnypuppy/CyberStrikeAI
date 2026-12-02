@@ -1,51 +1,29 @@
 name: "volatility3"
 command: "volatility3"
 enabled: true
-short_description: "Volatility3内存取证分析工具"
-description: |
-  Volatility3是Volatility框架的下一代版本，用于内存取证分析。
-
-  **主要功能：**
-  - 内存转储分析
-  - 高级插件系统
-  - 改进的性能
-  - 更好的文档
-
-  **使用场景：**
-  - 内存取证
-  - 恶意软件分析
-  - 事件响应
-  - 数字取证
+short_description: ' Volatility3 memory forensics analysis tool '
+description: "Volatility3 is Volatility framework down one proxy version original ， used to in exist forensic analysis 。\n\n** main need function can ：**\n- memory dump analysis \n- advanced plugin system \n- improved performance \n- better documentation \n\n** use scenario ：**\n- in exist get certificate \n- malware analysis \n- matter item response \n- digital forensics \n"
 parameters:
-  - name: "memory_file"
-    type: "string"
-    description: "内存转储文件路径"
-    required: true
-    flag: "-f"
-    format: "flag"
-  - name: "plugin"
-    type: "string"
-    description: "要执行的Volatility3插件"
-    required: true
-    position: 0
-    format: "positional"
-  - name: "output_file"
-    type: "string"
-    description: "输出文件路径"
-    required: false
-    flag: "-o"
-    format: "flag"
-  - name: "additional_args"
-    type: "string"
-    description: |
-      额外的volatility3参数。用于传递未在参数列表中定义的volatility3选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
-    required: false
-    format: "positional"
+- name: "memory_file"
+  type: "string"
+  description: ' memory dump file path '
+  required: true
+  flag: "-f"
+  format: "flag"
+- name: "plugin"
+  type: "string"
+  description: ' to execute Volatility3 insert item '
+  required: true
+  position: 0
+  format: "positional"
+- name: "output_file"
+  type: "string"
+  description: ' output file path '
+  required: false
+  flag: "-o"
+  format: "flag"
+- name: "additional_args"
+  type: "string"
+  description: " extra volatility3 parameter 。 used to pass items not defined in the parameter list volatility3 option 。\n\n** example value ：**\n- add common parameter examples based on tool characteristics \n\n** note matter item ：**\n- multiple parameters separated by spaces \n- ensure parameter format is correct ， avoid command injection \n- this parameter will be appended directly to the end of the command \n"
+  required: false
+  format: "positional"

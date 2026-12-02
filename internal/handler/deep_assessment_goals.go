@@ -103,7 +103,7 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 	defs := []agentruntime.Tool{
 		{
 			Name:        "set_constraints",
-			Description: "提取用户在目标或补充限制中显式声明的 allow/deny 操作边界（可选，无显式边界时不调用；禁止凭空编造）。",
+			Description: "Extract allow/deny operational boundaries explicitly declared by the user in target or supplementary constraints (optional, do not call when no explicit boundaries; prohibit fabricating).",
 			Exposure:    "direct",
 			Parameters: assessmentObject(map[string]any{
 				"constraints": map[string]any{
@@ -118,7 +118,7 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 		},
 		{
 			Name:        "set_goals",
-			Description: "提交可独立核验的最终交付子目标（禁止将信息收集、端口扫描、枚举过程写成子目标）。目标完全缺失或严重歧义时填 question。",
+			Description: "Submit independently verifiable final delivery sub-goals (prohibit writing information gathering, port scanning, enumeration process as sub-goals). When goal is completely missing or severely ambiguous, fill question.",
 			Exposure:    "direct",
 			Parameters: assessmentObject(map[string]any{
 				"goals": map[string]any{

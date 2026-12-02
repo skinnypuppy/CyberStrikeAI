@@ -31,27 +31,27 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- list ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskList,
-		Description:      "列出批量任务队列（精简摘要，省上下文）。含队列元数据、子任务 id/status/截断后的 message、各状态计数。完整子任务（含 result/error/conversationId/时间等）请用 batch_task_get(queue_id)。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确提及查看/管理批量任务、任务队列时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "列出批量任务队列",
+		Description:      "List batch task queues (concise summary, context-light). Includes queue metadata, sub-task id/status/truncated message, and per-state counts. For full sub-tasks (including result/error/conversationId/time, etc.), use batch_task_get(queue_id).\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly mentions viewing/managing batch tasks or task queues. Do not call it when the user has not requested it.",
+		ShortDescription: "List batch task queues",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"status": map[string]interface{}{
 					"type":        "string",
-					"description": "筛选状态：all（默认）、pending、running、paused、completed、cancelled",
+					"description": "Filter status: all (default), pending, running, paused, completed, cancelled",
 					"enum":        []string{"all", "pending", "running", "paused", "completed", "cancelled"},
 				},
 				"keyword": map[string]interface{}{
 					"type":        "string",
-					"description": "按队列 ID 或标题模糊搜索",
+					"description": "Fuzzy search by queue ID or title",
 				},
 				"page": map[string]interface{}{
 					"type":        "integer",
-					"description": "页码，从 1 开始，默认 1",
+					"description": "Page number, starting from 1, default 1",
 				},
 				"page_size": map[string]interface{}{
 					"type":        "integer",
-					"description": "每页条数，默认 20，最大 100",
+					"description": "Items per page, default 20, max 100",
 				},
 			},
 		},
@@ -112,14 +112,14 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- get ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskGet,
-		Description:      "根据 queue_id 获取单个批量任务队列详情（含子任务列表、Cron、调度开关与最近错误信息）。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确提及查看/管理批量任务、任务队列时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "获取批量任务队列详情",
+		Description:      "Get details of a single batch task queue by queue_id (includes sub-task list, Cron, schedule toggle, and recent error information).\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly mentions viewing/managing batch tasks or task queues. Do not call it when the user has not requested it.",
+		ShortDescription: "Get batch task queue details",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 			},
 			"required": []string{"queue_id"},
@@ -139,61 +139,61 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- create ---
 	reg(mcp.Tool{
 		Name: builtin.ToolBatchTaskCreate,
-		Description: `⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求创建批量任务、任务队列时才可调用。禁止在用户未提及”批量任务””任务队列””定时任务”等关键词时自行调用。如果用户只是让你做某件事，请在当前对话中直接完成，不要自作主张创建任务队列。
+		Description: `⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests creating batch tasks or task queues. Do not call it when the user has not mentioned \"batch task\", \"task queue\", \"scheduled task\", etc. keywords. If the user just asks you to do something, complete it directly in the current conversation; do not autonomously create task queues.
 
-【用途】应用内「任务管理 / 批量任务队列」：把多条彼此独立的用户指令登记成一条队列，便于在界面里查看进度、暂停/继续、定时重跑等。这是队列数据与调度入口，不是再开一个”子代理会话”替你探索当前问题。
+【Usage】In-app \"Task Management / Batch Task Queue\": register multiple independent user instructions into a queue for viewing progress, pausing/continuing, scheduled re-run, etc. in the interface. This is queue data and scheduling entry, not opening another \"sub-agent session\" to explore the current problem.
 
-【何时用】用户明确要批量排队执行、Cron 周期跑同一批指令、或需要与任务管理页面对齐时调用。需要即时追问、强依赖当前对话上下文的分析/编码，应在本对话内直接完成，不要为了”委派”而创建队列。
+【When to use】Use when the user explicitly wants batch queued execution, Cron periodic running of the same batch of instructions, or alignment with the task management page. For instant follow-up queries or analysis/coding that strongly depends on the current conversation context, complete it directly in this conversation; do not create queues for the sake of \"delegation\".
 
-【参数】tasks（字符串数组）或 tasks_text（多行，每行一条）二选一；每项是一条将来由系统按队列顺序执行的指令文案。agent_mode：single（Pi 单代理，默认）、deep / plan_execute / supervisor（需系统启用多代理）。非”把主对话拆给子代理”。schedule_mode：manual（默认）或 cron；cron 须填 cron_expr（5 段，如 “0 */6 * * *”）。
+【Parameters】tasks (string array) or tasks_text (multi-line, one per line) — choose one; each item is an instruction text to be executed by the system in queue order in the future. agent_mode: single (Pi single agent, default), deep / plan_execute / supervisor (requires system multi-agent enabled). Not \"splitting the main conversation to sub-agents\". schedule_mode: manual (default) or cron; cron requires cron_expr (5 segments, e.g. \"0 */6 * * *\").
 
-【执行】默认创建后为 pending，不自动跑。execute_now=true 可创建后立即跑；否则之后调用 batch_task_start。Cron 自动下一轮需 schedule_enabled 为 true（可用 batch_task_schedule_enabled）。`,
-		ShortDescription: "任务管理：创建批量任务队列（登记多条指令，可选立即或 Cron）",
+【Execution】Defaults to pending after creation, does not auto-run. execute_now=true starts immediately after creation; otherwise call batch_task_start later. Cron auto next round requires schedule_enabled=true (use batch_task_schedule_enabled).`,
+		ShortDescription: "Task Management: Create batch task queue (register multiple instructions, optional immediate or Cron)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"title": map[string]interface{}{
 					"type":        "string",
-					"description": "可选队列标题，便于在任务管理中识别",
+					"description": "Optional queue title for identification in task management",
 				},
 				"role": map[string]interface{}{
 					"type":        "string",
-					"description": "队列使用的角色名，空表示默认",
+					"description": "Role name used by the queue, empty means default",
 				},
 				"tasks": map[string]interface{}{
 					"type":        "array",
-					"description": "队列中的子任务指令，每项一条独立待执行文案（与 tasks_text 二选一）",
+					"description": "Sub-task instructions in the queue, one independent pending item per entry (choose one of tasks or tasks_text)",
 					"items":       map[string]interface{}{"type": "string"},
 				},
 				"tasks_text": map[string]interface{}{
 					"type":        "string",
-					"description": "多行文本，每行一条子任务指令（与 tasks 二选一）",
+					"description": "Multi-line text, one sub-task instruction per line (choose one of tasks or tasks_text)",
 				},
 				"agent_mode": map[string]interface{}{
 					"type":        "string",
-					"description": "执行模式：single（Pi，默认）、deep/plan_execute/supervisor（Agent 编排，需启用多代理）",
+					"description": "Execution mode: single (Pi, default), deep/plan_execute/supervisor (Agent orchestration, requires multi-agent enabled)",
 					"enum":        []string{"single", "deep", "plan_execute", "supervisor"},
 				},
 				"schedule_mode": map[string]interface{}{
 					"type":        "string",
-					"description": "manual（仅手工/启动后跑）或 cron（按表达式触发）",
+					"description": "manual (only manual/start runs) or cron (triggered by expression)",
 					"enum":        []string{"manual", "cron"},
 				},
 				"cron_expr": map[string]interface{}{
 					"type":        "string",
-					"description": "schedule_mode 为 cron 时必填。标准 5 段：分钟 小时 日 月 星期，例如 \"0 */6 * * *\"、\"30 2 * * 1-5\"",
+					"description": "Required when schedule_mode is cron. Standard 5 segments: minute hour day month weekday, e.g. \"0 */6 * * *\", \"30 2 * * 1-5\"",
 				},
 				"execute_now": map[string]interface{}{
 					"type":        "boolean",
-					"description": "创建后是否立即开始执行队列，默认 false（pending，需 batch_task_start）",
+					"description": "Whether to start executing the queue immediately after creation, default false (pending, needs batch_task_start)",
 				},
 				"project_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列内子对话绑定的项目 ID（可选，未指定时使用 config.project.default_project_id）",
+					"description": "Project ID bound to sub-conversations within the queue (optional, uses config.project.default_project_id if not specified)",
 				},
 				"concurrency": map[string]interface{}{
 					"type":        "integer",
-					"description": "同时执行的子任务数，默认 1（串行），最大 8。含扫描类工具时建议 1-2。",
+					"description": "Number of sub-tasks executed concurrently, default 1 (serial), max 8. Recommend 1-2 when containing scan-type tools.",
 				},
 			},
 		},
@@ -270,17 +270,17 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- start ---
 	reg(mcp.Tool{
 		Name: builtin.ToolBatchTaskStart,
-		Description: `启动或继续执行批量任务队列（pending / paused）。
-与 batch_task_create 配合使用：仅创建队列不会自动执行，需调用本工具才会开始跑子任务。
+		Description: `Start or continue executing a batch task queue (pending / paused).
+Used with batch_task_create: creating the queue alone does not auto-execute; you must call this tool to start running sub-tasks.
 
-⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求启动/继续批量任务时才可调用。不要在用户未要求时自行调用。`,
-		ShortDescription: "启动/继续批量任务队列（创建后需调用才会执行）",
+⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests starting/continuing batch tasks. Do not call it when the user has not requested it.`,
+		ShortDescription: "Start/continue batch task queue (must call after creation to execute)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 			},
 			"required": []string{"queue_id"},
@@ -304,14 +304,14 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- rerun (reset + start for completed/cancelled queues) ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskRerun,
-		Description:      "重跑已完成或已取消的批量任务队列。会重置所有子任务状态后重新执行一轮。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求重跑批量任务时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "重跑批量任务队列",
+		Description:      "Re-run a completed or cancelled batch task queue. Resets all sub-task statuses and executes a new round.\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests re-running batch tasks. Do not call it when the user has not requested it.",
+		ShortDescription: "Re-run batch task queue",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 			},
 			"required": []string{"queue_id"},
@@ -345,14 +345,14 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- pause ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskPause,
-		Description:      "暂停正在运行的批量任务队列（当前子任务会被取消）。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求暂停批量任务时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "暂停批量任务队列",
+		Description:      "Pause a running batch task queue (current sub-task will be cancelled).\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests pausing batch tasks. Do not call it when the user has not requested it.",
+		ShortDescription: "Pause batch task queue",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 			},
 			"required": []string{"queue_id"},
@@ -372,14 +372,14 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- delete queue ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskDelete,
-		Description:      "删除批量任务队列及其子任务记录。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求删除批量任务队列时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "删除批量任务队列",
+		Description:      "Delete a batch task queue and its sub-task records.\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests deleting a batch task queue. Do not call it when the user has not requested it.",
+		ShortDescription: "Delete batch task queue",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 			},
 			"required": []string{"queue_id"},
@@ -408,31 +408,31 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- update metadata (title/role/agentMode) ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskUpdateMetadata,
-		Description:      "修改批量任务队列的标题、角色和代理模式。仅在队列非 running 状态下可修改。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求修改批量任务队列属性时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "修改批量任务队列标题/角色/代理模式",
+		Description:      "Modify the title, role, and agent mode of a batch task queue. Only modifiable when the queue is not in running state.\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests modifying batch task queue properties. Do not call it when the user has not requested it.",
+		ShortDescription: "Modify batch task queue title/role/agent mode",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 				"title": map[string]interface{}{
 					"type":        "string",
-					"description": "新标题（空字符串清除标题）",
+					"description": "New title (empty string clears title)",
 				},
 				"role": map[string]interface{}{
 					"type":        "string",
-					"description": "新角色名（空字符串使用默认角色）",
+					"description": "New role name (empty string uses default role)",
 				},
 				"agent_mode": map[string]interface{}{
 					"type":        "string",
-					"description": "代理模式：single、deep、plan_execute、supervisor",
+					"description": "Agent mode: single, deep, plan_execute, supervisor",
 					"enum":        []string{"single", "deep", "plan_execute", "supervisor"},
 				},
 				"concurrency": map[string]interface{}{
 					"type":        "integer",
-					"description": "同时执行的子任务数，默认 1，最大 8",
+					"description": "Number of concurrent sub-tasks, default 1, max 8",
 				},
 			},
 			"required": []string{"queue_id"},
@@ -461,17 +461,17 @@ func RegisterBatchTaskMCPTools(mcpServer *mcp.Server, h *AgentHandler, logger *z
 	// --- update schedule ---
 	reg(mcp.Tool{
 		Name: builtin.ToolBatchTaskUpdateSchedule,
-		Description: `修改批量任务队列的调度方式和 Cron 表达式。仅在队列非 running 状态下可修改。
-schedule_mode 为 cron 时必须提供有效 cron_expr；为 manual 时会清除 Cron 配置。
+		Description: `Modify the scheduling method and Cron expression of a batch task queue. Only modifiable when the queue is not in running state.
+schedule_mode as cron requires a valid cron_expr; as manual clears Cron configuration.
 
-⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求修改批量任务调度配置时才可调用。不要在用户未要求时自行调用。`,
-		ShortDescription: "修改批量任务调度配置（Cron 表达式）",
+⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests modifying batch task scheduling configuration. Do not call it when the user has not requested it.`,
+		ShortDescription: "Modify batch task scheduling configuration (Cron expression)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 				"schedule_mode": map[string]interface{}{
 					"type":        "string",
@@ -520,17 +520,17 @@ schedule_mode 为 cron 时必须提供有效 cron_expr；为 manual 时会清除
 	// --- schedule enabled ---
 	reg(mcp.Tool{
 		Name: builtin.ToolBatchTaskScheduleEnabled,
-		Description: `设置是否允许 Cron 自动触发该队列。关闭后仍保留 Cron 表达式，仅停止定时自动跑；可用手工「启动」执行。
-仅对 schedule_mode 为 cron 的队列有意义。
+		Description: `Set whether Cron auto-trigger is allowed for this queue. Turning off retains the Cron expression but stops scheduled auto-run; you can still use manual \"start\" execution.
+Only meaningful for queues with schedule_mode as cron.
 
-⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求开关批量任务自动调度时才可调用。不要在用户未要求时自行调用。`,
-		ShortDescription: "开关批量任务 Cron 自动调度",
+⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests toggling batch task auto-scheduling. Do not call it when the user has not requested it.`,
+		ShortDescription: "Toggle batch task Cron auto-scheduling",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 				"schedule_enabled": map[string]interface{}{
 					"type":        "boolean",
@@ -562,18 +562,18 @@ schedule_mode 为 cron 时必须提供有效 cron_expr；为 manual 时会清除
 	// --- add task ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskAdd,
-		Description:      "向处于 pending 状态的队列追加一条子任务。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求向批量任务队列添加子任务时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "批量队列添加子任务",
+		Description:      "Append a sub-task to a queue in pending state.\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests adding a sub-task to the batch task queue. Do not call it when the user has not requested it.",
+		ShortDescription: "Add sub-task to batch queue",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 				"message": map[string]interface{}{
 					"type":        "string",
-					"description": "任务指令内容",
+					"description": "Task instruction content",
 				},
 			},
 			"required": []string{"queue_id", "message"},
@@ -596,22 +596,22 @@ schedule_mode 为 cron 时必须提供有效 cron_expr；为 manual 时会清除
 	// --- update task ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskUpdate,
-		Description:      "修改 pending 队列中仍为 pending 的子任务文案。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求修改批量子任务内容时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "更新批量子任务内容",
+		Description:      "Modify pending sub-task text in pending queue.\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests modifying batch sub-task content. Do not call it when the user has not requested it.",
+		ShortDescription: "Update batch sub-task content",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": "子任务 ID",
+					"description": "Sub-task ID",
 				},
 				"message": map[string]interface{}{
 					"type":        "string",
-					"description": "新的任务指令",
+					"description": "New task instruction",
 				},
 			},
 			"required": []string{"queue_id", "task_id", "message"},
@@ -634,18 +634,18 @@ schedule_mode 为 cron 时必须提供有效 cron_expr；为 manual 时会清除
 	// --- remove task ---
 	reg(mcp.Tool{
 		Name:             builtin.ToolBatchTaskRemove,
-		Description:      "从 pending 队列中删除仍为 pending 的子任务。\n\n⚠️ 调用约束：本工具属于「任务管理」模块，仅当用户明确要求删除批量子任务时才可调用。不要在用户未要求时自行调用。",
-		ShortDescription: "删除批量子任务",
+		Description:      "Delete a pending sub-task from pending queue.\n\n⚠️ Usage constraint: This tool belongs to the \"Task Management\" module and should only be called when the user explicitly requests deleting batch sub-tasks. Do not call it when the user has not requested it.",
+		ShortDescription: "Delete batch sub-task",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"queue_id": map[string]interface{}{
 					"type":        "string",
-					"description": "队列 ID",
+					"description": "Queue ID",
 				},
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": "子任务 ID",
+					"description": "Sub-task ID",
 				},
 			},
 			"required": []string{"queue_id", "task_id"},
