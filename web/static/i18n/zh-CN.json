@@ -2405,7 +2405,10 @@
     "connectionErrorLabel": "连接错误：",
     "secondsUnit": "秒",
     "urlLabel": "URL",
-    "loadExternalMCPFailed": "加载失败"
+    "loadExternalMCPFailed": "加载失败",
+    "unknownStatus": "未知",
+    "unknown": "未知",
+    "builtin": "内置"
   },
   "settings": {
     "title": "系统设置",
@@ -7129,7 +7132,9 @@
     "toolCountTag": "{{count}} 个工具",
     "transportRequired": "\"{{name}}\" 需要指定 command（stdio）或 url + type（http/sse）",
     "unsavedTag": "未保存 {{count}} 项",
-    "valueMustBeObject": "\"{{name}}\" 的配置必须是对象"
+    "valueMustBeObject": "\"{{name}}\" 的配置必须是对象",
+    "startSubmitted": "已提交启动请求，正在后台连接",
+    "stoppedOk": "外部 MCP 已停止"
   },
   "capability": {
     "mcpTools": "MCP 工具",

@@ -2449,7 +2449,10 @@
     "connectionErrorLabel": "Connection error:",
     "secondsUnit": "s",
     "urlLabel": "URL",
-    "loadExternalMCPFailed": "Load failed"
+    "loadExternalMCPFailed": "Load failed",
+    "unknownStatus": "Unknown",
+    "unknown": "Unknown",
+    "builtin": "Built-in"
   },
   "settings": {
     "title": "System settings",
@@ -7223,7 +7226,9 @@
     "toolCountTag": "{{count}} tools",
     "transportRequired": "\"{{name}}\" requires command (stdio) or url + type (http/sse)",
     "unsavedTag": "{{count}} unsaved",
-    "valueMustBeObject": "The configuration for \"{{name}}\" must be an object"
+    "valueMustBeObject": "The configuration for \"{{name}}\" must be an object",
+    "startSubmitted": "Start submitted, connecting in the background",
+    "stoppedOk": "External MCP stopped"
   },
   "capability": {
     "mcpTools": "MCP tools",

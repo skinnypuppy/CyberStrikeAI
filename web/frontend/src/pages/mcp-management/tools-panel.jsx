@@ -109,7 +109,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
             dataIndex: 'is_external',
             width: 180,
             render: (value, record) => (
-                <Tag size="small" color={value ? 'blue' : 'grey'}>{sourceLabel(record)}</Tag>
+                <Tag size="small" color={value ? 'blue' : 'grey'}>{sourceLabel(record, t)}</Tag>
             )
         },
         {

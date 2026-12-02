@@ -45,7 +45,8 @@ function validateConfigMap(raw, { editingName }) {
         const transport = config.type || config.transport || (config.command ? 'stdio' : (config.url ? 'http' : ''));
         if (!transport) return { error: t('mcpManagement.transportRequired', { name }, `"${name}" 需要指定 command（stdio）或 url + type（http/sse）`) };
         if (transport === 'stdio' && !config.command) return { error: t('mcpManagement.stdioCommandRequired', { name }, `"${name}" 的 stdio 模式需要 command`) };
-        if ((transport === 'http' || transport === 'sse') && !config.url) return { error: `"${name}" 的 ${transport} 模式需要 url` };
+        if (transport === 'http' && !config.url) return { error: t('mcp.configHttpNeedUrl', { name }, `Config error: "${name}" http mode needs url`) };
+        if (transport === 'sse' && !config.url) return { error: t('mcp.configSseNeedUrl', { name }, `Config error: "${name}" sse mode needs url`) };
     }
     return { error: '', names };
 }
@@ -201,7 +202,7 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
                 {servers.map(([name, server]) => {
                     const config = server?.config || {};
                     const status = String(server?.status || 'disconnected');
-                    const meta = connectionMeta(status);
+                    const meta = connectionMeta(status, t);
                     const transport = transportOf(config);
                     const connected = status === 'connected';
                     return (

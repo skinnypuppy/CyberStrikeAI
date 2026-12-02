@@ -2430,7 +2430,10 @@
     "connectionErrorLabel": "Ошибка подключения:",
     "secondsUnit": "с",
     "urlLabel": "URL",
-    "loadExternalMCPFailed": "Ошибка загрузки"
+    "loadExternalMCPFailed": "Ошибка загрузки",
+    "unknownStatus": "Неизвестно",
+    "unknown": "Неизвестно",
+    "builtin": "Встроенный"
   },
   "settings": {
     "title": "Системные настройки",
@@ -7091,7 +7094,9 @@
     "toolCountTag": "Инструментов: {{count}}",
     "transportRequired": "Для \"{{name}}\" требуется command (stdio) или url + type (http/sse)",
     "unsavedTag": "Не сохранено: {{count}}",
-    "valueMustBeObject": "Конфигурация для \"{{name}}\" должна быть объектом"
+    "valueMustBeObject": "Конфигурация для \"{{name}}\" должна быть объектом",
+    "startSubmitted": "Запрос на запуск отправлен, подключение в фоновом режиме",
+    "stoppedOk": "Внешний MCP остановлен"
   },
   "capability": {
     "mcpTools": "Инструменты MCP",
