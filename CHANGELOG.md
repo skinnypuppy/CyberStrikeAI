@@ -1,12 +1,32 @@
 # Changelog
 
-## 2026-12-02 · v1.8.3 容器化部署、Pi 1.7 运行时升级、插件平台与图谱/验收增强
+## 2026-12-02 · v1.8.3 Containerized deployment, Pi 1.7 runtime upgrade, plugin platform and graph/acceptance enhancements
 
-- **Docker / Docker Compose 双档位容器部署与 GHCR 多架构发布**：新增多阶段 `Dockerfile`（默认 `slim` 轻量版与 `--target kali` 全量安全工具增强版）、`docker-compose.yml`、`.env.example` 与容器启动/健康检查脚本，支持 `linux/amd64` 与 `linux/arm64` 自动构建推送 GHCR；通过配置目录挂载与符号链接规避单文件 bind-mount 原子写 `EBUSY`，镜像升级时自动同步 `config.yaml` 版本号；新增 `CYBERSTRIKE_CONTAINER` 容器模式识别与 `CYBERSTRIKE_HTTP` 环境变量开关，拦截容器内源码重编译并在「更新状态」页给出镜像升级指引。
-- **Pi 1.7.0 运行时升级、热进程池与网络韧性增强**：升级 Pi SDK 至 `1.7.0`（`undici` `8.12.4`），统一技能加载至原生 `loadSkills`，移除旧 LLM 客户端冗余路径并支持宿主工具返回原生图片块与 QuickJS-WASI `codemode` 批量编排；引入严格取消隔离的 Pi Worker 热进程池复用，升级宿主文件/编辑/`glob`/`grep` 流式边界与图片读取回执；修复分片后量子 TLS `ClientHello`、握手 `ECONNRESET`、过期 Fake-IP DNS 与失效本地代理导致的模型连接失败，新增 IPv4 / TLS 1.2 / 直连回退。
-- **深度测评交互式 DAG 图谱、成果溯源与验收自动关联加固**：恢复并升级深度测评探索图与项目资产关系交互式有向无环图（DAG），支持已记录漏洞/发现的链路溯源与关联成果聚焦；修复零意图规划空转、未关联声明目标提取与经典对话沉淀资产同步至项目范围；`Plan-Execute` 编排器轮次预算对齐 `max_iterations` 并在触顶时保留阶段产出；支持 Agent 生命周期内自动绑定验收证据，并将 `GET /deep-assessments/:id/acceptance` 与阶段报告改为纯只读，无模型关键词匹配降级为「待人工复核」，自动关联拒绝失败回执、扩大窗口至 100 条事实并补充 30 秒限流与取消保护。
-- **插件能力平台（Plugin Hub）**：新增插件能力平台与市场目录管理（默认精选保留 ARTEX，支持自定义新增、删除与恢复目录项），提供嵌入式 WebUI 端口/主机代理、统一受控 LLM 网关、驱动修复指引、故障诊断、一键移交 CSAI Agent 排障及 Docker 不可用时的异常容器插件卸载能力。
-- **系统设置、一键更新分支切换与前端性能治理**：控制台支持新建与删除模型通道，增加视觉模型与知识库 GUI 快捷配置入口；「一键更新」支持拉取远端分支列表并选择/切换目标分支；全局透传 `GET` 请求 `AbortSignal`，消除历史长会话全量加载卡顿、轮询活锁与跨页切换 HTTP 阻塞，并在聊天工作台顶部恢复活跃任务状态栏。
+- **Docker / Docker Compose two-tier container deployment with GHCR multi-arch publishing**: Added multi-stage `Dockerfile` (default `slim` lightweight and `--target kali` full security tool enhanced version), `docker-compose.yml`, `.env.example`, and container startup/health check scripts, supporting automatic build and push to GHCR for `linux/amd64` and `linux/arm64`; avoids single-file bind-mount atomic write `EBUSY` through config directory mounting and symlink rules; automatically syncs `config.yaml` version number on image upgrade; added `CYBERSTRIKE_CONTAINER` container mode identification and `CYBERSTRIKE_HTTP` environment variable switch, intercepts source code recompilation inside containers and provides image upgrade guidance on the "Update Status" page.
+- **Pi 1.7.0 runtime upgrade, hot process pool and network resilience enhancements**: Upgraded Pi SDK to `1.7.0` (`undici` `8.12.4`), unified skill loading to native `loadSkills`, removed redundant old LLM client paths and supports host tools returning native image blocks and QuickJS-WASI `codemode` batch orchestration; introduced strictly cancel-isolated Pi Worker hot process pool reuse, upgraded host file/edit/`glob`/`grep` streaming boundaries and image read receipts; fixed model connection failures caused by post-shard quantum TLS `ClientHello`, handshake `ECONNRESET`, expired Fake-IP DNS and invalid local proxy; added IPv4 / TLS 1.2 / direct connect fallback.
+- **Deep assessment interactive DAG graph, result traceability and acceptance auto-correlation hardening**: Restored and upgraded deep assessment exploration graph and project asset relationship interactive directed acyclic graph (DAG), supports link traceability for recorded vulnerabilities/discoveries and related result focus; fixed zero-intent planning idle spin, unassociated declared goal extraction and classic conversation-accumulated assets syncing to project scope; `Plan-Execute` orchestrator round budget aligns with `max_iterations` and retains stage output when hitting top; supports Agent lifecycle auto-binding acceptance evidence, and changed `GET /deep-assessments/:id/acceptance` and stage reports to pure read-only, no model keyword match fallback to "pending manual review", auto-correlated rejected failure receipts, expanded window to 100 facts and added 30 second rate limiting and cancel protection.
+- **Plugin capability platform (Plugin Hub)**: Added plugin capability platform and market catalog management (default curated retains ARTEX, supports custom add, delete and restore catalog items), provides embedded WebUI port/host proxy, unified controlled LLM gateway, driver repair guidance, fault diagnosis, one-click handoff to CSAI Agent troubleshooting, and exception container plugin uninstall capability when Docker is unavailable.
+- **System settings, one-click update branch switching and frontend performance governance**: Console supports creating and deleting model channels, adds visual model and knowledge base GUI shortcut configuration entry; "One-click update" supports fetching remote branch list and selecting/switching target branch; globally passes `GET` request `AbortSignal`, eliminates historical long session full load stutter, polling livelock and cross-page switching HTTP blocking, and restores active task status bar at the top of the chat workbench.
+
+## 2026-12-02 · i18n Completion — Go Tool Descriptions, Storage Categories & Disabled Knowledge Messages
+
+Final backend-side English translation pass on the `i18n/english-translation` track:
+
+- **Translated all MCP tool descriptions:** `batch_task_mcp.go` (12 batch queue tools), `vision/tool.go` (analyze_image), `knowledge/tool.go` (risk types, search, taxonomy), `vulnerability_tools.go` (record/list/get/update), `asset_tools.go` (create/get/query/update/delete/complete-scan), `app.go` (WebShell exec/list_dir/read/write/list/add/update/delete/test), `execution_control_tools.go` (get/wait/cancel execution), `c2_tools.go` (listener/session/task/manage/payload/event/profile/file), `project_fact_tools.go` (upsert/get/list/search/deprecate/restore), `deep_assessment_goals.go` (set_constraints/set_goals). All `Description`, `ShortDescription`, and property `description` fields now in English; ~100 Chinese strings removed from Go sources.
+- **Translated storage category labels & hints:** `internal/storage/category.go` — 8 categories (Agent workspace, Tool output spill, Conversation artifacts, Plan task boards, C2 artifacts, Chat uploads, Workflow checkpoints, Diagnostic logs) now return English labels/hints via the settings API.
+- **Translated disabled knowledge-base messages:** 14 hardcoded "知识库功能未启用，请前往系统设置启用知识检索功能" messages in `internal/app/app.go` knowledge routes now return "Knowledge base not enabled. Go to system settings to enable knowledge retrieval."
+- **Translated RBAC system role names:** `internal/database/rbac.go` built-in roles (Administrator, Operator, Auditor, Viewer) now use English names/descriptions.
+- **Rebuilt** Go server binary (`go build ./cmd/server/`) and `web/static/app` frontend bundles; verified clean build with 3142 modules.
+
+## 2026-12-02 · Docker Fix Branches — ARTEX iframe proxy & plugin embed stability
+
+Fixes on `fix/plugin-docker-iframe-proxy` and `fix/artex-docker-iframe`:
+
+- **ARTEX iframe proxy:** Switched Plugin Hub catalog entry from the original ARTEX image to BaaRai/ARTEX (`ghcr.io/baarai/artex:latest`, v0.7.1). Added `ARTEX_ALLOW_UNISOLATED` for the agent isolation self-test. The Open App button now enables for `running` state (not just `healthy`), so externally managed containers can be embedded.
+- **Plugin embed flow:** `webTarget()` accepts any non-removed state (falls back to default route/entryPath/bearer when `spec()` validation fails). `SavePluginWebOrigin` accepts healthy OR running installs. `reconcileInstance()` preserves endpoint/port on restart unless `desired_state == running`. Embed session endpoint returns 201 instead of 503.
+- **Docker readiness:** Raised compose health-check timeout 15s → 600s in `runner/docker.go` to accommodate slow cold starts.
+- **Container correction:** If an ARTEX container fails or is stuck, remove it entirely (`docker rm -f <container>`) before letting CyberStrike recreate it; do not attempt to start over an existing stopped container. The plugin network (`csai-p-<install-id>_default`) may need to be pruned (`docker network prune`) if port/bind conflicts persist.
+
 
 ## 2026-12-01 · English Translation — Final Fixes & Completion
 
@@ -19,8 +39,6 @@ Final cleanup pass on the English translation track (`i18n/english-translation`)
 
 ### Known remaining hardcoded Chinese (backend-authored data; requires backend-side work, out of scope for this frontend pass)
 
-- MCP tool descriptions (e.g. C2 tool descriptions like “获取 C2 事件”) come from backend API responses; frontend `t()` cannot translate server-generated data.
-- System settings category names (e.g. “Agent 工作区”, “工具输出缓存”) and audit-log messages (e.g. “登录成功”) are backend-authored.
 - User-created skill/agent markdown bodies and custom role YAML descriptions are backend-authored by design.
 
 ## 2026-11-29 · English Translation (Complete)
