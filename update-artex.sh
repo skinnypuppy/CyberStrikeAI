@@ -150,4 +150,10 @@ if [ "$OLD_IMAGE" != "$NEW_IMAGE_ID" ] && [ "$RUN_IMAGE" != "$OLD_IMAGE" ]; then
 fi
 docker image prune -f >/dev/null
 
-echo "ARTEX updated and running on http://127.0.0.1:${HOST_PORT}"
+# Report the actual assigned port (CSAI uses dynamic host ports; its reconciler
+# may also recreate the container once more after this script finishes).
+sleep 3
+ACTUAL_PORT=$(docker port "$ARTEX_NAME" 8787 2>/dev/null | awk -F: '/127.0.0.1/{print $NF}' | head -1)
+echo "ARTEX updated and running on http://127.0.0.1:${ACTUAL_PORT:-?}"
+echo "Note: CSAI's reconciler may recreate the container once more; check the"
+echo "plugin card for the final endpoint (Open App follows CSAI's records)."
