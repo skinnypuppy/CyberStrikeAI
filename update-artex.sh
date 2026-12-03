@@ -13,101 +13,89 @@ set -e
 # and JWT secret key (ARTEX_JWT_KEY_DIR=/app/keys) survive every recreation.
 
 LABEL="io.csai.plugin.install"
+IMAGE="ghcr.io/baarai/artex:latest"
 
 # --- Discover the current ARTEX + postgres containers -------------------------
-find_artex() {
-    for c in $(docker ps -aq --filter "label=${LABEL}"); do
-        img=$(docker inspect "$c" --format '{{.Config.Image}}')
-        case "$img" in *baarai/artex*) echo "$c"; return 0;; esac
-    done
-    return 1
-}
-find_postgres() {
-    for c in $(docker ps -aq --filter "label=${LABEL}"); do
-        img=$(docker inspect "$c" --format '{{.Config.Image}}')
-        case "$img" in *postgres*) echo "$c"; return 0;; esac
-    done
-    return 1
-}
+ARTEX_NAME=""
+POSTGRES_NAME=""
+for c in $(docker ps -aq --filter "label=${LABEL}"); do
+    img=$(docker inspect "$c" --format '{{.Config.Image}}')
+    name=$(docker inspect "$c" --format '{{.Name}}' | sed 's#^/##')
+    case "$img" in
+        *baarai/artex*) ARTEX_NAME="$name" ;;
+        *postgres*)     POSTGRES_NAME="$name" ;;
+    esac
+done
 
-ARTEX_CID=$(find_artex || true)
-if [ -z "$ARTEX_CID" ]; then
+if [ -z "$ARTEX_NAME" ]; then
     echo "ERROR: no CSAI-managed ARTEX container found."
     echo "Install/start ARTEX once via CSAI Plugin Hub first, then re-run this script."
     exit 1
 fi
-ARTEX_NAME=$(docker inspect "$ARTEX_CID" --format '{{.Name}}' | sed 's#^/##')
-POSTGRES_CID=$(find_postgres || true)
-POSTGRES_NAME=$( [ -n "$POSTGRES_CID" ] && docker inspect "$POSTGRES_CID" --format '{{.Name}}' | sed 's#^/##' || echo "" )
-
 echo "Found ARTEX container: $ARTEX_NAME"
+[ -n "$POSTGRES_NAME" ] && echo "Found postgres container: $POSTGRES_NAME"
 
-# --- Capture current config ---------------------------------------------------
-OLD_IMAGE=$(docker inspect "$ARTEX_CID" --format '{{.Image}}')
-HOST_PORT=$(docker inspect "$ARTEX_CID" --format '{{range $p, $b := .HostConfig.PortBindings}}{{(index $b 0).HostPort}}{{end}}')
+# --- Capture config of BOTH containers BEFORE touching anything ---------------
+OLD_IMAGE=$(docker inspect "$ARTEX_NAME" --format '{{.Image}}')
+HOST_PORT=$(docker inspect "$ARTEX_NAME" --format '{{range $p, $b := .HostConfig.PortBindings}}{{(index $b 0).HostPort}}{{end}}')
+MEM_MB=$(( $(docker inspect "$ARTEX_NAME" --format '{{.HostConfig.Memory}}') / 1024 / 1024 ))
+PIDS=$(docker inspect "$ARTEX_NAME" --format '{{.HostConfig.PidsLimit}}')
 
-# Full env from the existing ARTEX container (gateway URL/token, PG DSN, etc.)
+# Full env of the existing ARTEX container (gateway URL/token, PG DSN, etc.)
 ENV_ARGS=()
 while IFS= read -r line; do
-    [ -n "$line" ] && ENV_ARGS+=("-e" "$line")
-done < <(docker inspect "$ARTEX_CID" --format '{{range .Config.Env}}{{println .}}{{end}}')
+    [ -n "$line" ] && ENV_ARGS+=(-e "$line")
+done < <(docker inspect "$ARTEX_NAME" --format '{{range .Config.Env}}{{println .}}{{end}}')
 
-# Mounts (volumes + bind targets) preserved exactly
+# ARTEX mounts (type|source-or-name|target|rw), preserved exactly
 MOUNT_ARGS=()
-while IFS= read -r m; do
-    [ -z "$m" ] && continue
-    type=$(echo "$m" | jq -r '.Type'); src=$(echo "$m" | jq -r '.Source // .Name'); dst=$(echo "$m" | jq -r '.Destination'); rw=$(echo "$m" | jq -r '.RW')
-    opts="type=$type,source=$src,target=$dst"
-    [ "$rw" != "true" ] && opts="$opts,ro"
-    MOUNT_ARGS+=("--mount" "$opts")
-done < <(docker inspect "$ARTEX_CID" --format '{{range .Mounts}}{{. | json}}{{"\n"}}{{end}}')
+while IFS='|' read -r mtype msrc mdst mrw; do
+    [ -z "$mtype" ] && continue
+    opts="type=$mtype,source=$msrc,target=$mdst"
+    [ "$mrw" != "true" ] && opts="$opts,ro"
+    MOUNT_ARGS+=(--mount "$opts")
+done < <(docker inspect "$ARTEX_NAME" --format '{{range .Mounts}}{{.Type}}|{{if .Source}}{{.Source}}{{else}}{{.Name}}{{end}}|{{.Destination}}|{{.RW}}{{"\n"}}{{end}}')
 
-# Networks + aliases
-NET_ARGS=()
-FIRST_NET=1
-while IFS= read -r n; do
-    [ -z "$n" ] && continue
-    net=$(echo "$n" | jq -r '.name')
-    aliases=$(echo "$n" | jq -r '.aliases // [] | .[]' | grep -v "^${ARTEX_NAME}$" | paste -sd,)
-    args=(--network "$net")
-    [ -n "$aliases" ] && args+=(--network-alias "$aliases")
-    if [ $FIRST_NET -eq 1 ]; then
-        NET_ARGS+=("${args[@]}")
-        FIRST_NET=0
-    else
-        EXTRA_NETS+=("${args[@]}")
-    fi
-done < <(docker inspect "$ARTEX_CID" --format '{{range $k, $v := .NetworkSettings.Networks}}{{{"name": $k, "aliases": $v.Aliases} | json}}{{"\n"}}{{end}}')
+# ARTEX networks + aliases, one line per network: "netname|alias1,alias2,..."
+NETWORK_LINES=$(docker inspect "$ARTEX_NAME" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}|{{range $i, $a := $v.Aliases}}{{if $i}},{{end}}{{$a}}{{end}}{{"\n"}}{{end}}')
 
-# Labels (install + version IDs)
+# CSAI labels (install + version IDs)
 LABEL_ARGS=()
 while IFS= read -r l; do
-    [ -n "$l" ] && LABEL_ARGS+=("--label" "$l")
-done < <(docker inspect "$ARTEX_CID" --format '{{range $k, $v := .Config.Labels}}{{printf "%s=%s" $k $v}}{{"\n"}}{{end}}' | grep "^io.csai.plugin")
+    [ -n "$l" ] && LABEL_ARGS+=(--label "$l")
+done < <(docker inspect "$ARTEX_NAME" --format '{{range $k, $v := .Config.Labels}}{{printf "%s=%s" $k $v}}{{"\n"}}{{end}}' | grep '^io.csai.plugin')
 
-# Resource limits from the existing container
-MEM=$(docker inspect "$ARTEX_CID" --format '{{.HostConfig.Memory}}')
-PIDS=$(docker inspect "$ARTEX_CID" --format '{{.HostConfig.PidsLimit}}')
-MEM_MB=$(( MEM / 1024 / 1024 ))
-
-# Postgres resource limits
-PG_MEM_MB=512; PG_PIDS=128
-if [ -n "$POSTGRES_CID" ]; then
-    PG_MEM_MB=$(( $(docker inspect "$POSTGRES_CID" --format '{{.HostConfig.Memory}}') / 1024 / 1024 ))
-    PG_PIDS=$(docker inspect "$POSTGRES_CID" --format '{{.HostConfig.PidsLimit}}')
+# Postgres config (captured before removal)
+PG_IMAGE=""; PG_MEM_MB=512; PG_PIDS=128; PG_NET=""; PG_ALIAS="postgres"
+PG_MOUNT_ARGS=(); PG_ENV_ARGS=()
+if [ -n "$POSTGRES_NAME" ]; then
+    PG_IMAGE=$(docker inspect "$POSTGRES_NAME" --format '{{.Config.Image}}')
+    PG_MEM_MB=$(( $(docker inspect "$POSTGRES_NAME" --format '{{.HostConfig.Memory}}') / 1024 / 1024 ))
+    PG_PIDS=$(docker inspect "$POSTGRES_NAME" --format '{{.HostConfig.PidsLimit}}')
+    PG_NET=$(docker inspect "$POSTGRES_NAME" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')
+    PG_ALIAS=$(docker inspect "$POSTGRES_NAME" --format '{{range $k, $v := .NetworkSettings.Networks}}{{range $v.Aliases}}{{if eq . "postgres"}}{{.}}{{end}}{{end}}{{end}}')
+    [ -n "$PG_ALIAS" ] || PG_ALIAS="postgres"
+    while IFS='|' read -r mtype msrc mdst mrw; do
+        [ -z "$mtype" ] && continue
+        PG_MOUNT_ARGS+=(--mount "type=$mtype,source=$msrc,target=$mdst")
+    done < <(docker inspect "$POSTGRES_NAME" --format '{{range .Mounts}}{{.Type}}|{{if .Source}}{{.Source}}{{else}}{{.Name}}{{end}}|{{.Destination}}|{{.RW}}{{"\n"}}{{end}}')
+    while IFS= read -r line; do
+        case "$line" in POSTGRES_*) PG_ENV_ARGS+=(-e "$line") ;; esac
+    done < <(docker inspect "$POSTGRES_NAME" --format '{{range .Config.Env}}{{println .}}{{end}}')
 fi
 
 # --- Pull new image -----------------------------------------------------------
-docker pull ghcr.io/baarai/artex:latest
-NEW_IMAGE_ID=$(docker image inspect ghcr.io/baarai/artex:latest --format '{{.Id}}')
+docker pull "$IMAGE"
+NEW_IMAGE_ID=$(docker image inspect "$IMAGE" --format '{{.Id}}')
 if docker image inspect "$OLD_IMAGE" >/dev/null 2>&1; then
     RUN_IMAGE="$OLD_IMAGE"   # keep the exact digest CSAI approved if still present
 else
-    RUN_IMAGE="ghcr.io/baarai/artex:latest"
+    RUN_IMAGE="$IMAGE"
     echo "NOTE: previously approved digest unavailable; running :latest"
 fi
 
 # --- Recreate containers -------------------------------------------------------
+echo "Recreating containers..."
 docker stop "$ARTEX_NAME" 2>/dev/null || true
 docker rm "$ARTEX_NAME" 2>/dev/null || true
 if [ -n "$POSTGRES_NAME" ]; then
@@ -116,46 +104,49 @@ if [ -n "$POSTGRES_NAME" ]; then
 fi
 
 if [ -n "$POSTGRES_NAME" ]; then
-    PG_IMAGE=$(docker inspect "$POSTGRES_CID" --format '{{.Config.Image}}')
-    PG_MOUNTS=()
-    while IFS= read -r m; do
-        [ -z "$m" ] && continue
-        type=$(echo "$m" | jq -r '.Type'); src=$(echo "$m" | jq -r '.Source // .Name'); dst=$(echo "$m" | jq -r '.Destination')
-        PG_MOUNTS+=("--mount" "type=$type,source=$src,target=$dst")
-    done < <(docker inspect "$POSTGRES_CID" --format '{{range .Mounts}}{{. | json}}{{"\n"}}{{end}}')
-    PG_ENV=()
-    while IFS= read -r line; do
-        case "$line" in POSTGRES_*) PG_ENV+=("-e" "$line");; esac
-    done < <(docker inspect "$POSTGRES_CID" --format '{{range .Config.Env}}{{println .}}{{end}}')
-    PG_NET=$(docker inspect "$POSTGRES_CID" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}')
-    PG_ALIAS=$(docker inspect "$POSTGRES_CID" --format '{{range $k, $v := .NetworkSettings.Networks}}{{range $v.Aliases}}{{if eq . "postgres"}}{{.}}{{end}}{{end}}{{end}}')
     docker run -d --name "$POSTGRES_NAME" \
         --memory="${PG_MEM_MB}m" --pids-limit="$PG_PIDS" \
-        --network "$PG_NET" --network-alias "${PG_ALIAS:-postgres}" \
-        "${PG_MOUNTS[@]}" "${LABEL_ARGS[@]}" "${PG_ENV[@]}" "$PG_IMAGE"
-    sleep 5
+        --network "$PG_NET" --network-alias "$PG_ALIAS" \
+        "${PG_MOUNT_ARGS[@]}" "${LABEL_ARGS[@]}" "${PG_ENV_ARGS[@]}" \
+        "$PG_IMAGE"
+    echo "Waiting for postgres to accept connections..."
+    for i in $(seq 1 30); do
+        if docker exec "$POSTGRES_NAME" pg_isready -U artex -d artex >/dev/null 2>&1; then
+            break
+        fi
+        sleep 1
+    done
 fi
+
+# Primary network + aliases from the capture; extra networks attached after.
+FIRST_LINE=$(echo "$NETWORK_LINES" | head -1)
+PRIMARY_NET="${FIRST_LINE%%|*}"
+PRIMARY_ALIASES="${FIRST_LINE#*|}"
 
 docker run -d --name "$ARTEX_NAME" \
     --memory="${MEM_MB}m" --pids-limit="$PIDS" \
     --publish "127.0.0.1:${HOST_PORT}:8787" \
-    "${NET_ARGS[@]}" "${MOUNT_ARGS[@]}" "${LABEL_ARGS[@]}" "${ENV_ARGS[@]}" \
+    --network "$PRIMARY_NET" \
+    ${PRIMARY_ALIASES:+--network-alias "$PRIMARY_ALIASES"} \
+    "${MOUNT_ARGS[@]}" "${LABEL_ARGS[@]}" "${ENV_ARGS[@]}" \
     "$RUN_IMAGE"
 
-# Attach to any additional networks
-if [ -n "${EXTRA_NETS:-}" ]; then
-    i=0
-    while [ $i -lt ${#EXTRA_NETS[@]} ]; do
-        net="${EXTRA_NETS[$i]}"; alias_arg="${EXTRA_NETS[$((i+1))]}"
-        docker network connect "$net" "$ARTEX_NAME" ${alias_arg:+${alias_arg#--network-alias }} 2>/dev/null || true
-        i=$((i+2))
-    done
-fi
+# Attach remaining networks (with their aliases)
+echo "$NETWORK_LINES" | tail -n +2 | while IFS='|' read -r net aliases; do
+    [ -z "$net" ] && continue
+    if [ -n "$aliases" ] && [ "$aliases" != "$PRIMARY_ALIASES" ]; then
+        docker network connect --alias "$aliases" "$net" "$ARTEX_NAME" 2>/dev/null || docker network connect "$net" "$ARTEX_NAME" || true
+    else
+        docker network connect "$net" "$ARTEX_NAME" 2>/dev/null || true
+    fi
+done
 
 # --- Cleanup superseded image ---------------------------------------------------
 if [ "$OLD_IMAGE" != "$NEW_IMAGE_ID" ] && [ "$RUN_IMAGE" != "$OLD_IMAGE" ]; then
     IN_USE=$(docker ps -aq --filter "ancestor=${OLD_IMAGE}" | wc -l)
-    [ "$IN_USE" -eq 0 ] && docker rmi "$OLD_IMAGE" 2>/dev/null || true
+    if [ "$IN_USE" -eq 0 ]; then
+        docker rmi "$OLD_IMAGE" 2>/dev/null || true
+    fi
 fi
 docker image prune -f >/dev/null
 
