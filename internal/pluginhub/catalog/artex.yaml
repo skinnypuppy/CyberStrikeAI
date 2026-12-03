@@ -19,6 +19,7 @@ distribution:
           TZ: Asia/Shanghai
           ARTEX_EVENT_BUS: memory
           ARTEX_ALLOW_UNISOLATED: "1"
+          ARTEX_JWT_KEY_DIR: /app/keys
         secretEnv:
           ARTEX_PG_DSN:
             kind: connection_uri
@@ -37,6 +38,8 @@ distribution:
         dataVolumes:
           - name: app-data
             mountPath: /app/data
+          - name: keys
+            mountPath: /app/keys
       - name: postgres
         role: dependency
         image: postgres:16-alpine
