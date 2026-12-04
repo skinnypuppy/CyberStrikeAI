@@ -1,21 +1,25 @@
-/** 关联漏洞：本测评登记的问题列表与独立复核详情。 */
+/** Related vulnerabilities: registered findings, AI same-root-cause consolidated cases, and per-finding evidence export. */
 import { useState } from 'react';
 import { Button, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { api } from '../../lib/http';
+import { api, downloadFile } from '../../lib/http';
 import { useT } from '../../lib/i18n';
+import { useAuth } from '../../lib/auth';
 import { useResource } from '../../components/hooks';
-import { SectionCard, DataTable, ErrorBanner, SeverityTag, KeyValueList, JsonViewer, toastError, Drawer } from '../../components/ui';
+import {
+    SectionCard, DataTable, ErrorBanner, SeverityTag, KeyValueList, JsonViewer,
+    MarkdownView, toastError, toastSuccess, Drawer
+} from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
-import { truncateText } from './labels';
+import { PERM_WRITE, truncateText } from './labels';
 
 const { Text, Paragraph } = Typography;
 
 const VULN_STATUS_KEYS = {
-    open: ['vulnerabilityPage.statusOpen', '待处理'],
-    confirmed: ['vulnerabilityPage.statusConfirmed', '已确认'],
-    fixed: ['vulnerabilityPage.statusFixed', '已修复'],
-    false_positive: ['vulnerabilityPage.statusFalsePositive', '误报'],
-    ignored: ['vulnerabilityPage.statusIgnored', '已忽略']
+    open: ['deepAssessments.vulnStatusOpen', '待处理'],
+    confirmed: ['deepAssessments.vulnStatusConfirmed', '已确认'],
+    fixed: ['deepAssessments.vulnStatusFixed', '已修复'],
+    false_positive: ['deepAssessments.vulnStatusFalsePositive', '误报'],
+    ignored: ['deepAssessments.vulnStatusIgnored', '已忽略']
 };
 
 function vulnStatus(t, status) {
@@ -23,11 +27,20 @@ function vulnStatus(t, status) {
     return entry ? t(entry[0], null, entry[1]) : (status || '—');
 }
 
-export default function FindingsTab({ id, reloadToken }) {
+export default function FindingsTab({ id, task, reloadToken }) {
     const t = useT();
+    const { hasPermission } = useAuth();
     const [offset, setOffset] = useState(0);
     const [detail, setDetail] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
+    const [consolidating, setConsolidating] = useState(false);
+    const [exportingId, setExportingId] = useState('');
+    const [selectedCase, setSelectedCase] = useState(null);
+
+    const canConsolidate = hasPermission(PERM_WRITE)
+        && hasPermission('vulnerability:write')
+        && hasPermission('agent:execute')
+        && !task?.archived;
 
     const resource = useResource(
         () => api.get(`/deep-assessments/${id}/vulnerabilities`, { limit: 20, offset }),
@@ -35,6 +48,9 @@ export default function FindingsTab({ id, reloadToken }) {
     );
     const data = resource.data;
     const findings = data?.vulnerabilities || [];
+    const cases = Array.isArray(data?.cases) ? data.cases : [];
+    const distinctTotal = data?.distinct_total ?? findings.length;
+    const rawTotal = data?.raw_total ?? data?.total ?? findings.length;
 
     const openDetail = async record => {
         setDetailLoading(true);
@@ -48,15 +64,46 @@ export default function FindingsTab({ id, reloadToken }) {
         }
     };
 
+    const runConsolidation = async () => {
+        setConsolidating(true);
+        try {
+            const res = await api.post(`/deep-assessments/${id}/vulnerabilities/consolidate`, {});
+            toastSuccess(res?.summary || t('deepAssessments.consolidateDone', { n: res?.distinct_total ?? distinctTotal }, '已完成同根因核对（独立漏洞 {{n}} 个）'));
+            resource.reload();
+        } catch (error) {
+            toastError(error, t('deepAssessments.consolidateFailed', null, 'AI 自动归并失败'));
+        } finally {
+            setConsolidating(false);
+        }
+    };
+
+    const exportFindingMarkdown = async (findingId, e) => {
+        e?.stopPropagation?.();
+        setExportingId(findingId);
+        try {
+            const name = await downloadFile(`/deep-assessments/${id}/vulnerabilities/${encodeURIComponent(findingId)}/export`, {
+                filename: `finding-${findingId}.md`
+            });
+            toastSuccess(`${t('deepAssessments.exported', null, '已导出')} ${name}`);
+        } catch (error) {
+            toastError(error, t('deepAssessments.exportFailed', null, '导出漏洞报告失败'));
+        } finally {
+            setExportingId('');
+        }
+    };
+
     const vuln = detail?.vulnerability || null;
 
     const columns = [
         {
-            title: t('deepAssessments.findingTitle', null, '漏洞标题'),
+            title: t('deepAssessments.findingTitleCol', null, '漏洞标题'),
             dataIndex: 'title',
             render: (value, record) => (
                 <div className="assessment-list-name">
-                    <Text strong ellipsis={{ showTooltip: true }}>{value || record.id}</Text>
+                    <Space spacing={6}>
+                        <Text strong ellipsis={{ showTooltip: true }}>{`#${String(record.id).slice(0, 8)} ${value || record.id}`}</Text>
+                        {record.case_id ? <Tag size="small" color="purple">{t('deepAssessments.consolidatedTag', null, '已归并案件')}</Tag> : null}
+                    </Space>
                     {record.target ? <Text type="tertiary" size="small" className="assessment-ellipsis">{record.target}</Text> : null}
                 </div>
             )
@@ -76,21 +123,64 @@ export default function FindingsTab({ id, reloadToken }) {
         {
             title: t('deepAssessments.findingSourceIntent', null, '来源意图'),
             dataIndex: 'assessment_step_title',
-            width: 220,
+            width: 200,
             render: (value, record) => value || record.assessment_step_id || '—'
         },
         {
             title: t('deepAssessments.findingCreatedAt', null, '登记时间'),
             dataIndex: 'created_at',
-            width: 170,
+            width: 165,
             render: value => formatDateTime(value)
         },
         {
             title: t('common.actions', null, '操作'),
-            width: 90,
+            width: 170,
             render: (_, record) => (
-                <Button size="small" theme="borderless" onClick={() => openDetail(record)} loading={detailLoading}>
-                    {t('common.view', null, '详情')}
+                <Space>
+                    <Button size="small" theme="borderless" onClick={e => { e.stopPropagation(); openDetail(record); }} loading={detailLoading}>
+                        {t('common.view', null, '详情')}
+                    </Button>
+                    <Button
+                        size="small"
+                        theme="borderless"
+                        loading={exportingId === record.id}
+                        onClick={e => exportFindingMarkdown(record.id, e)}
+                    >
+                        {t('deepAssessments.exportMd', null, '导出 MD')}
+                    </Button>
+                </Space>
+            )
+        }
+    ];
+
+    const caseColumns = [
+        {
+            title: t('deepAssessments.caseColumn', null, '独立根因案件'),
+            dataIndex: 'title',
+            render: (val, row) => (
+                <div className="assessment-list-name">
+                    <Text strong>{val}</Text>
+                    <Text size="small" type="tertiary">{row.reason}</Text>
+                </div>
+            )
+        },
+        {
+            title: t('deepAssessments.unifiedSeverity', null, '统一评级'),
+            dataIndex: 'severity',
+            width: 100,
+            render: val => val ? <SeverityTag severity={val} /> : <Tag size="small">{t('deepAssessments.pendingRating', null, '待定级')}</Tag>
+        },
+        {
+            title: t('deepAssessments.memberCount', null, '归并成员数'),
+            width: 110,
+            render: (_, row) => <Tag size="small" color="purple">{t('deepAssessments.reportCount', { n: (row.member_ids || []).length }, '{{n}} 条上报')}</Tag>
+        },
+        {
+            title: t('deepAssessments.unifiedReport', null, '统一报告'),
+            width: 120,
+            render: (_, row) => (
+                <Button size="small" theme="borderless" onClick={() => setSelectedCase(row)}>
+                    {row.report_markdown ? t('deepAssessments.viewReport', { v: row.report_version }, '查看报告 (v{{v}})') : t('deepAssessments.viewCase', null, '查看案件')}
                 </Button>
             )
         }
@@ -98,10 +188,37 @@ export default function FindingsTab({ id, reloadToken }) {
 
     return (
         <div className="assessment-tab">
+            {cases.length > 0 ? (
+                <SectionCard
+                    title={t('deepAssessments.caseSectionTitle', { n: cases.length }, '同根因漏洞归并案件（{{n}} 组）')}
+                    description={t('deepAssessments.caseSectionDesc', null, '保留每条原始上报与回执不变，将同一后端处理器/参数根因的多条发现聚合为独立漏洞案件。')}
+                >
+                    <DataTable columns={caseColumns} dataSource={cases} rowKey="id" pagination={false} />
+                </SectionCard>
+            ) : null}
+
             <SectionCard
                 title={t('deepAssessments.findings', null, '关联漏洞')}
-                description={t('deepAssessments.findingsDesc', null, '已登记的发现仍需要独立复现；报告记录不等于独立确认。')}
-                extra={<Button size="small" onClick={() => resource.reload()} loading={resource.loading}>{t('deepAssessments.refresh', null, '刷新')}</Button>}
+                description={t('deepAssessments.findingsDesc2', null, '已登记的发现仍需要独立复现；支持一键按共同根因归并并导出含 Mermaid 证据溯源图的单漏洞 Markdown。')}
+                extra={(
+                    <Space>
+                        <Tag color="red">{`${t('deepAssessments.distinctTag', null, '独立根因漏洞')} · ${distinctTotal}`}</Tag>
+                        <Tag color="grey">{`${t('deepAssessments.rawTag', null, '原始上报记录')} · ${rawTotal}`}</Tag>
+                        {canConsolidate ? (
+                            <Button
+                                size="small"
+                                theme="light"
+                                type="primary"
+                                loading={consolidating}
+                                disabled={rawTotal < 2}
+                                onClick={runConsolidation}
+                            >
+                                {t('deepAssessments.autoConsolidate', null, 'AI 自动归并')}
+                            </Button>
+                        ) : null}
+                        <Button size="small" onClick={() => resource.reload()} loading={resource.loading}>{t('deepAssessments.refresh', null, '刷新')}</Button>
+                    </Space>
+                )}
             >
                 <ErrorBanner error={resource.error} onRetry={() => resource.reload()} />
                 <DataTable
@@ -111,14 +228,14 @@ export default function FindingsTab({ id, reloadToken }) {
                     loading={resource.loading}
                     pagination={false}
                     onRow={record => ({ onClick: () => openDetail(record), style: { cursor: 'pointer' } })}
-                    emptyText={t('deepAssessments.findingsEmpty', null, '暂未登记漏洞。')}
+                    emptyText={t('deepAssessments.emptyFindings', null, '暂未登记漏洞。')}
                 />
                 <div className="assessment-pager">
                     <Space>
                         <Button size="small" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 20))}>
                             {t('deepAssessments.previous', null, '上一页')}
                         </Button>
-                        <Text type="tertiary">{t('deepAssessments.totalCount', { count: data?.total ?? 0 }, `共 ${data?.total ?? 0} 条`)}</Text>
+                        <Text type="tertiary">{t('deepAssessments.totalCount', { n: data?.total ?? 0 }, '共 {{n}} 条')}</Text>
                         <Button size="small" disabled={!data?.has_more} onClick={() => setOffset(value => value + 20)}>
                             {t('deepAssessments.next', null, '下一页')}
                         </Button>
@@ -129,9 +246,21 @@ export default function FindingsTab({ id, reloadToken }) {
             <Drawer
                 visible={Boolean(detail)}
                 onCancel={() => setDetail(null)}
-                title={vuln?.title || t('deepAssessments.findingDetail', null, '漏洞详情')}
-                width={680}
-                footer={null}
+                title={vuln ? `#${String(vuln.id).slice(0, 8)} ${vuln.title || t('deepAssessments.findingDetail', null, '漏洞详情')}` : t('deepAssessments.findingDetail', null, '漏洞详情')}
+                width={700}
+                footer={vuln ? (
+                    <div className="assessment-form-actions">
+                        <Button onClick={() => setDetail(null)}>{t('common.close', null, '关闭')}</Button>
+                        <Button
+                            theme="solid"
+                            type="primary"
+                            loading={exportingId === vuln.id}
+                            onClick={e => exportFindingMarkdown(vuln.id, e)}
+                        >
+                            {t('deepAssessments.exportFindingMd', null, '导出单漏洞 Markdown（含 Mermaid 溯源图）')}
+                        </Button>
+                    </div>
+                ) : null}
             >
                 {vuln ? (
                     <div className="assessment-drawer">
@@ -143,12 +272,13 @@ export default function FindingsTab({ id, reloadToken }) {
                                 { label: t('vulnerabilityPage.detailType', null, '类型'), value: vuln.type || '—' },
                                 { label: t('vulnerabilityPage.detailTarget', null, '目标'), value: vuln.target || '—' },
                                 { label: t('deepAssessments.findingSourceIntent', null, '来源意图'), value: detail.step?.title || vuln.assessment_step_title || vuln.assessment_step_id || '—' },
+                                { label: t('deepAssessments.findingCase', null, '归并案件'), value: vuln.case_title || vuln.case_id || t('deepAssessments.standaloneRecord', null, '独立记录') },
                                 { label: t('deepAssessments.findingCreatedAt', null, '登记时间'), value: formatDateTime(vuln.created_at) },
                                 { label: t('vulnerabilityPage.detailVulnId', null, '漏洞 ID'), value: vuln.id }
                             ]}
                         />
                         {[
-                            [t('vulnerabilityModal.description', null, '描述'), vuln.description],
+                            [t('vulnerabilityPage.detailDescription', null, '描述'), vuln.description],
                             [t('vulnerabilityPage.detailPreconditions', null, '前置条件'), vuln.preconditions],
                             [t('vulnerabilityPage.detailReproductionSteps', null, '复现步骤'), vuln.reproduction_steps],
                             [t('vulnerabilityPage.detailEvidence', null, '复现证据'), vuln.evidence],
@@ -167,7 +297,38 @@ export default function FindingsTab({ id, reloadToken }) {
                                 <Paragraph className="assessment-pre">{truncateText(detail.step.summary || detail.step.instruction, 600)}</Paragraph>
                             </section>
                         ) : null}
-                        <JsonViewer title={t('deepAssessments.rawFinding', null, '原始漏洞记录')} value={detail} collapsed />
+                        <JsonViewer title={t('deepAssessments.rawVulnRecord', null, '原始漏洞记录')} value={detail} collapsed />
+                    </div>
+                ) : null}
+            </Drawer>
+
+            <Drawer
+                visible={Boolean(selectedCase)}
+                onCancel={() => setSelectedCase(null)}
+                title={selectedCase?.title || t('deepAssessments.caseReportTitle', null, '归并案件统一报告')}
+                width={720}
+                footer={null}
+            >
+                {selectedCase ? (
+                    <div className="assessment-drawer">
+                        <KeyValueList
+                            columns={2}
+                            items={[
+                                { label: t('deepAssessments.caseId', null, '案件 ID'), value: selectedCase.id },
+                                { label: t('deepAssessments.unifiedSeverity', null, '统一评级'), value: selectedCase.severity ? <SeverityTag severity={selectedCase.severity} /> : t('deepAssessments.pendingRating', null, '待定级') },
+                                { label: t('deepAssessments.includedMembers', null, '包含成员数'), value: t('deepAssessments.reportCount', { n: (selectedCase.member_ids || []).length }, '{{n}} 条上报') },
+                                { label: t('deepAssessments.reportVersion', null, '报告版本'), value: `v${selectedCase.report_version || 0}` },
+                                { label: t('deepAssessments.consolidationReason', null, '归并理由'), value: selectedCase.reason || '—' },
+                                { label: t('deepAssessments.severityReason', null, '定级依据'), value: selectedCase.severity_reason || '—' }
+                            ]}
+                        />
+                        {selectedCase.report_markdown ? (
+                            <section className="assessment-section">
+                                <MarkdownView content={selectedCase.report_markdown} />
+                            </section>
+                        ) : (
+                            <Paragraph type="tertiary">{t('deepAssessments.reportPending', null, '统一综合报告待生成，各成员原始报告仍独立保留。')}</Paragraph>
+                        )}
                     </div>
                 ) : null}
             </Drawer>
