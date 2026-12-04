@@ -12,7 +12,8 @@ import {
 const { Text, Paragraph } = Typography;
 
 export function PlanApprovalDrawer({
-    planResponse, reviewEntry, reviewError, onRetry, channels, visible, canUseAgent, onCancel, onConfirmed, onAskAgentDriverFix
+    planResponse, reviewEntry, reviewError, onRetry, channels, visible, canUseAgent, onCancel, onConfirmed, onAskAgentDriverFix,
+    mode = 'install', installId = ''
 }) {
     const t = useT();
     const [autoBindLLM, setAutoBindLLM] = useState(true);
@@ -70,15 +71,25 @@ export function PlanApprovalDrawer({
         if (!canConfirm || submitting) return;
         setSubmitting(true);
         try {
-            const op = await pluginApi.install({
-                planId: plan.id,
-                planDigest: planResponse.plan_digest,
-                autoBindLLM: llmDeclared ? autoBindLLM : undefined
-            });
-            toastSuccess(t('pluginHub.installQueued', null, '安装任务已提交，正在后台准备并启动'));
-            onConfirmed?.(op);
+            if (mode === 'upgrade') {
+                const op = await pluginApi.upgrade({
+                    installId: installId || planResponse?.plan?.install_id,
+                    planId: plan.id,
+                    planDigest: planResponse.plan_digest
+                });
+                toastSuccess(t('pluginHub.upgradeQueued', null, '更新任务已提交，正在后台准备并重启'));
+                onConfirmed?.(op);
+            } else {
+                const op = await pluginApi.install({
+                    planId: plan.id,
+                    planDigest: planResponse.plan_digest,
+                    autoBindLLM: llmDeclared ? autoBindLLM : undefined
+                });
+                toastSuccess(t('pluginHub.installQueued', null, '安装任务已提交，正在后台准备并启动'));
+                onConfirmed?.(op);
+            }
         } catch (err) {
-            toastError(pluginErrorText(t, err, t('pluginHub.installFailed', null, '提交安装失败')));
+            toastError(pluginErrorText(t, err, mode === 'upgrade' ? t('pluginHub.upgradeFailed', null, '提交更新失败') : t('pluginHub.installFailed', null, '提交安装失败')));
         } finally {
             setSubmitting(false);
         }
@@ -86,7 +97,9 @@ export function PlanApprovalDrawer({
 
     return (
         <Drawer
-            title={t('pluginHub.planApprovalTitle', null, '确认插件安装计划')}
+            title={mode === 'upgrade'
+                ? t('pluginHub.planUpgradeTitle', null, '确认插件更新计划')
+                : t('pluginHub.planApprovalTitle', null, '确认插件安装计划')}
             visible={visible}
             onCancel={onCancel}
             width={680}
@@ -102,17 +115,21 @@ export function PlanApprovalDrawer({
                     >
                         {driverUnavailable
                             ? t('pluginHub.driverMissingBtn', null, '缺少运行驱动，请先安装依赖')
-                            : t('pluginHub.confirmInstall', null, '确认并一键安装')}
+                            : mode === 'upgrade'
+                                ? t('pluginHub.confirmUpgrade', null, '确认并更新')
+                                : t('pluginHub.confirmInstall', null, '确认并一键安装')}
                     </Button>
                 </Space>
             }
         >
-            {reviewEntry && (
+            {(reviewEntry || (!planResponse && reviewError)) && (
                 <div className="cs-ph-drawer-stack">
-                    <KeyValueList columns={2} items={[
-                        { label: t('pluginHub.pluginTitle', null, '插件应用'), value: reviewEntry.title || reviewEntry.id },
-                        { label: t('pluginHub.repository', null, '原作者仓库'), value: <span className="cs-ph-mono">{reviewEntry.repository}</span> }
-                    ]} />
+                    {reviewEntry ? (
+                        <KeyValueList columns={2} items={[
+                            { label: t('pluginHub.pluginTitle', null, '插件应用'), value: reviewEntry.title || reviewEntry.id },
+                            { label: t('pluginHub.repository', null, '原作者仓库'), value: <span className="cs-ph-mono">{reviewEntry.repository}</span> }
+                        ]} />
+                    ) : null}
                     {reviewError ? (
                         <ErrorBanner error={reviewError} onRetry={onRetry} />
                     ) : (

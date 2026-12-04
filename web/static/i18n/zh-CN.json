@@ -7059,7 +7059,16 @@
         "officialDownload": "官方下载",
         "recheckDriver": "重新检测",
         "handoffToAgent": "已将安装任务交给 CSAI Agent，正在跳转对话工作台…",
-        "handoffTroubleshoot": "已将排错与修复任务交给 CSAI Agent，正在跳转对话工作台…"
+        "handoffTroubleshoot": "已将排错与修复任务交给 CSAI Agent，正在跳转对话工作台…",
+        "update": "检查更新",
+        "updateDetailFailed": "读取插件详情失败",
+        "updateNoRepository": "该插件没有关联的 Git 仓库，无法在线更新；请使用手工导入升级。",
+        "updatePlanFailed": "生成更新计划失败",
+        "planUpgradeTitle": "确认插件更新计划",
+        "confirmUpgrade": "确认并更新",
+        "upgradeQueued": "更新任务已提交，正在后台准备并重启",
+        "upgradeFailed": "提交更新失败",
+        "updatingInBackground": "正在后台更新「{{name}}」，完成后可从列表打开"
     },
     "roleNames": {
         "默认": "默认",

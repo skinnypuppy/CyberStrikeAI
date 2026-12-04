@@ -5929,7 +5929,16 @@
         "officialDownload": "تنزيل رسمي",
         "recheckDriver": "إعادة الفحص",
         "handoffToAgent": "تم تسليم مهمة التثبيت إلى CSAI Agent — جارٍ فتح مساحة الدردشة…",
-        "handoffTroubleshoot": "تم تسليم مهمة التشخيص والإصلاح إلى CSAI Agent — جارٍ فتح مساحة الدردشة…"
+        "handoffTroubleshoot": "تم تسليم مهمة التشخيص والإصلاح إلى CSAI Agent — جارٍ فتح مساحة الدردشة…",
+        "update": "التحقق من التحديثات",
+        "updateDetailFailed": "فشل تحميل تفاصيل الإضافة",
+        "updateNoRepository": "لا تحتوي هذه الإضافة على مستودع Git مرتبط ولا يمكن تحديثها عبر الإنترنت؛ استخدم الاستيراد اليدوي للترقية.",
+        "updatePlanFailed": "فشل إنشاء خطة التحديث",
+        "planUpgradeTitle": "تأكيد خطة تحديث الإضافة",
+        "confirmUpgrade": "تأكيد وتحديث",
+        "upgradeQueued": "تم إرسال مهمة التحديث؛ جارٍ التجهيز وإعادة التشغيل في الخلفية",
+        "upgradeFailed": "فشل إرسال التحديث",
+        "updatingInBackground": "جارٍ تحديث \"{{name}}\" في الخلفية؛ افتحه من القائمة عند الجهوزية"
     },
     "roleNames": {
         "默认": "افتراضي",
