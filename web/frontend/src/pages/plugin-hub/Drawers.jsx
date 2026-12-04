@@ -122,7 +122,7 @@ export function PlanApprovalDrawer({
                 </Space>
             }
         >
-            {(reviewEntry || (!planResponse && reviewError)) && (
+            {(reviewEntry || (mode === 'upgrade' && !planResponse) || (!planResponse && reviewError)) && (
                 <div className="cs-ph-drawer-stack">
                     {reviewEntry ? (
                         <KeyValueList columns={2} items={[
@@ -134,7 +134,9 @@ export function PlanApprovalDrawer({
                         <ErrorBanner error={reviewError} onRetry={onRetry} />
                     ) : (
                         <div role="status">
-                            <Space><Spin size="small" />{t('pluginHub.preparingReview', null, '正在生成安装计划…')}</Space>
+                            <Space><Spin size="small" />{mode === 'upgrade'
+                                ? t('pluginHub.preparingUpgrade', null, '正在检查更新并生成升级计划…')
+                                : t('pluginHub.preparingReview', null, '正在生成安装计划…')}</Space>
                         </div>
                     )}
                 </div>
