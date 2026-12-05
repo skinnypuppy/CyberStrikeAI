@@ -167,12 +167,6 @@ export const pluginApi = {
         idempotency_key: newIdempotencyKey('install'),
         auto_bind_llm: autoBindLLM
     }),
-    upgrade: ({ installId, planId, planDigest }) => api.post(`/plugins/installs/${encodeURIComponent(installId)}/operations`, {
-        kind: 'upgrade',
-        plan_id: planId,
-        plan_digest: planDigest,
-        idempotency_key: newIdempotencyKey('upgrade')
-    }),
     operate: (id, kind, extra = {}) => api.post(`/plugins/installs/${encodeURIComponent(id)}/operations`, {
         kind,
         idempotency_key: newIdempotencyKey(kind),

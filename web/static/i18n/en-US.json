@@ -7153,16 +7153,7 @@
         "officialDownload": "Official Download",
         "recheckDriver": "Re-check",
         "handoffToAgent": "Handed off setup task to CSAI Agent — opening Chat workspace…",
-        "handoffTroubleshoot": "Handed off troubleshooting task to CSAI Agent — opening Chat workspace…",
-        "update": "Check for updates",
-        "updateDetailFailed": "Failed to load plugin details",
-        "updateNoRepository": "This plugin has no linked Git repository and cannot be updated online; use manual import to upgrade.",
-        "updatePlanFailed": "Failed to generate the update plan",
-        "planUpgradeTitle": "Confirm plugin update plan",
-        "confirmUpgrade": "Confirm and update",
-        "upgradeQueued": "Update task submitted; preparing and restarting in the background",
-        "upgradeFailed": "Failed to submit the update",
-        "updatingInBackground": "Updating \"{{name}}\" in the background; open it from the list when ready"
+        "handoffTroubleshoot": "Handed off troubleshooting task to CSAI Agent — opening Chat workspace…"
     },
     "roleNames": {
         "默认": "Default",

@@ -325,48 +325,6 @@ export default function PluginHubPage() {
         });
     };
 
-    const confirmUpdate = useCallback(async install => {
-        setBusyInstallId(install.id);
-        let detail = null;
-        try {
-            detail = await pluginApi.getInstall(install.id);
-        } catch (err) {
-            setBusyInstallId('');
-            toastError(pluginErrorText(t, err, t('pluginHub.updateDetailFailed', null, '读取插件详情失败')));
-            return;
-        }
-        const repository = detail?.repository || install.source || '';
-        if (!repository) {
-            setBusyInstallId('');
-            toastError(t('pluginHub.updateNoRepository', null, '该插件没有关联的 Git 仓库，无法在线更新；请使用手工导入升级。'));
-            return;
-        }
-        const pending = { controller: new AbortController(), mode: 'upgrade', installId: install.id };
-        setPlanDialog(pending);
-        try {
-            const inspected = await pluginApi.inspectGit(repository, '');
-            if (!inspected?.id || !inspected?.inspection?.manifest) {
-                throw new Error('plugin_manifest_required');
-            }
-            const planRes = await pluginApi.createPlan({
-                inspection_id: inspected.id,
-                manifest: inspected.inspection.manifest,
-                install_id: install.id,
-                driver: 'auto',
-                isolation: 'standard'
-            }, { signal: pending.controller.signal });
-            if (!planRes?.plan?.id || !planRes?.plan_digest) {
-                throw new Error('plugin_plan_stale');
-            }
-            setPlanDialog(current => current === pending ? { ...pending, response: planRes } : current);
-        } catch (err) {
-            if (pending.controller.signal.aborted) return;
-            setPlanDialog(current => current === pending ? { ...pending, error: pluginErrorText(t, err, t('pluginHub.updatePlanFailed', null, '生成更新计划失败')) } : current);
-        } finally {
-            setBusyInstallId('');
-        }
-    }, [t]);
-
     const filteredInstalls = useMemo(() => {
         const kw = search.trim().toLowerCase();
         if (!kw) return installs;
@@ -500,11 +458,6 @@ export default function PluginHubPage() {
                             >
                                 {t('pluginHub.agentFixBtn', null, 'Agent 排错')}
                             </Button>
-                        )}
-                        {canManage && (
-                            <Tooltip content={t('pluginHub.update', null, '检查更新')}>
-                                <Button size="small" theme="light" icon={<IconDownload />} loading={isBusy} onClick={() => confirmUpdate(record)} />
-                            </Tooltip>
                         )}
                         {canManage && isRunning && (
                             <>
@@ -840,35 +793,19 @@ export default function PluginHubPage() {
                 planResponse={planResponse}
                 reviewEntry={planDialog?.entry}
                 reviewError={planDialog?.error}
-                onRetry={() => {
-                    if (planDialog?.mode === 'upgrade' && planDialog?.installId) {
-                        const install = installs.find(item => item.id === planDialog.installId);
-                        if (install) confirmUpdate(install);
-                        return;
-                    }
-                    reviewCatalogPlan(planDialog.entry);
-                }}
+                onRetry={() => reviewCatalogPlan(planDialog.entry)}
                 channels={channels}
                 visible={Boolean(planDialog)}
                 canUseAgent={canUseAgent}
-                mode={planDialog?.mode || 'install'}
-                installId={planDialog?.installId || ''}
                 onCancel={() => setPlanDialog(null)}
                 onAskAgentDriverFix={askAgentFixDriver}
                 onConfirmed={op => {
-                    const isUpgrade = planDialog?.mode === 'upgrade';
                     const title = planResponse?.manifest?.metadata?.title || planResponse?.manifest?.metadata?.id || op?.install_id;
                     const pluginId = planResponse?.manifest?.metadata?.id || '';
                     setPlanDialog(null);
                     setActiveOp(op);
-                    if (!isUpgrade && canUse && op?.install_id) {
+                    if (canUse && op?.install_id) {
                         setAutoOpenTarget({ installId: op.install_id, pluginId, title });
-                    } else if (isUpgrade) {
-                        toastSuccess(t(
-                            'pluginHub.updatingInBackground',
-                            { name: title },
-                            `正在后台更新「${title}」，完成后可从列表打开`
-                        ));
                     } else {
                         setTab('installed');
                     }
