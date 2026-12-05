@@ -145,7 +145,24 @@ export default function BasicSection({ active = true }) {
                     </span>
                 )
             },
-            { label: 'C2', value: data.c2?.enabled ? t('common.enabled', null, '已启用') : t('common.disabled', null, '未启用') }
+            { label: 'C2', value: data.c2?.enabled ? t('common.enabled', null, '已启用') : t('common.disabled', null, '未启用') },
+            {
+                label: t('settings.asmResources', null, 'ASM 外部测绘资源'),
+                value: (
+                    <span className="settings-overview-inline">
+                        <span>ARL / XingRin / ScopeSentry</span>
+                        <Button
+                            size="small"
+                            theme="borderless"
+                            type="primary"
+                            className="settings-overview-link"
+                            onClick={() => navigate('/asm-scan?tab=resources')}
+                        >
+                            {t('settings.goConfigure', null, '去配置')}
+                        </Button>
+                    </span>
+                )
+            }
         ];
     }, [config.data, navigate, t]);
 

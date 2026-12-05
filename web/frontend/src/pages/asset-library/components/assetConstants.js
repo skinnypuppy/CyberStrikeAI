@@ -194,6 +194,24 @@ export const EXPORT_COLUMNS = [
     ['last_scan_at', meta('assets.exportColLastScan', '上次扫描')]
 ];
 
+export const SOURCE_LABELS = {
+    'asm:arl': meta('assets.sourceAsmArl', 'ASM · ARL (Lighthouse)'),
+    'asm:xingrin': meta('assets.sourceAsmXingrin', 'ASM · XingRin'),
+    'asm:scopesentry': meta('assets.sourceAsmScopeSentry', 'ASM · ScopeSentry'),
+    fofa: meta('assets.sourceFofa', 'FOFA'),
+    quake: meta('assets.sourceQuake', 'Quake'),
+    zoomeye: meta('assets.sourceZoomEye', 'ZoomEye'),
+    shodan: meta('assets.sourceShodan', 'Shodan'),
+    manual: meta('assets.sourceManual', 'Manual entry')
+};
+
+export function sourceLabel(value, t) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const item = SOURCE_LABELS[raw.toLowerCase()];
+    return item ? resolve(item, t) : raw;
+}
+
 export function exportColumns(t) {
     return EXPORT_COLUMNS.map(([key, item]) => [key, resolve(item, t)]);
 }
