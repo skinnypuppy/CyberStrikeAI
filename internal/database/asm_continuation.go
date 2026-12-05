@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const asmContinuationRecoveredMessage = "原任务已在 ASM 扫描完成后转入自动续跑。"
+const asmContinuationRecoveredMessage = "The original task automatically continued after the ASM scan completed."
 
 // ASMAgentContinuation records the durable hand-off from a completed ASM scan
 // back to the Agent conversation that created it.
@@ -112,7 +112,7 @@ func scanASMAgentContinuation(scanner interface{ Scan(...interface{}) error }) (
 
 func (db *DB) CreateASMAgentContinuation(item *ASMAgentContinuation) error {
 	if item == nil {
-		return fmt.Errorf("ASM Agent 联动记录不能为空")
+		return fmt.Errorf("ASM agent continuation record cannot be empty")
 	}
 	now := time.Now().UTC()
 	if item.CreatedAt.IsZero() {
@@ -137,7 +137,7 @@ func (db *DB) CreateASMAgentContinuation(item *ASMAgentContinuation) error {
 		item.LastError, item.ReadyAt, item.CompletedAt, item.CreatedAt, item.UpdatedAt,
 	)
 	if err != nil {
-		return fmt.Errorf("创建 ASM Agent 联动记录失败: %w", err)
+		return fmt.Errorf("failed to create ASM agent continuation record: %w", err)
 	}
 	return nil
 }
@@ -184,7 +184,7 @@ func (db *DB) ConsumeASMAgentContinuationTask(conversationID, taskID, toolName s
 
 	tx, err := db.Begin()
 	if err != nil {
-		return result, fmt.Errorf("开始记录 ASM 结果消费失败: %w", err)
+		return result, fmt.Errorf("failed to start recording ASM result consumption: %w", err)
 	}
 	defer tx.Rollback()
 	type candidate struct {
@@ -195,14 +195,14 @@ func (db *DB) ConsumeASMAgentContinuationTask(conversationID, taskID, toolName s
 		WHERE conversation_id = ? AND status IN ('waiting','ready','retry','queued')
 		ORDER BY created_at ASC`, conversationID)
 	if err != nil {
-		return result, fmt.Errorf("查询待去重 ASM 联动失败: %w", err)
+		return result, fmt.Errorf("failed to query ASM continuations pending deduplication: %w", err)
 	}
 	candidates := make([]candidate, 0)
 	for rows.Next() {
 		var item candidate
 		if scanErr := rows.Scan(&item.id, &item.taskIDsJSON, &item.consumedJSON, &item.status); scanErr != nil {
 			rows.Close()
-			return result, fmt.Errorf("读取待去重 ASM 联动失败: %w", scanErr)
+			return result, fmt.Errorf("failed to scan pending-dedup ASM continuation row: %w", scanErr)
 		}
 		candidates = append(candidates, item)
 	}
@@ -239,7 +239,7 @@ func (db *DB) ConsumeASMAgentContinuationTask(conversationID, taskID, toolName s
 			WHERE id = ? AND status = ?`,
 			string(consumedJSON), now, toolName, nextStatus, nextStatus, now, now, item.id, item.status)
 		if updateErr != nil {
-			return result, fmt.Errorf("记录 ASM 结果消费失败: %w", updateErr)
+			return result, fmt.Errorf("failed to record ASM result consumption: %w", updateErr)
 		}
 		affected, _ := update.RowsAffected()
 		if affected == 0 {
@@ -251,7 +251,7 @@ func (db *DB) ConsumeASMAgentContinuationTask(conversationID, taskID, toolName s
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return result, fmt.Errorf("提交 ASM 结果消费失败: %w", err)
+		return result, fmt.Errorf("failed to commit ASM result consumption: %w", err)
 	}
 	return result, nil
 }
@@ -262,14 +262,14 @@ func (db *DB) ConsumeASMAgentContinuationTask(conversationID, taskID, toolName s
 func (db *DB) ClaimASMAgentContinuationForDelivery(id string) (*ASMAgentContinuation, bool, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return nil, false, fmt.Errorf("ASM Agent 联动 ID 不能为空")
+		return nil, false, fmt.Errorf("ASM agent continuation ID cannot be empty")
 	}
 	now := time.Now().UTC()
 	update, err := db.Exec(`UPDATE asm_agent_continuations
 		SET status = 'running', attempts = attempts + 1, last_error = '', updated_at = ?
 		WHERE id = ? AND status IN ('ready','retry','queued')`, now, id)
 	if err != nil {
-		return nil, false, fmt.Errorf("领取 ASM Agent 联动失败: %w", err)
+		return nil, false, fmt.Errorf("failed to claim ASM agent continuation: %w", err)
 	}
 	affected, _ := update.RowsAffected()
 	item, readErr := db.GetASMAgentContinuation(id)
@@ -284,9 +284,9 @@ func (db *DB) GetASMAgentContinuation(id string) (*ASMAgentContinuation, error) 
 		FROM asm_agent_continuations WHERE id = ?`, strings.TrimSpace(id)))
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("ASM Agent 联动记录不存在")
+			return nil, fmt.Errorf("ASM agent continuation record not found")
 		}
-		return nil, fmt.Errorf("读取 ASM Agent 联动记录失败: %w", err)
+		return nil, fmt.Errorf("failed to read ASM agent continuation record: %w", err)
 	}
 	return item, nil
 }
@@ -302,7 +302,7 @@ func (db *DB) StopASMAgentContinuationsForConversation(conversationID, reason st
 	}
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
-		reason = "用户主动停止来源 Agent 对话，不再自动恢复"
+		reason = "user stopped the source agent conversation; automatic resume disabled"
 	}
 	now := time.Now().UTC()
 	result, err := db.Exec(`UPDATE asm_agent_continuations
@@ -310,11 +310,11 @@ func (db *DB) StopASMAgentContinuationsForConversation(conversationID, reason st
 		WHERE conversation_id = ? AND status IN ('waiting','ready','retry','queued','running')`,
 		reason, now, now, conversationID)
 	if err != nil {
-		return 0, fmt.Errorf("停止 ASM Agent 联动失败: %w", err)
+		return 0, fmt.Errorf("failed to stop ASM agent continuation: %w", err)
 	}
 	affected, err := result.RowsAffected()
 	if err != nil {
-		return 0, fmt.Errorf("读取停止 ASM Agent 联动数量失败: %w", err)
+		return 0, fmt.Errorf("failed to read stopped ASM agent continuation count: %w", err)
 	}
 	return affected, nil
 }
@@ -326,14 +326,14 @@ func (db *DB) ListPendingASMAgentContinuations(limit int) ([]*ASMAgentContinuati
 	rows, err := db.Query(`SELECT `+asmAgentContinuationColumns+` FROM asm_agent_continuations
 		WHERE status IN ('waiting','ready','retry','queued') ORDER BY created_at ASC LIMIT ?`, limit)
 	if err != nil {
-		return nil, fmt.Errorf("查询 ASM Agent 联动记录失败: %w", err)
+		return nil, fmt.Errorf("failed to query ASM agent continuation records: %w", err)
 	}
 	defer rows.Close()
 	items := make([]*ASMAgentContinuation, 0)
 	for rows.Next() {
 		item, scanErr := scanASMAgentContinuation(rows)
 		if scanErr != nil {
-			return nil, fmt.Errorf("读取 ASM Agent 联动记录失败: %w", scanErr)
+			return nil, fmt.Errorf("failed to read ASM agent continuation record: %w", scanErr)
 		}
 		items = append(items, item)
 	}
@@ -350,14 +350,14 @@ func (db *DB) ListUserStoppedStartedASMAgentContinuations(limit int) ([]*ASMAgen
 	rows, err := db.Query(`SELECT `+asmAgentContinuationColumns+` FROM asm_agent_continuations
 		WHERE status = 'user_stopped' AND attempts > 0 ORDER BY updated_at DESC LIMIT ?`, limit)
 	if err != nil {
-		return nil, fmt.Errorf("查询待核验 ASM Agent 联动记录失败: %w", err)
+		return nil, fmt.Errorf("failed to query ASM agent continuation records pending verification: %w", err)
 	}
 	defer rows.Close()
 	items := make([]*ASMAgentContinuation, 0)
 	for rows.Next() {
 		item, scanErr := scanASMAgentContinuation(rows)
 		if scanErr != nil {
-			return nil, fmt.Errorf("读取待核验 ASM Agent 联动记录失败: %w", scanErr)
+			return nil, fmt.Errorf("failed to query ASM agent continuation records pending verification: %w", scanErr)
 		}
 		items = append(items, item)
 	}
@@ -380,7 +380,7 @@ func (db *DB) PromoteDeliveredASMAgentContinuation(id string, deliveredAt time.T
 		WHERE id = ? AND status = 'user_stopped' AND attempts > 0`,
 		deliveredAt.UTC(), time.Now().UTC(), id)
 	if err != nil {
-		return fmt.Errorf("修复已送达 ASM Agent 联动状态失败: %w", err)
+		return fmt.Errorf("failed to repair delivered ASM agent continuation status: %w", err)
 	}
 	return nil
 }
@@ -412,7 +412,7 @@ func (db *DB) GetPendingAssistantTurnStartedAt(conversationID string) (time.Time
 		if err == sql.ErrNoRows {
 			return time.Time{}, nil
 		}
-		return time.Time{}, fmt.Errorf("查询待续接 Agent 起始时间失败: %w", err)
+		return time.Time{}, fmt.Errorf("failed to query continuation agent start time: %w", err)
 	}
 	return parseDBTime(raw), nil
 }
@@ -447,7 +447,7 @@ func (db *DB) FinalizePendingAssistantForASMContinuation(conversationID string, 
 		if err == sql.ErrNoRows {
 			return false, nil
 		}
-		return false, fmt.Errorf("查询待结束 Agent 占位消息失败: %w", err)
+		return false, fmt.Errorf("failed to query pending agent placeholder message: %w", err)
 	}
 	startedAt := parseDBTime(rawCreatedAt)
 	if startedAt.IsZero() || !startedAt.Equal(expectedStartedAt) || completedAt.Before(startedAt) {
@@ -458,7 +458,7 @@ func (db *DB) FinalizePendingAssistantForASMContinuation(conversationID string, 
 		WHERE id = ? AND TRIM(content) IN ('处理中...', 'Processing...')`,
 		asmContinuationRecoveredMessage, completedAt.UTC(), messageID)
 	if err != nil {
-		return false, fmt.Errorf("结束待续接 Agent 占位消息失败: %w", err)
+		return false, fmt.Errorf("failed to finalize pending agent placeholder message: %w", err)
 	}
 	updated, _ := result.RowsAffected()
 	return updated > 0, nil
@@ -480,7 +480,7 @@ func (db *DB) RepairMissingASMContinuationTurnTimings(limit int) (int, error) {
 		WHERE role = 'user' AND TRIM(content) LIKE 'ASM 扫描结果已完成。%'
 		ORDER BY rowid DESC LIMIT ?`, limit)
 	if err != nil {
-		return 0, fmt.Errorf("查询 ASM 续跑通知失败: %w", err)
+		return 0, fmt.Errorf("failed to query ASM continuation notifications: %w", err)
 	}
 	items := make([]notification, 0)
 	for rows.Next() {
@@ -488,7 +488,7 @@ func (db *DB) RepairMissingASMContinuationTurnTimings(limit int) (int, error) {
 		var rawCreatedAt string
 		if scanErr := rows.Scan(&item.rowID, &item.conversationID, &rawCreatedAt); scanErr != nil {
 			rows.Close()
-			return 0, fmt.Errorf("读取 ASM 续跑通知失败: %w", scanErr)
+			return 0, fmt.Errorf("failed to scan ASM continuation notification row: %w", scanErr)
 		}
 		item.createdAt = parseDBTime(rawCreatedAt)
 		items = append(items, item)
@@ -510,7 +510,7 @@ func (db *DB) RepairMissingASMContinuationTurnTimings(limit int) (int, error) {
 			if readErr == sql.ErrNoRows {
 				continue
 			}
-			return repaired, fmt.Errorf("查询 ASM 续跑前置消息失败: %w", readErr)
+			return repaired, fmt.Errorf("failed to query ASM continuation precursor message: %w", readErr)
 		}
 		content := strings.TrimSpace(previousContent)
 		pendingPlaceholder := content == "处理中..." || content == "Processing..."
@@ -522,7 +522,7 @@ func (db *DB) RepairMissingASMContinuationTurnTimings(limit int) (int, error) {
 			var terminalCount int
 			if readErr := db.QueryRow(`SELECT COUNT(*) FROM process_details
 				WHERE message_id = ? AND event_type IN ('cancelled', 'timeout', 'error')`, previousID).Scan(&terminalCount); readErr != nil {
-				return repaired, fmt.Errorf("核验 ASM 续跑前置消息失败: %w", readErr)
+				return repaired, fmt.Errorf("failed to verify ASM continuation precursor message: %w", readErr)
 			}
 			if terminalCount > 0 {
 				continue
@@ -539,7 +539,7 @@ func (db *DB) RepairMissingASMContinuationTurnTimings(limit int) (int, error) {
 			if readErr == sql.ErrNoRows {
 				continue
 			}
-			return repaired, fmt.Errorf("查询 ASM 续跑助手消息失败: %w", readErr)
+			return repaired, fmt.Errorf("failed to query ASM continuation assistant message: %w", readErr)
 		}
 		tx, beginErr := db.Begin()
 		if beginErr != nil {
@@ -550,13 +550,13 @@ func (db *DB) RepairMissingASMContinuationTurnTimings(limit int) (int, error) {
 				WHERE id = ? AND TRIM(content) IN ('处理中...', 'Processing...')`,
 				asmContinuationRecoveredMessage, item.createdAt.UTC(), previousID); updateErr != nil {
 				tx.Rollback()
-				return repaired, fmt.Errorf("修复 ASM 前置消息终态失败: %w", updateErr)
+				return repaired, fmt.Errorf("failed to finalize ASM precursor message state: %w", updateErr)
 			}
 		}
 		if _, updateErr := tx.Exec(`UPDATE messages SET turn_started_at = ?
 			WHERE id = ? AND turn_started_at IS NULL`, startedAt.UTC(), resumedID); updateErr != nil {
 			tx.Rollback()
-			return repaired, fmt.Errorf("修复 ASM 续跑累计时间失败: %w", updateErr)
+			return repaired, fmt.Errorf("failed to repair ASM continuation accumulated time: %w", updateErr)
 		}
 		if commitErr := tx.Commit(); commitErr != nil {
 			return repaired, commitErr
@@ -636,25 +636,25 @@ func (db *DB) ListASMAgentContinuations(filter ASMAgentContinuationFilter) ([]*A
 	clause, args := asmAgentContinuationWhere(filter)
 	var total int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM asm_agent_continuations WHERE `+clause, args...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("统计 ASM Agent 联动记录失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to count ASM agent continuation records: %w", err)
 	}
 	queryArgs := append(append([]interface{}{}, args...), pageSize, (page-1)*pageSize)
 	rows, err := db.Query(`SELECT `+asmAgentContinuationColumns+` FROM asm_agent_continuations
 		WHERE `+clause+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, queryArgs...)
 	if err != nil {
-		return nil, 0, fmt.Errorf("查询 ASM Agent 联动记录失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to query ASM agent continuation records: %w", err)
 	}
 	defer rows.Close()
 	items := make([]*ASMAgentContinuation, 0, pageSize)
 	for rows.Next() {
 		item, scanErr := scanASMAgentContinuation(rows)
 		if scanErr != nil {
-			return nil, 0, fmt.Errorf("读取 ASM Agent 联动记录失败: %w", scanErr)
+			return nil, 0, fmt.Errorf("failed to read ASM agent continuation record: %w", scanErr)
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, fmt.Errorf("读取 ASM Agent 联动记录失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to read ASM agent continuation record: %w", err)
 	}
 	return items, total, nil
 }
@@ -666,7 +666,7 @@ func (db *DB) CountASMAgentContinuationsByStatus(access RBACListAccess) (map[str
 	rows, err := db.Query(`SELECT status, COUNT(*) FROM asm_agent_continuations
 		WHERE `+clause+` GROUP BY status`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("统计 ASM Agent 联动状态失败: %w", err)
+		return nil, fmt.Errorf("failed to read ASM agent continuation status: %w", err)
 	}
 	defer rows.Close()
 	result := make(map[string]int)
@@ -674,7 +674,7 @@ func (db *DB) CountASMAgentContinuationsByStatus(access RBACListAccess) (map[str
 		var status string
 		var count int
 		if err := rows.Scan(&status, &count); err != nil {
-			return nil, fmt.Errorf("读取 ASM Agent 联动状态失败: %w", err)
+			return nil, fmt.Errorf("failed to read ASM agent continuation status: %w", err)
 		}
 		result[status] = count
 	}
@@ -683,7 +683,7 @@ func (db *DB) CountASMAgentContinuationsByStatus(access RBACListAccess) (map[str
 
 func (db *DB) UpdateASMAgentContinuation(item *ASMAgentContinuation) error {
 	if item == nil {
-		return fmt.Errorf("ASM Agent 联动记录不能为空")
+		return fmt.Errorf("ASM agent continuation record cannot be empty")
 	}
 	item.UpdatedAt = time.Now().UTC()
 	result, err := db.Exec(`UPDATE asm_agent_continuations SET status = ?, agent_was_running = ?,
@@ -692,7 +692,7 @@ func (db *DB) UpdateASMAgentContinuation(item *ASMAgentContinuation) error {
 		item.Status, boolToInt(item.AgentWasRunning), item.AgentStartedAt, item.Attempts, item.LastError,
 		item.ReadyAt, item.CompletedAt, item.UpdatedAt, item.ID)
 	if err != nil {
-		return fmt.Errorf("更新 ASM Agent 联动记录失败: %w", err)
+		return fmt.Errorf("failed to update ASM agent continuation record: %w", err)
 	}
 	if affected, rowsErr := result.RowsAffected(); rowsErr == nil && affected == 0 {
 		var currentStatus string
@@ -701,7 +701,7 @@ func (db *DB) UpdateASMAgentContinuation(item *ASMAgentContinuation) error {
 			// states. Concurrent workers must never overwrite either decision.
 			return nil
 		}
-		return fmt.Errorf("ASM Agent 联动记录不存在")
+		return fmt.Errorf("ASM agent continuation record not found")
 	}
 	return nil
 }
@@ -709,10 +709,10 @@ func (db *DB) UpdateASMAgentContinuation(item *ASMAgentContinuation) error {
 // RecoverStaleASMAgentContinuations makes an interrupted process retryable.
 func (db *DB) RecoverStaleASMAgentContinuations(before time.Time) error {
 	_, err := db.Exec(`UPDATE asm_agent_continuations SET status = 'retry',
-		last_error = '服务重启后恢复续跑', updated_at = ? WHERE status = 'running' AND updated_at < ?`,
+		last_error = 'continuation recovered after service restart', updated_at = ? WHERE status = 'running' AND updated_at < ?`,
 		time.Now().UTC(), before.UTC())
 	if err != nil {
-		return fmt.Errorf("恢复 ASM Agent 联动记录失败: %w", err)
+		return fmt.Errorf("failed to recover ASM agent continuation records: %w", err)
 	}
 	return nil
 }

@@ -95,7 +95,7 @@ func mcpToolAuthorizer(db *database.DB) func(context.Context, string, map[string
 			id := mcpAuthorizationString(args, "id")
 			if db == nil || id == "" || !db.UserCanAccessResource(principal.UserID, principal.ScopeFor(permission), "vulnerability", id) {
 				if toolName == builtin.ToolUpdateVulnerabilityStatus {
-					return fmt.Errorf("找不到可更新的漏洞。%s", vulnerabilityIDRecovery)
+					return fmt.Errorf("no updatable vulnerability found. %s", vulnerabilityIDRecovery)
 				}
 				return fmt.Errorf("no access to vulnerability %s", id)
 			}
@@ -122,7 +122,7 @@ func mcpToolAuthorizer(db *database.DB) func(context.Context, string, map[string
 			}
 			err := authorizeMCPProjectResourceBoundary(ctx, db, "vulnerability", id)
 			if toolName == builtin.ToolUpdateVulnerabilityStatus && errors.Is(err, sql.ErrNoRows) {
-				return fmt.Errorf("找不到可更新的漏洞。%s", vulnerabilityIDRecovery)
+				return fmt.Errorf("no updatable vulnerability found. %s", vulnerabilityIDRecovery)
 			}
 			return err
 		case builtin.ToolQueryAssets:
@@ -518,7 +518,7 @@ func authorizeProjectTool(ctx context.Context, principal authctx.Principal, db *
 		return fmt.Errorf("no access to project: %w", err)
 	}
 	if strings.TrimSpace(projectID) == "" {
-		return fmt.Errorf("当前对话未绑定项目，无法使用项目黑板工具，请先在对话中选择项目或创建带项目的对话")
+		return fmt.Errorf("the current conversation is not bound to a project; select a project or create a conversation with a project before using project blackboard tools")
 	}
 	if !db.UserCanAccessResource(principal.UserID, principal.ScopeFor(permission), "project", projectID) {
 		return fmt.Errorf("no access to project %s", projectID)

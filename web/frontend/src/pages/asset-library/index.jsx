@@ -282,15 +282,15 @@ function AssetLibraryWorkspace({ projectId, scope, projectResource, searchParams
                 rows = assets;
             }
             if (!rows.length) {
-                toastWarning('没有可导出的资产');
+                toastWarning(t('assets.exportNone', null, '没有可导出的资产'));
                 return;
             }
             const stamp = new Date().toISOString().slice(0, 10);
             if (format === 'xlsx') await writeWorkbook(`assets-${stamp}.xlsx`, [['Assets', assetExportRows(rows)]]);
             else downloadTextFile(`assets-${stamp}.csv`, assetsToCsv(rows));
-            toastSuccess(`已导出 ${rows.length} 个资产`);
+            toastSuccess(t('assets.exportedCount', { count: rows.length }, `已导出 ${rows.length} 个资产`));
         } catch (exportError) {
-            toastError(exportError, '导出失败');
+            toastError(exportError, t('assets.exportFailed', null, '导出失败'));
         } finally {
             setExporting(false);
         }
@@ -313,7 +313,7 @@ function AssetLibraryWorkspace({ projectId, scope, projectResource, searchParams
                 .filter(Boolean)
         ));
         if (!targets.length) {
-            toastWarning('所选资产没有可用于扫描的域名或 IP');
+            toastWarning(t('assets.selectionNoScanTargets', null, '所选资产没有可用于扫描的域名或 IP'));
             return;
         }
         const selectedProjectId = selection.rows[0]?.project_id || projectId || '';
@@ -321,7 +321,7 @@ function AssetLibraryWorkspace({ projectId, scope, projectResource, searchParams
             sessionStorage.setItem('csai.asm.prefill', JSON.stringify({
                 projectId: selectedProjectId,
                 targets: targets.join('\n'),
-                name: `资产库联动扫描 (${targets.length} 目标)`
+                name: t('assets.asmLinkedScanName', { count: targets.length }, `资产库联动扫描 (${targets.length} 目标)`)
             }));
         } catch {
             // Fall back to URL navigation if storage is unavailable.
@@ -425,7 +425,7 @@ function AssetLibraryWorkspace({ projectId, scope, projectResource, searchParams
                     <Space>
                         {canASMScan && (
                             <Button size="small" icon={<IconBolt />} disabled={!canChangeSelection} onClick={pushSelectionToASM}>
-                                推送至 ASM 扫描
+                                {t('assets.pushToASM', null, '推送至 ASM 扫描')}
                             </Button>
                         )}
                         {canWrite && (

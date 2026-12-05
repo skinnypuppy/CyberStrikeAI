@@ -156,7 +156,7 @@ export default function AssetDetailDrawer({ asset, visible, onClose, onEdit, onD
                         theme="borderless"
                         onClick={() => navigate(`/asm-scan?task=${encodeURIComponent(asset.last_scan_task_id)}`)}
                     >
-                        查看 ASM 扫描记录
+                        {t('assets.viewASMScanRecords', null, '查看 ASM 扫描记录')}
                     </Button>
                 )}
                 {asset.project_id && (

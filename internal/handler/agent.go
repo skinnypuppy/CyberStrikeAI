@@ -903,9 +903,9 @@ func (h *AgentHandler) ProcessMessageForRobotAt(ctx context.Context, platform st
 	if startErr != nil {
 		cancelWithCause(nil)
 		if errors.Is(startErr, ErrTaskAlreadyRunning) {
-			return "", conversationID, fmt.Errorf("%w: 当前会话已有任务正在执行中，请稍后再试", ErrTaskAlreadyRunning)
+			return "", conversationID, fmt.Errorf("%w: a task is already running in this conversation, please try again later", ErrTaskAlreadyRunning)
 		}
-		return "", conversationID, fmt.Errorf("无法启动任务: %w", startErr)
+		return "", conversationID, fmt.Errorf("failed to start task: %w", startErr)
 	}
 	taskRunID := startedTask.RunID
 	defer cancelWithCause(nil)

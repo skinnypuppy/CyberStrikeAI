@@ -195,7 +195,7 @@ func TestTaskCenterManualASMTaskCreatesOptInAgentContinuation(t *testing.T) {
 	if err != nil || !pending {
 		t.Fatalf("task-center prompt was not prepared: prompt=%q pending=%v err=%v", prompt, pending, err)
 	}
-	if !strings.Contains(prompt, resource.ID) || !strings.Contains(prompt, "扫描结果与截图全部本地化后启动") || !strings.Contains(prompt, "192.0.2.32") {
+	if !strings.Contains(prompt, resource.ID) || !strings.Contains(prompt, "after all scan results and screenshots were localized") || !strings.Contains(prompt, "192.0.2.32") {
 		t.Fatalf("task-center prompt is missing completed local-result guidance: %q", prompt)
 	}
 	if strings.Contains(prompt, "sleep") || strings.Contains(prompt, "轮询") {

@@ -255,7 +255,7 @@ func taskExecutionProfile(provider string, options map[string]interface{}, detai
 		if id == "" && name == "" {
 			return nil
 		}
-		profile["kind"], profile["label"], profile["id"], profile["name"] = "template", "ScopeSentry 模板", id, name
+		profile["kind"], profile["label"], profile["id"], profile["name"] = "template", "ScopeSentry template", id, name
 	case ProviderARL:
 		id := meaningfulString(profile["id"])
 		if id == "" {
@@ -284,7 +284,7 @@ func taskExecutionProfile(provider string, options map[string]interface{}, detai
 		if id == "" && name == "" {
 			return nil
 		}
-		profile["kind"], profile["label"], profile["id"], profile["name"] = "policy", "ARL 策略", id, name
+		profile["kind"], profile["label"], profile["id"], profile["name"] = "policy", "ARL policy", id, name
 	case ProviderXingRin:
 		ids := historyStringSlice(profile["ids"])
 		if len(ids) == 0 {
@@ -311,7 +311,7 @@ func taskExecutionProfile(provider string, options map[string]interface{}, detai
 		if len(ids) == 0 && len(names) == 0 {
 			return nil
 		}
-		profile["kind"], profile["label"], profile["ids"], profile["names"] = "engine", "XingRin 引擎", ids, names
+		profile["kind"], profile["label"], profile["ids"], profile["names"] = "engine", "XingRin engine", ids, names
 	default:
 		return nil
 	}
@@ -540,7 +540,7 @@ func (s *Service) recordCreatedTask(conn *Connection, req TaskRequest, result in
 	}
 	entries := createdTaskEntries(conn.Resource.Provider, req, result)
 	if len(entries) == 0 {
-		warning := "ASM 已接收任务，但响应中没有可识别的任务 ID"
+		warning := "ASM accepted the task but the response contains no recognizable task ID"
 		s.logger.Warn(warning, zap.String("resource_id", conn.Resource.ID), zap.String("provider", conn.Resource.Provider))
 		return withHistoryMetadata(result, "", 0, nil, []string{warning})
 	}
@@ -586,7 +586,7 @@ func (s *Service) recordCreatedTask(conn *Connection, req TaskRequest, result in
 		item := &database.ASMTask{
 			ID: localID, BatchID: batchID, BatchIndex: index, BatchSize: len(entries),
 			ResourceID: conn.Resource.ID, ResourceName: conn.Resource.Name,
-			Provider: normalizeProvider(conn.Resource.Provider),
+			Provider:  normalizeProvider(conn.Resource.Provider),
 			ProjectID: strings.TrimSpace(req.ProjectID), ConversationID: strings.TrimSpace(req.ConversationID),
 			OwnerUserID: strings.TrimSpace(req.OwnerUserID), AutoIngest: autoIngest,
 			CreationSource: creationSource, RemoteTaskID: entry.RemoteID,
@@ -839,7 +839,7 @@ func (s *Service) ListTaskHistory(filter TaskHistoryFilter) (TaskHistoryPage, er
 	items, total, err := s.db.ListASMTasks(database.ASMTaskFilter{
 		Provider: normalizeProvider(filter.Provider), ResourceID: strings.TrimSpace(filter.ResourceID),
 		ProjectID: strings.TrimSpace(filter.ProjectID),
-		Status: strings.TrimSpace(filter.Status), Query: strings.TrimSpace(filter.Query),
+		Status:    strings.TrimSpace(filter.Status), Query: strings.TrimSpace(filter.Query),
 		Page: page, PageSize: pageSize,
 	})
 	if err != nil {
@@ -989,7 +989,7 @@ func (s *Service) ListTaskHistoryResults(ctx context.Context, id string, filter 
 	}
 	assetType := normalizeAssetType(filter.Type)
 	if !providerSupportsResultType(item.Provider, assetType) {
-		return TaskResultsView{}, fmt.Errorf("%s 不支持结果类型: %s", providerDisplayName(item.Provider), assetType)
+		return TaskResultsView{}, fmt.Errorf("%s does not support result type: %s", providerDisplayName(item.Provider), assetType)
 	}
 	page, pageSize := normalizePagination(filter.Page, filter.PageSize)
 	syncView := s.resultSyncView(item)
@@ -1037,10 +1037,10 @@ func (s *Service) GetTaskHistoryResultDetail(ctx context.Context, id string, fil
 	}
 	assetType := normalizeAssetType(filter.Type)
 	if !providerSupportsResultType(item.Provider, assetType) {
-		return nil, fmt.Errorf("%s 不支持结果详情类型: %s", providerDisplayName(item.Provider), assetType)
+		return nil, fmt.Errorf("%s does not support result detail type: %s", providerDisplayName(item.Provider), assetType)
 	}
 	if strings.TrimSpace(filter.Key) == "" {
-		return nil, fmt.Errorf("结果详情 key 不能为空")
+		return nil, fmt.Errorf("result detail key cannot be empty")
 	}
 	raw, err := s.db.GetASMResultItem(item.ID, assetType, filter.Key)
 	if err != nil {
@@ -1056,7 +1056,7 @@ func (s *Service) GetTaskHistoryResultDetail(ctx context.Context, id string, fil
 		return nil, err
 	}
 	if raw == "" {
-		return nil, fmt.Errorf("ASM 本地结果详情不存在")
+		return nil, fmt.Errorf("local ASM result detail not found")
 	}
 	value := jsonValue(raw)
 	if object := valueMap(value); object != nil {

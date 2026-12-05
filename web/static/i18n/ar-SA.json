@@ -1359,8 +1359,12 @@
         "moveUp": "تحريك لأعلى",
         "moveDown": "تحريك لأسفل",
         "ruleNames": {
-            "toolGuard.ruleNames.government-domains": "Government website protection",
-            "toolGuard.ruleNames.government": "Government website protection"
+            "toolGuard": {
+                "ruleNames": {
+                    "government-domains": "Government website protection",
+                    "government": "Government website protection"
+                }
+            }
         }
     },
     "hitl": {
@@ -1749,7 +1753,7 @@
         "liveTab": "المهام قيد التنفيذ"
     },
     "infoCollect": {
-        "enterFofaQuery": "أدخل صيغة استعلام FOFA",
+        "enterFofaQuery": "Enter FOFA query syntax",
         "querying": "جارٍ الاستعلام...",
         "queryFailed": "فشل الاستعلام",
         "enterNaturalLanguage": "أدخل وصفًا بلغة طبيعية",
@@ -1804,7 +1808,28 @@
         "permissionDenied": "لا يمتلك الحساب الحالي صلاحية fofa:execute",
         "noImportPermission": "لا يمتلك الحساب الحالي صلاحية asset:write",
         "permissionDeniedHint": "لا يمتلك الحساب الحالي صلاحية fofa:execute: الاستعلام وسرد الحقول والاستيراد غير متاحة؛ اتصل بالمسؤول لمنح الوصول.",
-        "detailTitle": "تفاصيل النتيجة"
+        "detailTitle": "تفاصيل النتيجة",
+        "projectNone": "No project",
+        "enterQueryHint": "Enter query syntax and click Query.",
+        "noPermission": "Current account lacks fofa:execute permission.",
+        "preset": {
+            "minimalFields": "Minimal fields",
+            "webCommon": "Web common",
+            "intelEnhanced": "Intelligence enhanced"
+        },
+        "example": {
+            "apacheChina": "Apache + China",
+            "loginPageChina": "Login page + China",
+            "specifiedDomain": "Specified domain",
+            "specifiedIp": "Specified IP",
+            "sshService": "SSH service",
+            "httpChina": "HTTP + China",
+            "port443": "Port 443",
+            "nginxChina": "Nginx + China",
+            "certDomain": "Certificate domain",
+            "plainCountry": "product:nginx country:CN",
+            "amazon443": "Amazon 443"
+        }
     },
     "assets": {
         "countryExample": "الصين",
@@ -2147,7 +2172,14 @@
         "libraryDesc": "تتطلب قائمة الأصول والعمليات المجمعة والاستيراد صلاحية قراءة الأصول.",
         "period7": "7 أيام",
         "period30": "30 يومًا",
-        "period90": "90 يومًا"
+        "period90": "90 يومًا",
+        "exportNone": "لا توجد أصول للتصدير",
+        "exportedCount": "تم تصدير {{count}} أصل",
+        "exportFailed": "فشل التصدير",
+        "selectionNoScanTargets": "الأصول المحددة لا تحتوي على نطاقات أو عناوين IP قابلة للمسح",
+        "asmLinkedScanName": "مسح مرتبط بمكتبة الأصول ({{count}} هدف)",
+        "pushToASM": "إرسال إلى مسح ASM",
+        "viewASMScanRecords": "عرض سجلات مسح ASM"
     },
     "vulnerability": {
         "title": "إدارة الثغرات",
@@ -2496,7 +2528,9 @@
         "reloadConfigConfirm": "توجد تغييرات غير محفوظة؛ إعادة التحميل ستتجاهلها. متابعة؟",
         "parseMappingError": "يجب أن يكون المستوى الأعلى تعيين مفتاح-قيمة (key: value) وليس قائمة أو قيمة مفردة.",
         "parseFailed": "فشل تحليل YAML",
-        "noChanges": "لا توجد تغييرات في الإعدادات لحفظها."
+        "noChanges": "لا توجد تغييرات في الإعدادات لحفظها.",
+        "asmResources": "موارد الاستطلاع الخارجية ASM",
+        "goConfigure": "إعداد"
     },
     "auth": {
         "sessionExpired": "انتهت الجلسة، يُرجى تسجيل الدخول مرّة أخرى",
@@ -3140,7 +3174,7 @@
         "queryPresetsAria": "إعدادات استعلام FOFA المسبقة",
         "fieldsPresetsAria": "إعدادات حقول FOFA المسبقة",
         "resultsToolbarAria": "شريط أدوات النتائج",
-        "fillExample": "تعبئة مثال",
+        "fillExample": "Fill example:",
         "parseBtnTitle": "تحليل اللغة الطبيعية إلى استعلام FOFA",
         "minFieldsTitle": "للتصدير السريع",
         "webCommonTitle": "للتصفّح والتصفية",
@@ -3151,7 +3185,8 @@
         "exportCsvTitle": "تصدير النتائج بصيغة CSV (UTF-8)",
         "exportJsonTitle": "تصدير النتائج بصيغة JSON",
         "exportXlsxTitle": "تصدير النتائج بصيغة Excel",
-        "batchScanTitle": "إنشاء قائمة انتظار مهامّ جماعية من الصفوف المحدَّدة"
+        "batchScanTitle": "إنشاء قائمة انتظار مهامّ جماعية من الصفوف المحدَّدة",
+        "description": "Use FOFA spatial survey syntax to search assets and import results directly into the database."
     },
     "chatFilesPage": {
         "title": "إدارة الملفات",
@@ -3771,7 +3806,16 @@
         "testEmbedding": "اختبار نموذج التضمين",
         "vectorDimensions": "أبعاد المتجه",
         "dimensionsUnit": "بُعد",
-        "knowledgeApplyFailed": "تمت كتابة إعدادات قاعدة المعرفة في config.yaml، لكن فشل التطبيق الديناميكي (تحقق من إعدادات نموذج التضمين أو المفتاح)."
+        "knowledgeApplyFailed": "تمت كتابة إعدادات قاعدة المعرفة في config.yaml، لكن فشل التطبيق الديناميكي (تحقق من إعدادات نموذج التضمين أو المفتاح).",
+        "visionDetailDefault": "Default (low)",
+        "visionDetailAuto": "auto (auto)",
+        "visionDetailLow": "low (data saver)",
+        "visionDetailHigh": "high (high detail)",
+        "visionJpegQualityRange": "JPEG quality must be between 1 and 100 (leave blank or 0 for default 82)",
+        "visionStatusPending": "Waiting to fill model",
+        "visionCardDesc": "When the primary chat model does not support image input (e.g. pure text reasoning model), or security testing needs to identify local screenshots, captcha images, enable to mount analyze_image tool, an independent visual model will recognize images and return only text summary to the primary model.",
+        "visionSaveButton": "Save visual model",
+        "visionBaseUrlReuseChannel": "Leave blank to reuse default channel: {url}"
     },
     "settingsTerminal": {
         "title": "الطرفية",
@@ -3834,22 +3878,26 @@
         "confirmClean": "يحذف هذا نهائيًّا نحو {size} ({count} عنصر) من ملفّات وقت التشغيل ولا يمكن التراجع عنه. شغّل \"معاينة القابل للاسترداد\" أولاً. هل تريد المتابعة؟",
         "saveFailed": "فشل الحفظ",
         "saved": "تم حفظ سياسة التنظيف",
-        "cat.workspace": "مساحة عمل الوكيل",
-        "catHint.workspace": "عناصر التنزيل والفحص الخاصّة بالوكيل (tmp/workspace)، مقسَّمة لكلّ مشروع/محادثة.",
-        "cat.reduction": "فائض مخرجات الأدوات",
-        "catHint.reduction": "ملفّات الفائض المقتطعة لمخرجات الأدوات المفرطة في الحجم (tmp/reduction)؛ ملفّ واحد لكلّ تنفيذ، مُشتقّة بالكامل.",
-        "cat.conversation_artifacts": "عناصر المحادثة",
-        "catHint.conversation_artifacts": "نصوص التلخيص وسجلّ إدخال المستخدم المفرط في الحجم (data/conversation_artifacts).",
-        "cat.plantask": "لوحات مهامّ التخطيط",
-        "catHint.plantask": "لوحات التخطيط لتعدّد الوكلاء بـ Pi (skills/.pi/plantask)، مُشتقّة بالكامل.",
-        "cat.c2_artifacts": "عناصر C2",
-        "catHint.c2_artifacts": "لقطات شاشة C2 والملفّات المرفوعة والمدفوعة والحمولات المُولَّدة (tmp/c2). يؤدّي تنظيف الحمولات إلى إبطال روابط تنزيلها.",
-        "cat.chat_uploads": "ملفّات المحادثة المرفوعة",
-        "catHint.chat_uploads": "الملفّات المرفوعة في المحادثات (chat_uploads/<date>/<conversation>).",
-        "cat.workflow_checkpoints": "نقاط تفتيش سير العمل",
-        "catHint.workflow_checkpoints": "نقاط تفتيش تشغيل سير العمل (data/workflow-checkpoints)، تُستخدم فقط لاستئناف عمليات التشغيل المتوقّفة.",
-        "cat.diagnostic_logs": "سجلّات التشخيص",
-        "catHint.diagnostic_logs": "سجلّات التشخيص ذات التدوير اليومي (log/diagnostic-*.log).",
+        "cat": {
+            "workspace": "مساحة عمل الوكيل",
+            "reduction": "فائض مخرجات الأدوات",
+            "conversation_artifacts": "عناصر المحادثة",
+            "plantask": "لوحات مهامّ التخطيط",
+            "c2_artifacts": "عناصر C2",
+            "chat_uploads": "ملفّات المحادثة المرفوعة",
+            "workflow_checkpoints": "نقاط تفتيش سير العمل",
+            "diagnostic_logs": "سجلّات التشخيص"
+        },
+        "catHint": {
+            "workspace": "عناصر التنزيل والفحص الخاصّة بالوكيل (tmp/workspace)، مقسَّمة لكلّ مشروع/محادثة.",
+            "reduction": "ملفّات الفائض المقتطعة لمخرجات الأدوات المفرطة في الحجم (tmp/reduction)؛ ملفّ واحد لكلّ تنفيذ، مُشتقّة بالكامل.",
+            "conversation_artifacts": "نصوص التلخيص وسجلّ إدخال المستخدم المفرط في الحجم (data/conversation_artifacts).",
+            "plantask": "لوحات التخطيط لتعدّد الوكلاء بـ Pi (skills/.pi/plantask)، مُشتقّة بالكامل.",
+            "c2_artifacts": "لقطات شاشة C2 والملفّات المرفوعة والمدفوعة والحمولات المُولَّدة (tmp/c2). يؤدّي تنظيف الحمولات إلى إبطال روابط تنزيلها.",
+            "chat_uploads": "الملفّات المرفوعة في المحادثات (chat_uploads/<date>/<conversation>).",
+            "workflow_checkpoints": "نقاط تفتيش تشغيل سير العمل (data/workflow-checkpoints)، تُستخدم فقط لاستئناف عمليات التشغيل المتوقّفة.",
+            "diagnostic_logs": "سجلّات التشخيص ذات التدوير اليومي (log/diagnostic-*.log)."
+        },
         "categoriesTitle": "استخدام الفئات وسياسة الاحتفاظ"
     },
     "settingsAudit": {
@@ -4963,8 +5011,8 @@
         "builtinAccount": "حساب مدمج",
         "protectBuiltinAdminRole": "يجب أن يحتفظ المسؤول المدمج بدور المسؤول",
         "protectBuiltinAdminEnabled": "لا يمكن تعطيل المسؤول المدمج",
-        "statusEnabled": "مُفعّل",
-        "statusDisabled": "معطّل",
+        "statusEnabled": "مفعل",
+        "statusDisabled": "معطل",
         "noRoleAssigned": "لم يُسنَد أي دور",
         "noExplicitGrant": "لا توجد منح صريحة",
         "notConfigured": "غير مضبوط",
@@ -5285,7 +5333,7 @@
         "userSaveFailed": "فشل حفظ المستخدم",
         "deleteAssignmentConfirm": "حذف إسناد هذا المورد؟",
         "createUserTitle": "مستخدم جديد",
-        "roleNameRequired": "يرجى إدخال اسم الدور",
+        "roleNameRequired": "اسم الدور مطلوب",
         "editUserTitle": "تحرير المستخدم",
         "usernameRequired": "يرجى إدخال اسم المستخدم",
         "resetPasswordLabel": "إعادة تعيين كلمة المرور (اتركها فارغة لعدم التغيير)",
@@ -5703,7 +5751,15 @@
         "auditSavedApplyFailed": "تم حفظ نموذج التدقيق، لكن فشل تطبيق الإعدادات.",
         "visionSaved": "تم حفظ إعدادات نموذج الرؤية وتطبيقها",
         "testVision": "اختبار نموذج الرؤية",
-        "windowConfigured": "مُهيأ يدويًا"
+        "windowConfigured": "مُهيأ يدويًا",
+        "visionApplyFailed": "Visual model config written but apply failed.",
+        "imageInputLabel": "Image input capability",
+        "imageInputAutoSupported": "Auto-detect (supports images)",
+        "imageInputAutoText": "Auto-detect (text only)",
+        "imageInputAuto": "Auto-detect",
+        "imageInputEnabled": "Enabled (model natively supports image recognition)",
+        "imageInputDisabled": "Disabled (text only / use independent visual model below)",
+        "imageFallbackTip": "Current channel does not enable native image input. If the selected model does not support image recognition, enable \"Visual Analysis (analyze_image)\" below to have an independent visual model recognize screenshots and captchas; if the model actually supports image recognition through a relay interface, switch \"Image input capability\" to \"Enabled\"."
     },
     "updateUi": {
         "containerModeHint": "تعمل هذه النسخة في وضع حاوية Docker، حيث يتم تعطيل سحب الشيفرة المصدرية وإعادة البناء داخل الحاوية. قم بالترقية عبر سحب الصورة الجديدة أو إعادة بنائها (مثل: docker compose pull && docker compose up -d)، مع الاحتفاظ بوحدات التخزين والإعدادات تلقائيًا.",
@@ -6012,12 +6068,12 @@
         "columnActions": "الإجراءات",
         "view": "عرض",
         "pageDescription": "تُستخدم عناصر المعرفة في استرجاع الوكيل؛ تسري التغييرات بعد إعادة بناء الفهرس.",
-        "settingsLink": "إعدادات قاعدة المعرفة",
+        "settingsLink": "Knowledge base settings",
         "buildIndex": "بناء الفهرس",
         "rebuildIndex": "إعادة بناء كاملة",
         "create": "معرفة جديدة",
-        "disabledBanner": "قاعدة المعرفة معطّلة؛ فعّل استرجاع المعرفة واضبط نموذج التضمين في الإعدادات أولاً.",
-        "goEnable": "تمكين قاعدة المعرفة",
+        "disabledBanner": "Knowledge base not enabled. Please go to System Settings to enable knowledge retrieval and configure the embedding model.",
+        "goEnable": "Enable the knowledge base",
         "statItems": "عناصر المعرفة",
         "statCategories": "عدد الفئات",
         "statIndexed": "مفهرس",
@@ -6266,48 +6322,478 @@
         "Plan-Execute 规划主代理": "Plan-Execute Orchestrator Agent",
         "Supervisor 监督主代理": "Supervisor Orchestrator Agent"
     },
-    "rbac.statusDisabled": "معطل",
-    "rbac.statusEnabled": "مفعل",
-    "rbac.roleName": "اسم الدور",
-    "rbac.roleNameRequired": "اسم الدور مطلوب",
-    "settingsBasic.visionDetailDefault": "Default (low)",
-    "settingsBasic.visionDetailAuto": "auto (auto)",
-    "settingsBasic.visionDetailLow": "low (data saver)",
-    "settingsBasic.visionDetailHigh": "high (high detail)",
-    "settingsBasic.visionJpegQualityRange": "JPEG quality must be between 1 and 100 (leave blank or 0 for default 82)",
-    "settingsBasic.visionStatusPending": "Waiting to fill model",
-    "settingsBasic.visionCardDesc": "When the primary chat model does not support image input (e.g. pure text reasoning model), or security testing needs to identify local screenshots, captcha images, enable to mount analyze_image tool, an independent visual model will recognize images and return only text summary to the primary model.",
-    "settingsBasic.visionSaveButton": "Save visual model",
-    "settingsProbe.visionApplyFailed": "Visual model config written but apply failed.",
-    "settingsProbe.imageInputLabel": "Image input capability",
-    "settingsProbe.imageInputAutoSupported": "Auto-detect (supports images)",
-    "settingsProbe.imageInputAutoText": "Auto-detect (text only)",
-    "settingsProbe.imageInputAuto": "Auto-detect",
-    "settingsProbe.imageInputEnabled": "Enabled (model natively supports image recognition)",
-    "settingsProbe.imageInputDisabled": "Disabled (text only / use independent visual model below)",
-    "settingsProbe.imageFallbackTip": "Current channel does not enable native image input. If the selected model does not support image recognition, enable \"Visual Analysis (analyze_image)\" below to have an independent visual model recognize screenshots and captchas; if the model actually supports image recognition through a relay interface, switch \"Image input capability\" to \"Enabled\".",
-    "settingsBasic.visionBaseUrlReuseChannel": "Leave blank to reuse default channel: {url}",
-    "knowledgeManage.disabledBanner": "Knowledge base not enabled. Please go to System Settings to enable knowledge retrieval and configure the embedding model.",
-    "knowledgeManage.settingsLink": "Knowledge base settings",
-    "knowledgeManage.goEnable": "Enable the knowledge base",
-    "infoCollectPage.description": "Use FOFA spatial survey syntax to search assets and import results directly into the database.",
-    "infoCollect.projectNone": "No project",
-    "infoCollect.enterQueryHint": "Enter query syntax and click Query.",
-    "infoCollect.noPermission": "Current account lacks fofa:execute permission.",
-    "infoCollect.preset.minimalFields": "Minimal fields",
-    "infoCollect.preset.webCommon": "Web common",
-    "infoCollect.preset.intelEnhanced": "Intelligence enhanced",
-    "infoCollect.example.apacheChina": "Apache + China",
-    "infoCollect.example.loginPageChina": "Login page + China",
-    "infoCollect.example.specifiedDomain": "Specified domain",
-    "infoCollect.example.specifiedIp": "Specified IP",
-    "infoCollect.example.sshService": "SSH service",
-    "infoCollect.example.httpChina": "HTTP + China",
-    "infoCollect.example.port443": "Port 443",
-    "infoCollect.example.nginxChina": "Nginx + China",
-    "infoCollect.example.certDomain": "Certificate domain",
-    "infoCollect.example.plainCountry": "product:nginx country:CN",
-    "infoCollect.enterFofaQuery": "Enter FOFA query syntax",
-    "infoCollectPage.fillExample": "Fill example:",
-    "infoCollect.example.amazon443": "Amazon 443"
+    "asmScan": {
+        "addAsmResource": "Add ASM resource",
+        "addResource": "Add resource",
+        "agentHandoffPrompt": "Please use the ASM MCP tools to analyze the following completed/running external ASM scan task:\n- Resource ID: {{resource_id}}\n- Platform: {{provider}}\n- Local task ID: {{task_id}}\n- Task name: {{task_name}}\n- Target: {{target}}\n\nFirst read the localized key assets and risk results, map the high-value attack surface, and import into the project asset library or vulnerability management as needed.",
+        "agentMode": {
+            "deep": "Deep exploration (deep)",
+            "plan_execute": "Plan-and-execute (plan_execute)",
+            "single": "Single agent (single)",
+            "supervisor": "Multi-agent collaboration (supervisor)"
+        },
+        "aria": {
+            "delete": "Delete",
+            "edit": "Edit",
+            "scanProgress": "Scan progress",
+            "stop": "Stop task",
+            "sync": "Sync progress",
+            "taskProgress": "Task progress"
+        },
+        "assetType": {
+            "domain": "Subdomain records (domain)",
+            "ip": "IP hosts and port details (ip)",
+            "service": "Port services (service)",
+            "site": "Sites / web assets (site)"
+        },
+        "banner": {
+            "importAssetsDesc": "Automatically deduplicate ASM-localized sites, IPs, subdomains, and port services by target+port+protocol into the platform's unified Asset Library, ready for batch scans and deep assessments.",
+            "importVulnsDesc": "Import ASM-detected vulnerabilities, Nuclei hits, and subdomain takeover risks into Vulnerability Management deduplicated by vulnerability fingerprint; after import you can trigger one-click agent retesting or include them in project security reviews.",
+            "noResources": "No enabled ASM resources yet — add an ARL / XingRin / ScopeSentry platform connection first.",
+            "xingrinYaml": "The XingRin platform uses controlled YAML and upstream scan engine configuration; no template clone/save API is exposed."
+        },
+        "btn": {
+            "addResourceNow": "Add ASM resource now",
+            "assess": "Deep assessment",
+            "cacheScreenshots": "Cache screenshots",
+            "calibrate": "One-click create/calibrate upstream",
+            "createResource": "Create resource",
+            "expand": "Expand",
+            "filter": "Filter",
+            "goAssessments": "Go to deep assessments",
+            "goAssetLibrary": "View in asset library",
+            "goVulnRetest": "Go to vulnerability retesting",
+            "handoffAgent": "Hand off to agent conversation",
+            "importAssets": "Import into asset library",
+            "importSelectedAssets": "Import {{n}} selected into asset library",
+            "importSelectedVulns": "Import {{n}} selected into vulnerability management",
+            "importVulns": "Import into vulnerability management (retest supported)",
+            "launchScan": "Launch scan",
+            "openConversation": "Open conversation",
+            "query": "Query",
+            "readDetail": "Read details",
+            "refreshUpstream": "Refresh upstream list",
+            "results": "Results & details",
+            "resyncResults": "Resync all results",
+            "saveChanges": "Save changes",
+            "startAssessment": "Start deep assessment",
+            "startImportAssets": "Start asset import",
+            "startImportVulns": "Start vulnerability import",
+            "stopScan": "Stop scan",
+            "submitScan": "Submit scan task",
+            "syncProgress": "Sync progress",
+            "templates": "Templates & policies",
+            "testConnection": "Test connection",
+            "viewAssetLibrary": "View asset library",
+            "viewConfig": "View configuration",
+            "viewVulns": "View vulnerabilities & retest"
+        },
+        "col": {
+            "actions": "Actions",
+            "attributes": "Attributes / severity",
+            "baseUrl": "Service URL / auth",
+            "boundTasks": "Bound ASM tasks",
+            "connectionStatus": "Connection status",
+            "continuationPolicy": "Agent linkage policy",
+            "continuationStatus": "Linkage status",
+            "conversation": "Linked conversation",
+            "createdAt": "Created",
+            "details": "Details",
+            "name": "Name",
+            "progress": "Scan progress",
+            "resource": "Resource",
+            "resourceName": "Resource / platform",
+            "resultSync": "Results & ecosystem sync",
+            "target": "Target / primary ID",
+            "taskName": "Task name / target",
+            "triggerSource": "Trigger source / policy",
+            "updatedAt": "Updated",
+            "upstreamId": "Upstream ID"
+        },
+        "confirm": {
+            "deleteResource": "Delete ASM resource \"{{name}}\"?",
+            "deleteResourceDesc": "Linked credentials are destroyed immediately; locally cached historical task results are retained for reference.",
+            "stopRemoteTask": "Stop the remote scan task \"{{name}}\"?",
+            "stopRemoteTaskDesc": "This sends a termination request to the upstream ASM platform.",
+            "stopTask": "Stop task \"{{name}}\"?"
+        },
+        "continuationStatus": {
+            "agent_consumed": "Consumed by agent",
+            "user_stopped": "Cancelled (user stopped conversation)",
+            "waiting": "Waiting for scan & localization",
+            "ready": "Ready for delivery",
+            "queued": "Waiting for the current turn to idle",
+            "running": "Resuming agent",
+            "retry": "Waiting to retry",
+            "completed": "Woken and completed",
+            "cancelled": "Cancelled (scan terminated)",
+            "failed": "Wake failed",
+            "unknown": "Unknown"
+        },
+        "domainBruteType": {
+            "big": "Large wordlist deep enumeration (big)",
+            "test": "Small wordlist quick test (test)"
+        },
+        "drawer": {
+            "createTask": "New external ASM scan task",
+            "editResource": "Edit ASM resource · {{name}}",
+            "importAssets": "Import into asset library",
+            "importVulns": "Import into vulnerability management (retest & deep assessment)",
+            "taskDetail": "ASM task details · {{name}}",
+            "taskDetailPlain": "ASM task details",
+            "templateLibrary": "Scan template & policy library · {{name}}",
+            "templateLibraryPlain": "Template & policy library"
+        },
+        "empty": {
+            "screenshots": "No cached screenshots for this task yet — click \"Cache screenshots\" above to fetch them.",
+            "taskList": {
+                "desc": "Connect ARL (Lighthouse), XingRin, or ScopeSentry first to dispatch scans, browse local snapshots, or let the Pi Agent auto-review from here.",
+                "title": "No external ASM resources configured"
+            }
+        },
+        "field": {
+            "agentMode": "Pi Agent mode",
+            "agentPrompt": "Auto-analysis prompt",
+            "allNodes": "Distribute across all online nodes",
+            "arlTaskMode": "ARL 2.6.3 task mode",
+            "assetTypes": "Import data types",
+            "authType": "Authentication method",
+            "autoAgentChat": "Automatically create a new agent conversation for deep analysis after scan and localization complete",
+            "autoIngest": "Auto-ingest into the unified asset library and vulnerability management on completion",
+            "autoIngestDesc": "Automatically updates global vulnerability stats, asset scan coverage, asset risk levels, and alert notifications",
+            "baseUrl": "Service URL (Base URL)",
+            "completionAction": "Completion action",
+            "concurrency": "Concurrency (concurrency)",
+            "continuationDesc": "After the agent creates or resumes a task via MCP, the background waits for the remote scan and result/screenshot localization to fully complete, then resumes the original conversation per this policy.",
+            "continuationTitle": "Agent scan-completion auto-linkage settings",
+            "createCollection": "Also create a project asset collection (directly selectable in deep assessments)",
+            "credential": "Password / API token",
+            "credentialEdit": "Password / API token (leave empty to keep the existing encrypted credential)",
+            "deliveryMode": "Delivery timing (Pi Runtime)",
+            "domainBruteType": "Subdomain wordlist tier",
+            "enableResource": "Enable this resource (visible to agents and the task center)",
+            "hitl": "Human-in-the-loop approval (HITL)",
+            "idlePrompt": "Wake-up prompt when the conversation is idle (leave empty for the system default template)",
+            "includeExposures": "Also include sensitive file leaks and sensitive information exposures (fileleak / sensitive)",
+            "minSeverity": "Minimum severity filter",
+            "owningProject": "Owning project (optional)",
+            "portConcurrency": "Port scan concurrency",
+            "portScanType": "Port scan tier",
+            "providerType": "Platform type",
+            "rateLimit": "Rate limit (rate_limit)",
+            "relatedProject": "Linked project (project target scope and exclusions are validated automatically)",
+            "resourceName": "Resource name",
+            "resultTypes": "Risk result source categories",
+            "rolePreset": "Role preset",
+            "runningPrompt": "Prompt while the conversation is still running (leave empty for the system default template)",
+            "scanPorts": "Scan ports",
+            "scanTarget": "Scan targets (only explicitly authorized domains / IPs / CIDRs, newline or space separated)",
+            "scopesentryTemplates": "ScopeSentry v1.9.3 template policies",
+            "selectEngines": "Select upstream scan engines (optional; leave empty to generate controlled YAML from the switches below)",
+            "selectPolicy": "Select upstream ARL policy",
+            "selectResource": "Select ASM resource",
+            "selectSsTemplate": "Select ScopeSentry task template (verification token fetched automatically)",
+            "taskName": "Task name (optional)",
+            "username": "Login username (Password mode)",
+            "verifyTlsSwitch": "Strictly verify upstream HTTPS certificates",
+            "xingrinParams": "XingRin v1.5.8 scan parameters"
+        },
+        "filter": {
+            "allContinuationStatus": "All linkage statuses",
+            "allProjects": "All projects",
+            "allProviders": "All platforms",
+            "allResources": "All ASM resources",
+            "allStatus": "All task statuses",
+            "failedOrCancelled": "Failed / terminated",
+            "inProgress": "In progress / awaiting wake",
+            "wakeCompleted": "Wake completed"
+        },
+        "label": {
+            "asmPlatform": "ASM platform",
+            "currentStage": "Current stage",
+            "ecoIngest": "Global ecosystem ingest",
+            "enabledCapabilities": "Enabled capabilities",
+            "lastSyncTime": "Last sync",
+            "localizedStats": "Localized stats",
+            "nowViewing": "Now viewing",
+            "portScope": "Port scope",
+            "project": "Project",
+            "remoteTaskId": "Remote task ID",
+            "scanTarget": "Scan target",
+            "selectionScope": "Selection scope",
+            "sourceTask": "Source task",
+            "verifyStatus": "Verification status"
+        },
+        "metric": {
+            "continuations": {
+                "label": "Agent continuations",
+                "pi": "Pi Runtime auto-wake policy"
+            },
+            "localized": {
+                "auto": "Auto-ingested into asset & vulnerability libraries",
+                "ingested": "{{assets}} assets · {{vulns}} vulnerabilities ingested",
+                "label": "Localized results"
+            },
+            "platforms": {
+                "label": "Connected platforms",
+                "online": "{{n}} online and ready",
+                "support": "Supports ARL / XingRin / ScopeSentry"
+            },
+            "tasks": {
+                "history": "Historical localized task records",
+                "label": "Scan tasks",
+                "running": "{{n}} running"
+            }
+        },
+        "newScan": "New scan",
+        "pageDescription": "Manage ARL, XingRin, and ScopeSentry surveying resources; results are localized automatically and ingested into the unified asset and vulnerability libraries.",
+        "pageTitle": "ASM Scan",
+        "placeholder": {
+            "collectionName": "Enter asset collection name",
+            "credential": "Enter login password or token",
+            "credentialSet": "Encrypted credential configured; enter a new value to replace it",
+            "noProject": "No project binding",
+            "noProjectGlobal": "No project binding (writes to the global/personal asset library)",
+            "promptVars": "Supported placeholders: {{provider}} {{task_id}} {{task_name}} {{targets}} {{sync_status}}",
+            "resourceName": "e.g. Internal ARL lighthouse",
+            "searchContinuations": "Search conversation ID, task name, or target",
+            "searchResults": "Search local snapshots for URL / domain / IP / fingerprint / vulnerability name",
+            "searchTasks": "Search task name, target, or task ID",
+            "selectNodes": "Select specific scan nodes",
+            "selectPolicy": "Select a created ARL policy (four built-in tiers can be generated on the resource page)",
+            "selectSsTemplate": "Select an upstream task template",
+            "taskName": "Leave empty to generate the task name from the target automatically"
+        },
+        "portScanType": {
+            "all": "All ports 1-65535 (all)",
+            "test": "Test port set (test)",
+            "top100": "Common TOP 100",
+            "top1000": "Extended TOP 1000"
+        },
+        "provider": {
+            "arl": {
+                "label": "ARL / Lighthouse"
+            },
+            "scopesentry": {
+                "label": "ScopeSentry"
+            },
+            "xingrin": {
+                "label": "XingRin"
+            }
+        },
+        "radio": {
+            "arlDirect": "Direct custom scan",
+            "arlPolicy": "Use an ARL policy template",
+            "lowLoad": "Fast low-load parameters",
+            "reuseTemplate": "Reuse upstream task template"
+        },
+        "refresh": "Refresh",
+        "resourceConfig": "Resource configuration",
+        "resultType": {
+            "site": "Site"
+        },
+        "reviewMode": {
+            "approval": "Approval required for sensitive actions",
+            "off": "Auto-execute without approval"
+        },
+        "role": {
+            "default": "Default role"
+        },
+        "section": {
+            "builtinPresets": "CyberStrikeAI built-in four-tier preset templates",
+            "builtinPresetsDesc": "Shares the same controlled presets as the asm_create_template MCP tool; repeated clicks recalibrate the same-named upstream policy/template.",
+            "cachedScreenshots": "Cached site screenshots ({{n}})",
+            "categorizedResults": "Categorized result browser (local SQLite snapshot, paginated)",
+            "configuredResources": "Configured ASM platform resources",
+            "continuationQueue": "Agent async continuation queue",
+            "taskList": "Scan task list",
+            "upstreamList": "Upstream policies / templates / engines"
+        },
+        "severity": {
+            "critical": "Critical only",
+            "high": "High and above",
+            "info": "All levels (including Info)",
+            "low": "Low and above",
+            "medium": "Medium and above"
+        },
+        "tab": {
+            "continuations": "Agent async linkage records",
+            "resources": "Resources & templates ({{n}})",
+            "tasks": "Scan task center"
+        },
+        "table": {
+            "emptyContinuations": "No ASM agent linkage records yet",
+            "emptyResources": "No external ASM platform resources configured yet — click \"Add ASM resource\" in the top right to connect ARL, XingRin, or ScopeSentry",
+            "emptyTasks": "No ASM scan tasks match the filters"
+        },
+        "tag": {
+            "agentMcp": "Agent MCP dispatch",
+            "agentSource": "Agent dispatch",
+            "batch": "Batch {{i}}/{{n}}",
+            "collection": "Collection: {{name}}",
+            "created": "{{n}} created",
+            "duplicatesSkipped": "{{n}} duplicates skipped",
+            "ingested": "{{a}} assets / {{v}} vulnerabilities ingested",
+            "severityFiltered": "{{n}} filtered by severity",
+            "skipped": "{{n}} skipped",
+            "taskCenter": "Task-center managed",
+            "tokenPending": "Pending verification",
+            "tokenVerified": "Token verified",
+            "updated": "{{n}} updated",
+            "vulnsCreated": "{{n}} vulnerabilities created",
+            "localized": "الترجمة المحلية: {{status}}"
+        },
+        "text": {
+            "basicAssetProcessing": "Basic asset processing",
+            "ecoIngest": "{{assets}} assets · {{vulns}} vulnerabilities ingested ({{mode}})",
+            "executionProfile": "Effective task execution profile",
+            "lastError": "Last message: {{error}}",
+            "liveDetail": "{{name}} live details",
+            "localizedStats": "{{done}}/{{total}} types ready · {{n}} local records",
+            "presetConfig": "{{name}} exact platform configuration",
+            "recordDetail": "Record details · {{title}}",
+            "screenshotPreview": "Site screenshot preview",
+            "selectedOnly": "Import only the {{n}} currently selected records",
+            "skipTlsVerify": "Skip TLS verification",
+            "syncCount": "{{done}}/{{total}} types · {{n}} local records",
+            "totalRecords": "{{n}} records total",
+            "totalTasks": "{{n}} tasks total",
+            "unboundProject": "No project bound",
+            "unnamedTask": "Unnamed task",
+            "upstreamConfig": "Upstream configuration",
+            "verifyTls": "Verify TLS",
+            "autoIngestOff": "تم تعطيل الاستيراد التلقائي",
+            "autoIngestOn": "الاستيراد التلقائي مُفعّل"
+        },
+        "title": {
+            "assess": "Start a deep assessment from this project's assets",
+            "importAssets": "Import into asset library",
+            "importVulns": "Import into vulnerability management"
+        },
+        "toast": {
+            "assetsImported": "Import complete: {{created}} created, {{updated}} updated",
+            "calibrateFail": "Failed to create or calibrate the preset template",
+            "calibrateSuccess": "Upstream template synchronized and calibrated: {{name}}",
+            "createTaskFail": "Failed to create the ASM scan task",
+            "deleteFail": "Delete failed",
+            "importAssetsFail": "Failed to import into the asset library",
+            "importVulnsFail": "Failed to import into vulnerability management",
+            "loadResultsFail": "Failed to read localized scan results",
+            "loadTaskDetailFail": "Failed to read ASM task details",
+            "loadTemplatesFail": "Failed to read templates and presets",
+            "resourceCreated": "ASM resource created",
+            "resourceDeleted": "ASM resource deleted",
+            "resourceRequired": "Please fill in the resource name and service URL",
+            "resourceSaveFail": "Failed to save the ASM resource",
+            "resourceUpdated": "ASM resource updated",
+            "resyncFail": "Failed to trigger result sync",
+            "resyncTriggered": "Background full result resync triggered",
+            "screenshotsSyncFail": "Failed to sync site screenshots",
+            "screenshotsSynced": "Site screenshot cache synced",
+            "stopFail": "Failed to stop the task",
+            "stopSent": "Stop command sent",
+            "syncFail": "Failed to sync task status",
+            "syncSuccess": "Task status synced",
+            "syncedFromUpstream": "Latest task progress synced from upstream",
+            "taskStopped": "Task stopped",
+            "taskSubmitted": "ASM scan task submitted",
+            "templateVerifyFail": "Failed to read ScopeSentry template verification info",
+            "testFail": "Connection test failed: {{name}}",
+            "testSuccess": "Connection successful: {{name}}",
+            "upstreamDetailFail": "Failed to read upstream configuration details",
+            "vulnsImported": "Vulnerability import complete: {{created}} created, {{skipped}} duplicates skipped"
+        },
+        "validation": {
+            "inputTarget": "Please enter authorized scan targets",
+            "selectPolicy": "Please select an ARL policy template",
+            "selectResource": "Please select an available ASM resource first",
+            "selectTemplate": "Please select an upstream ScopeSentry template",
+            "tokenNotReady": "Template verification token not ready yet — please reselect the template"
+        },
+        "vulnType": {
+            "fileleak": "Sensitive file leak (fileleak)",
+            "nuclei_result": "Nuclei POC hit (nuclei_result)",
+            "sensitive": "Sensitive information exposure (sensitive)",
+            "takeover": "Subdomain takeover risk (takeover)",
+            "vulnerability": "Vulnerability finding (vulnerability)"
+        },
+        "taskStatus": {
+            "submitted": "Submitted",
+            "running": "Scanning",
+            "waiting": "Queued",
+            "scheduled": "Scheduled",
+            "completed": "Completed",
+            "stopped": "Stopped",
+            "failed": "Failed",
+            "unknown": "Unknown"
+        },
+        "syncStatus": {
+            "waiting": "Waiting to finish",
+            "pending": "Pending localization",
+            "syncing": "Localizing",
+            "completed": "Localized",
+            "partial": "Partially complete",
+            "failed": "Sync failed",
+            "unknown": "Unknown"
+        },
+        "resourceStatus": {
+            "connected": "Connected",
+            "error": "Connection error",
+            "untested": "Untested",
+            "disabled": "Disabled"
+        },
+        "authType": {
+            "password": "Username/password login (password)",
+            "api_key": "API Key / Token (api_key)"
+        },
+        "continuationBehavior": {
+            "auto": "Auto-resume the source conversation for analysis (auto)",
+            "notify_only": "Record ready state only, no auto-wake (notify_only)",
+            "none": "Agent linkage disabled (none)"
+        },
+        "deliveryMode": {
+            "after_turn": "Queued after the current turn ends (after_turn)",
+            "next_checkpoint": "Injected at the next safe point of the active turn (next_checkpoint)"
+        },
+        "preset": {
+            "quick_discovery": "Low load",
+            "information_collection": "Information collection",
+            "vulnerability_assessment": "Vulnerability sweep",
+            "full_scan": "Full scan"
+        },
+        "flag": {
+            "domainBrute": "Subdomain brute force",
+            "altDns": "Intelligent DNS dictionary",
+            "dnsQueryPlugin": "Domain query plugin",
+            "searchEngines": "Search engine queries",
+            "portScan": "Port scanning",
+            "serviceDetection": "Service detection",
+            "osDetection": "OS detection",
+            "skipCdnIp": "Skip CDN IPs",
+            "siteIdentify": "Site identification",
+            "siteCapture": "Site screenshots",
+            "siteSpider": "Site spider",
+            "fileLeak": "File leak detection",
+            "sslCert": "SSL certificate collection",
+            "nucleiScan": "Nuclei scanning",
+            "webInfoHunter": "WIH invocation"
+        },
+        "xingrinFlag": {
+            "naabuPortScan": "Naabu port scanning",
+            "httpxSiteIdentify": "HTTPX site & fingerprint identification",
+            "subdomainDiscovery": "Subdomain enumeration",
+            "urlFetch": "URL collection & crawler",
+            "directoryScan": "Directory scan (FFUF)",
+            "playwrightCapture": "Playwright screenshots",
+            "nucleiDetect": "Nuclei vulnerability detection"
+        },
+        "ssFlag": {
+            "portServiceFingerprint": "Port & service fingerprinting",
+            "siteAssetMapping": "Site & asset mapping",
+            "pageCapture": "Page screenshots",
+            "tlsCertProbe": "TLS certificate probing"
+        },
+        "defaultTaskCenterPrompt": "The ASM scan has completed and results are localized.\nPlatform: {{provider}}\nResource ID: {{resource_id}}\nType: {{task_type}}\nTask ID: {{task_id}}\nTask name: {{task_name}}\nTarget: {{targets}}\nResult sync status: {{sync_status}}\n\nThis is an auto-analysis task started by the ASM task center after all scan results and screenshots were localized. Use the resource ID and task ID above with the ASM MCP tools to read the localized assets, vulnerabilities, and screenshots; call asm_import_assets / asm_import_vulnerabilities as needed to persist them into the project asset library and vulnerability management, and provide security conclusions.",
+        "defaultTaskPrompt": "The ASM scan has completed and results are localized.\nPlatform: {{provider}}\nResource ID: {{resource_id}}\nType: {{task_type}}\nTask ID: {{task_id}}\nTask name: {{task_name}}\nTarget: {{targets}}\nResult sync status: {{sync_status}}\n\nThis is an auto-analysis task started by the ASM task center after all scan results and screenshots were localized. Use the resource ID and task ID above with the ASM MCP tools to read the localized assets, vulnerabilities, and screenshots; call asm_import_assets / asm_import_vulnerabilities as needed to persist them into the project asset library and vulnerability management, and provide security conclusions."
+    }
 }

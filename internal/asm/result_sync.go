@@ -201,7 +201,7 @@ func (s *Service) markResultSync(taskID, assetType, status string, count int, st
 func (s *Service) syncTaskResultType(ctx context.Context, item *database.ASMTask, assetType string) (int, error) {
 	assetType = normalizeAssetType(assetType)
 	if !providerSupportsResultType(item.Provider, assetType) {
-		return 0, fmt.Errorf("%s 不支持结果类型: %s", providerDisplayName(item.Provider), assetType)
+		return 0, fmt.Errorf("%s does not support result type: %s", providerDisplayName(item.Provider), assetType)
 	}
 	started := time.Now().UTC()
 	s.markResultSync(item.ID, assetType, "syncing", 0, &started, nil, nil)
@@ -284,7 +284,7 @@ func (s *Service) syncTaskResults(ctx context.Context, id string) (ResultSyncVie
 		s.autoIngestLocalizedTaskToEcosystem(ctx, item)
 	}
 	if len(errors) > 0 {
-		return view, fmt.Errorf("ASM 结果同步部分失败: %s", strings.Join(errors, "; "))
+		return view, fmt.Errorf("ASM result sync partially failed: %s", strings.Join(errors, "; "))
 	}
 	return view, nil
 }

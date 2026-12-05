@@ -1,8 +1,11 @@
 import { api } from '../../lib/http';
 
+// Meta labels below stay in Chinese: they are i18n fallbacks. Components render
+// them through t(`asmScan.<group>.<key>`, null, meta.label).
 export const PROVIDER_META = {
     arl: {
         id: 'arl',
+        key: 'arl',
         label: 'ARL / 灯塔',
         version: '2.6.3',
         logo: '/static/images/asm/arl.png',
@@ -12,6 +15,7 @@ export const PROVIDER_META = {
     },
     xingrin: {
         id: 'xingrin',
+        key: 'xingrin',
         label: 'XingRin / 星环',
         version: 'v1.5.8',
         logo: '/static/images/asm/xingrin.png',
@@ -21,6 +25,7 @@ export const PROVIDER_META = {
     },
     scopesentry: {
         id: 'scopesentry',
+        key: 'scopesentry',
         label: 'ScopeSentry',
         version: 'v1.9.3',
         logo: '/static/images/asm/scopesentry.png',
@@ -34,6 +39,7 @@ export function providerMeta(provider) {
     const key = String(provider || '').toLowerCase();
     return PROVIDER_META[key] || {
         id: key || 'unknown',
+        key: 'unknown',
         label: provider || '未知平台',
         version: '',
         logo: '',
@@ -44,71 +50,71 @@ export function providerMeta(provider) {
 }
 
 export const TASK_STATUS_META = {
-    submitted: { color: 'blue', label: '已提交' },
-    running: { color: 'blue', label: '扫描中' },
-    waiting: { color: 'cyan', label: '排队等待' },
-    scheduled: { color: 'purple', label: '定时定义' },
-    completed: { color: 'green', label: '已完成' },
-    stopped: { color: 'amber', label: '已停止' },
-    failed: { color: 'red', label: '失败' }
+    submitted: { color: 'blue', key: 'submitted', label: '已提交' },
+    running: { color: 'blue', key: 'running', label: '扫描中' },
+    waiting: { color: 'cyan', key: 'waiting', label: '排队等待' },
+    scheduled: { color: 'purple', key: 'scheduled', label: '定时定义' },
+    completed: { color: 'green', key: 'completed', label: '已完成' },
+    stopped: { color: 'amber', key: 'stopped', label: '已停止' },
+    failed: { color: 'red', key: 'failed', label: '失败' }
 };
 
 export function taskStatusMeta(status) {
     const key = String(status || '').toLowerCase();
-    return TASK_STATUS_META[key] || { color: 'grey', label: status || '未知' };
+    return TASK_STATUS_META[key] || { color: 'grey', key: 'unknown', label: status || '未知' };
 }
 
 export const SYNC_STATUS_META = {
-    waiting: { color: 'grey', label: '等待完成' },
-    pending: { color: 'cyan', label: '待本地化' },
-    syncing: { color: 'blue', label: '本地化中' },
-    completed: { color: 'green', label: '已本地化' },
-    partial: { color: 'amber', label: '部分完成' },
-    failed: { color: 'red', label: '同步失败' }
+    waiting: { color: 'grey', key: 'waiting', label: '等待完成' },
+    pending: { color: 'cyan', key: 'pending', label: '待本地化' },
+    syncing: { color: 'blue', key: 'syncing', label: '本地化中' },
+    completed: { color: 'green', key: 'completed', label: '已本地化' },
+    partial: { color: 'amber', key: 'partial', label: '部分完成' },
+    failed: { color: 'red', key: 'failed', label: '同步失败' }
 };
 
 export function syncStatusMeta(status) {
     const key = String(status || '').toLowerCase();
-    return SYNC_STATUS_META[key] || { color: 'grey', label: status || '未知' };
+    return SYNC_STATUS_META[key] || { color: 'grey', key: 'unknown', label: status || '未知' };
 }
 
 export const CONTINUATION_STATUS_META = {
-    waiting: { color: 'cyan', label: '等待扫描与本地化' },
-    ready: { color: 'blue', label: '就绪待投递' },
-    queued: { color: 'blue', label: '等待当前回合空闲' },
-    running: { color: 'indigo', label: '正在续跑 Agent' },
-    retry: { color: 'amber', label: '等待重试' },
-    completed: { color: 'green', label: '已唤醒完成' },
-    agent_consumed: { color: 'teal', label: 'Agent 已主动读取' },
-    user_stopped: { color: 'amber', label: '用户停止对话已取消' },
-    cancelled: { color: 'grey', label: '扫描终止已取消' },
-    failed: { color: 'red', label: '唤醒失败' }
+    waiting: { color: 'cyan', key: 'waiting', label: '等待扫描与本地化' },
+    ready: { color: 'blue', key: 'ready', label: '就绪待投递' },
+    queued: { color: 'blue', key: 'queued', label: '等待当前回合空闲' },
+    running: { color: 'indigo', key: 'running', label: '正在续跑 Agent' },
+    retry: { color: 'amber', key: 'retry', label: '等待重试' },
+    completed: { color: 'green', key: 'completed', label: '已唤醒完成' },
+    agent_consumed: { color: 'teal', key: 'agent_consumed', label: 'Agent 已主动读取' },
+    user_stopped: { color: 'amber', key: 'user_stopped', label: '用户停止对话已取消' },
+    cancelled: { color: 'grey', key: 'cancelled', label: '扫描终止已取消' },
+    failed: { color: 'red', key: 'failed', label: '唤醒失败' }
 };
 
 export function continuationStatusMeta(status) {
     const key = String(status || '').toLowerCase();
-    return CONTINUATION_STATUS_META[key] || { color: 'grey', label: status || '未知' };
+    return CONTINUATION_STATUS_META[key] || { color: 'grey', key: 'unknown', label: status || '未知' };
 }
 
 export const RESOURCE_STATUS_META = {
-    connected: { color: 'green', label: '连接正常' },
-    ok: { color: 'green', label: '连接正常' },
-    error: { color: 'red', label: '连接异常' },
-    failed: { color: 'red', label: '连接异常' },
-    unknown: { color: 'grey', label: '未测试' }
+    connected: { color: 'green', key: 'connected', label: '连接正常' },
+    ok: { color: 'green', key: 'connected', label: '连接正常' },
+    error: { color: 'red', key: 'error', label: '连接异常' },
+    failed: { color: 'red', key: 'error', label: '连接异常' },
+    unknown: { color: 'grey', key: 'untested', label: '未测试' }
 };
 
 export function resourceStatusMeta(status, enabled = true) {
-    if (!enabled) return { color: 'grey', label: '已停用' };
+    if (!enabled) return { color: 'grey', key: 'disabled', label: '已停用' };
     const key = String(status || '').toLowerCase();
-    return RESOURCE_STATUS_META[key] || { color: 'grey', label: status || '未测试' };
+    return RESOURCE_STATUS_META[key] || { color: 'grey', key: 'untested', label: status || '未测试' };
 }
 
 export const PRESET_META = {
-    quick_discovery: { color: 'cyan', badge: '低负载' },
-    information_collection: { color: 'blue', badge: '信息收集' },
-    vulnerability_assessment: { color: 'orange', badge: '漏洞巡检' },
-    full_scan: { color: 'red', badge: '全量扫描' }
+    quick_discovery: { color: 'cyan', key: 'quick_discovery', badge: '低负载' },
+    information_collection: { color: 'blue', key: 'information_collection', badge: '信息收集' },
+    vulnerability_assessment: { color: 'orange', key: 'vulnerability_assessment', badge: '漏洞巡检' },
+    full_scan: { color: 'red', key: 'full_scan', badge: '全量扫描' }
 };
 
 export const DEFAULT_TASK_CENTER_PROMPT = `ASM 扫描结果已完成并已本地化。
