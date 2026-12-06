@@ -1529,6 +1529,10 @@ type ExternalMCPServerConfig struct {
 	MaxRetries        int `yaml:"max_retries,omitempty" json:"max_retries,omitempty"`               // Streamable HTTP 断线重连次数（默认 5）
 	TerminateDuration int `yaml:"terminate_duration,omitempty" json:"terminate_duration,omitempty"` // stdio 进程优雅关闭等待秒数（默认 5）
 	KeepAlive         int `yaml:"keep_alive,omitempty" json:"keep_alive,omitempty"`                 // 客户端心跳间隔秒数（0 = 禁用）
+	// Protocol 指定连接使用的 MCP 协议版本。留空 = 2025-11-25（先 initialize，兼容旧服务器）；
+	// "2026-07-28" = 先 server/discover 走无状态新协议，失败再回退 initialize。
+	// 旧版 Python MCP（mcp<1.9.4）收到未知请求会无响应，因此新协议需按服务器显式开启。
+	Protocol string `yaml:"protocol,omitempty" json:"protocol,omitempty"`
 
 	// 通用配置
 	Description       string          `yaml:"description,omitempty" json:"description,omitempty"`
@@ -2359,13 +2363,13 @@ func Default() *Config {
 		OpenAI: OpenAIConfig{},
 		Agent: AgentConfig{
 			MaxIterations:                      3000, // 默认最大迭代次数（与 multiagent.defaultAgentMaxIterations 一致）
-			ToolTimeoutMinutes:                 10,  // 单次工具执行默认最多 10 分钟，避免异常长时间占用
-			ToolWaitTimeoutSeconds:             60,  // 外部 MCP 工具单轮最多等待 60 秒，超时后返回 execution_id 可继续等待
-			ExternalMCPMaxConcurrentPerServer:  2,   // 单个外部 MCP server 默认最多 2 个工具同时执行
-			ExternalMCPMaxConcurrentTotal:      16,  // 外部 MCP 工具全局默认最多 16 个同时执行
-			ExternalMCPCircuitFailureThreshold: 3,   // 单个 server 连续 3 次失败后临时熔断
-			ExternalMCPCircuitCooldownSeconds:  60,  // 熔断默认冷却 60 秒
-			ShellNoOutputTimeoutSeconds:        300, // execute/exec 无新输出空闲终止（秒）；-1 关闭
+			ToolTimeoutMinutes:                 10,   // 单次工具执行默认最多 10 分钟，避免异常长时间占用
+			ToolWaitTimeoutSeconds:             60,   // 外部 MCP 工具单轮最多等待 60 秒，超时后返回 execution_id 可继续等待
+			ExternalMCPMaxConcurrentPerServer:  2,    // 单个外部 MCP server 默认最多 2 个工具同时执行
+			ExternalMCPMaxConcurrentTotal:      16,   // 外部 MCP 工具全局默认最多 16 个同时执行
+			ExternalMCPCircuitFailureThreshold: 3,    // 单个 server 连续 3 次失败后临时熔断
+			ExternalMCPCircuitCooldownSeconds:  60,   // 熔断默认冷却 60 秒
+			ShellNoOutputTimeoutSeconds:        300,  // execute/exec 无新输出空闲终止（秒）；-1 关闭
 		},
 		Security: SecurityConfig{
 			Tools:    []ToolConfig{}, // 工具配置应该从 config.yaml 或 tools/ 目录加载
