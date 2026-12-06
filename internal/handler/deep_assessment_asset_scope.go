@@ -41,7 +41,7 @@ func (a assessmentAssetActor) can(permission string) bool {
 
 func (h *AgentHandler) validateAssessmentAssetScope(actor assessmentAssetActor, projectID, collectionID string) error {
 	if strings.TrimSpace(projectID) == "" && strings.TrimSpace(collectionID) != "" {
-		return errors.New("资产集合不存在，或不属于所选项目")
+		return errors.New("asset collection not found or does not belong to the selected project")
 	}
 	if strings.TrimSpace(projectID) == "" || !actor.can("asset:read") {
 		return nil
@@ -93,10 +93,10 @@ func (h *AgentHandler) assessmentScopeIDs(actor assessmentAssetActor, t *deepass
 	if collectionID := strings.TrimSpace(t.CollectionID); collectionID != "" {
 		collection, err := h.db.GetAssetCollection(collectionID)
 		if err != nil || collection.ProjectID != t.ProjectID {
-			return nil, errors.New("资产集合不存在，或不属于所选项目")
+			return nil, errors.New("asset collection not found or does not belong to the selected project")
 		}
 		if collection.MemberCount > assessmentAssetLimit {
-			return nil, errors.New("资产集合超过 5000 个成员，请先缩小范围")
+			return nil, errors.New("asset collection exceeds 5000 members; narrow the scope first")
 		}
 		members, err := h.db.CollectionMemberIDs(collection.ID, assessmentAssetLimit)
 		if err != nil {
@@ -112,7 +112,7 @@ func (h *AgentHandler) assessmentScopeIDs(actor assessmentAssetActor, t *deepass
 	}
 	ids, total, err := h.db.ListAssetIDs(assessmentAssetLimit, database.AssetListFilter{ProjectID: t.ProjectID}, access)
 	if total > assessmentAssetLimit {
-		return nil, errors.New("项目可读资产超过 5000 个，请先指定资产集合缩小范围")
+		return nil, errors.New("project readable assets exceed 5000; specify an asset collection to narrow the scope first")
 	}
 	return ids, err
 }

@@ -25,7 +25,7 @@ var consolidateCooldown sync.Map // taskID -> time.Time
 
 func (h *AgentHandler) DeepAssessmentVulnerabilityCases(c *gin.Context) {
 	if !security.SessionHasPermission(c, "vulnerability:read") {
-		c.JSON(http.StatusForbidden, gin.H{"error": "缺少漏洞读取权限"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "missing vulnerability read permission"})
 		return
 	}
 	id := c.Param("id")
@@ -68,12 +68,12 @@ func (h *AgentHandler) ConsolidateDeepAssessmentFindings(c *gin.Context) {
 	}
 	session, ok := security.CurrentSession(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "请先登录"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "please log in first"})
 		return
 	}
 	for _, perm := range []string{"assessments:write", "vulnerability:read", "vulnerability:write", "agent:execute"} {
 		if !security.SessionHasPermission(c, perm) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "缺少权限: " + perm})
+			c.JSON(http.StatusForbidden, gin.H{"error": "missing permission: " + perm})
 			return
 		}
 	}
@@ -84,12 +84,12 @@ func (h *AgentHandler) ConsolidateDeepAssessmentFindings(c *gin.Context) {
 		return
 	}
 	if task.Archived {
-		c.JSON(http.StatusConflict, gin.H{"error": "请先恢复归档后再整理漏洞"})
+		c.JSON(http.StatusConflict, gin.H{"error": "unarchive the assessment before consolidating findings"})
 		return
 	}
 	now := time.Now()
 	if prev, loaded := consolidateCooldown.Load(id); loaded && now.Sub(prev.(time.Time)) < 15*time.Second {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "漏洞归并刚刚触发，请稍候重试"})
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "finding consolidation was just triggered; please retry shortly"})
 		return
 	}
 	consolidateCooldown.Store(id, now)
@@ -113,7 +113,7 @@ func (h *AgentHandler) ConsolidateDeepAssessmentFindings(c *gin.Context) {
 			"distinct_total": len(eligible),
 			"raw_total":      len(eligible),
 			"mode":           "noop",
-			"summary":        "当前有效漏洞不足 2 条，无需归并。",
+			"summary":        "Fewer than 2 active findings; no consolidation needed.",
 		})
 		return
 	}
@@ -152,7 +152,7 @@ func (h *AgentHandler) ConsolidateDeepAssessmentFindings(c *gin.Context) {
 	distinct, raw, _ := h.db.CountDistinctAssessmentFindings(id, "", readAccess)
 	cases, _ := h.db.ListAssessmentCases(id, readAccess)
 	if h.audit != nil {
-		h.audit.RecordOK(c, "vulnerability", "consolidate_assessment_findings", "AI 自动归并测评同根因漏洞", "deep_assessment", id,
+		h.audit.RecordOK(c, "vulnerability", "consolidate_assessment_findings", "AI auto-consolidated same-root-cause assessment findings", "deep_assessment", id,
 			gin.H{"mode": mode, "merged_cases": mergedCount, "distinct_total": distinct, "raw_total": raw})
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -248,7 +248,7 @@ func (h *AgentHandler) runAICaseConsolidation(
 		case "search_finding_duplicates":
 			fid := str("finding_id")
 			if !allowedIDs[fid] {
-				return agentruntime.ToolResult{}, fmt.Errorf("finding_id %q 不在本次整理范围内", fid)
+				return agentruntime.ToolResult{}, fmt.Errorf("finding_id %q is not in this consolidation scope", fid)
 			}
 			cands, err := h.db.SearchDuplicateCandidates(t.ID, fid, readAccess)
 			if err != nil {
@@ -259,7 +259,7 @@ func (h *AgentHandler) runAICaseConsolidation(
 		case "get_finding_record":
 			fid := str("finding_id")
 			if !allowedIDs[fid] {
-				return agentruntime.ToolResult{}, fmt.Errorf("finding_id %q 不在本次整理范围内", fid)
+				return agentruntime.ToolResult{}, fmt.Errorf("finding_id %q is not in this consolidation scope", fid)
 			}
 			v, err := h.db.GetVulnerability(fid)
 			if err != nil {
@@ -278,7 +278,7 @@ func (h *AgentHandler) runAICaseConsolidation(
 			ids := intentStringList(call.Arguments["finding_ids"])
 			for _, id := range ids {
 				if !allowedIDs[strings.TrimSpace(id)] {
-					return agentruntime.ToolResult{}, fmt.Errorf("漏洞 %q 不在本次整理范围内", id)
+					return agentruntime.ToolResult{}, fmt.Errorf("finding %q is not in this consolidation scope", id)
 				}
 			}
 			detail, err := h.db.ConsolidateVulnerabilityCase(t.ID, ids, str("title"), str("reason"), actor, false, writeAccess)
@@ -592,12 +592,12 @@ func buildSingleVulnerabilityMarkdown(db *database.DB, v *database.Vulnerability
 func (h *AgentHandler) ExportDeepAssessmentFindingMarkdown(c *gin.Context) {
 	session, ok := security.CurrentSession(c)
 	if !ok || !security.SessionHasPermission(c, "vulnerability:read") {
-		c.JSON(http.StatusForbidden, gin.H{"error": "缺少漏洞读取权限"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "missing vulnerability read permission"})
 		return
 	}
 	vid := c.Param("vulnerabilityId")
 	if !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("vulnerability:read"), "vulnerability", vid) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权读取该漏洞"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "no access to this vulnerability"})
 		return
 	}
 	task, err := h.deepAssessments.Store.Get(c.Param("id"))
@@ -623,17 +623,17 @@ func (h *AgentHandler) ExportDeepAssessmentFindingMarkdown(c *gin.Context) {
 func (h *VulnerabilityHandler) ExportVulnerabilityMarkdown(c *gin.Context) {
 	session, ok := security.CurrentSession(c)
 	if !ok || !security.SessionHasPermission(c, "vulnerability:read") {
-		c.JSON(http.StatusForbidden, gin.H{"error": "缺少漏洞读取权限"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "missing vulnerability read permission"})
 		return
 	}
 	vid := c.Param("id")
 	if !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("vulnerability:read"), "vulnerability", vid) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权读取该漏洞"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "no access to this vulnerability"})
 		return
 	}
 	v, err := h.db.GetVulnerability(vid)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "漏洞不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "vulnerability not found"})
 		return
 	}
 	var task *deepassessment.Task

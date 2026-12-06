@@ -227,7 +227,7 @@ func (h *AgentHandler) appendAssessmentFindingsReport(c *gin.Context, t *deepass
 				reportLiteral(b, review.Reason)
 				for _, ref := range review.Evidence {
 					if err := h.reportReceipt(b, c, t.ID, review.StepID, ref); err != nil {
-						return fmt.Errorf("读取关联复核回执失败: %w", err)
+						return fmt.Errorf("failed to read linked review receipts: %w", err)
 					}
 				}
 			}

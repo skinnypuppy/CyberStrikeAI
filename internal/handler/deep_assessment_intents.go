@@ -91,7 +91,7 @@ func intentIntList(raw any) []int {
 }
 func intentAssets(db *database.DB, t *deepassessment.Task, ids []string, user, scope string) ([]*database.Asset, error) {
 	if len(ids) > 32 {
-		return nil, fmt.Errorf("最多一次关联 32 个资产，可分批添加")
+		return nil, fmt.Errorf("at most 32 assets can be linked at once; add them in batches")
 	}
 	out := []*database.Asset{}
 	seen := map[string]bool{}
@@ -102,10 +102,10 @@ func intentAssets(db *database.DB, t *deepassessment.Task, ids []string, user, s
 		seen[id] = true
 		a, err := db.GetAsset(id, database.RBACListAccess{UserID: user, Scope: scope})
 		if err != nil {
-			return nil, fmt.Errorf("资产不存在或无权访问")
+			return nil, fmt.Errorf("asset not found or access denied")
 		}
 		if t.ProjectID != "" && a.ProjectID != t.ProjectID {
-			return nil, fmt.Errorf("资产不属于测评关联项目")
+			return nil, fmt.Errorf("asset does not belong to the project linked to this assessment")
 		}
 		out = append(out, a)
 	}
@@ -113,7 +113,7 @@ func intentAssets(db *database.DB, t *deepassessment.Task, ids []string, user, s
 }
 func (h *AgentHandler) DeepAssessmentAssets(c *gin.Context) {
 	if !security.SessionHasPermission(c, "asset:read") {
-		c.JSON(403, gin.H{"error": "缺少资产读取权限"})
+		c.JSON(403, gin.H{"error": "missing asset read permission"})
 		return
 	}
 	t, err := h.deepAssessments.Store.Get(c.Param("id"))
@@ -124,7 +124,7 @@ func (h *AgentHandler) DeepAssessmentAssets(c *gin.Context) {
 	session, _ := security.CurrentSession(c)
 	if c.Request.Method == "POST" {
 		if t.Archived {
-			c.JSON(409, gin.H{"error": "请先恢复归档，再关联资产"})
+			c.JSON(409, gin.H{"error": "unarchive the assessment before linking assets"})
 			return
 		}
 		var body struct {
@@ -191,7 +191,7 @@ func (h *AgentHandler) DeepAssessmentFacts(c *gin.Context) {
 	task, asset := c.Param("id"), c.Query("asset_id")
 	if asset != "" {
 		if !security.SessionHasPermission(c, "asset:read") {
-			c.JSON(403, gin.H{"error": "缺少资产读取权限"})
+			c.JSON(403, gin.H{"error": "missing asset read permission"})
 			return
 		}
 		t, err := h.deepAssessments.Store.Get(task)
@@ -206,7 +206,7 @@ func (h *AgentHandler) DeepAssessmentFacts(c *gin.Context) {
 			return
 		}
 		if !allowed {
-			c.JSON(404, gin.H{"error": "资产不存在或无权访问"})
+			c.JSON(404, gin.H{"error": "asset not found or access denied"})
 			return
 		}
 	}
@@ -495,7 +495,7 @@ func (r *deepAssessmentRuntime) intentOperation(t *deepassessment.Task, step str
 		return map[string]any{"status": "recorded"}, nil
 	case "assessment_assets", "assessment_anchor_assets", "assessment_endpoint":
 		if !p.HasPermission("asset:read") {
-			return nil, fmt.Errorf("缺少资产读取权限")
+			return nil, fmt.Errorf("missing asset read permission")
 		}
 		ids := intentStringList(args["ids"])
 		if call.Name == "assessment_anchor_assets" {
@@ -513,7 +513,7 @@ func (r *deepAssessmentRuntime) intentOperation(t *deepassessment.Task, step str
 		}
 		if call.Name == "assessment_endpoint" {
 			if !p.HasPermission("asset:write") {
-				return nil, fmt.Errorf("缺少资产写入权限")
+				return nil, fmt.Errorf("missing asset write permission")
 			}
 			if len(assets) != 1 {
 				return nil, fmt.Errorf("asset_id required")
@@ -523,7 +523,7 @@ func (r *deepAssessmentRuntime) intentOperation(t *deepassessment.Task, step str
 				return nil, err
 			}
 			if linked != 1 {
-				return nil, fmt.Errorf("先关联目标资产")
+				return nil, fmt.Errorf("link target assets first")
 			}
 			if err = db.ValidateIntentEvidence(t.ID, step, intentStringList(args["evidence"])); err != nil {
 				return nil, err
@@ -549,7 +549,7 @@ func (r *deepAssessmentRuntime) intentOperation(t *deepassessment.Task, step str
 		ids := intentStringList(args["asset_ids"])
 		if len(ids) > 0 {
 			if !p.HasPermission("asset:read") {
-				return nil, fmt.Errorf("缺少资产读取权限")
+				return nil, fmt.Errorf("missing asset read permission")
 			}
 			if _, err := intentAssets(db, t, ids, p.UserID, p.ScopeFor("asset:read")); err != nil {
 				return nil, err
@@ -569,24 +569,24 @@ func (r *deepAssessmentRuntime) intentOperation(t *deepassessment.Task, step str
 		return f, nil
 	case "assessment_findings", "assessment_review_finding":
 		if !p.HasPermission("vulnerability:read") {
-			return nil, fmt.Errorf("缺少漏洞读取权限")
+			return nil, fmt.Errorf("missing vulnerability read permission")
 		}
 		id := str("finding_id")
 		if id == "" && call.Name == "assessment_findings" {
 			return db.ListVulnerabilitiesByGroupForAccess(20, offset, database.VulnerabilityListFilter{AssessmentID: t.ID, SummaryOnly: true}, database.RBACListAccess{UserID: p.UserID, Scope: p.ScopeFor("vulnerability:read")}, "none", "latest")
 		}
 		if !db.UserCanAccessResource(p.UserID, p.ScopeFor("vulnerability:read"), "vulnerability", id) {
-			return nil, fmt.Errorf("无权读取漏洞")
+			return nil, fmt.Errorf("no access to read the vulnerability")
 		}
 		v, err := db.GetVulnerability(id)
 		if err != nil || v.AssessmentID != t.ID {
-			return nil, fmt.Errorf("漏洞不属于当前测评")
+			return nil, fmt.Errorf("vulnerability does not belong to this assessment")
 		}
 		if call.Name == "assessment_findings" {
 			return v, nil
 		}
 		if !p.HasPermission("vulnerability:write") || !db.UserCanAccessResource(p.UserID, p.ScopeFor("vulnerability:write"), "vulnerability", id) {
-			return nil, fmt.Errorf("无权复核漏洞")
+			return nil, fmt.Errorf("no access to review the vulnerability")
 		}
 		verdict := str("verdict")
 		review, present := adversarialReviewFromMap(args)
@@ -621,17 +621,17 @@ func (r *deepAssessmentRuntime) validateIntentAssets(t *deepassessment.Task, ste
 		}
 		for _, source := range st.Sources {
 			if strings.HasPrefix(source, "finding:") && (!p.HasPermission("vulnerability:read") || !r.h.db.UserCanAccessResource(p.UserID, p.ScopeFor("vulnerability:read"), "vulnerability", findingNodeID(source))) {
-				return fmt.Errorf("无权引用该漏洞")
+				return fmt.Errorf("no access to reference this vulnerability")
 			}
 		}
 		if len(st.AssetIDs) == 0 {
 			continue
 		}
 		if !p.HasPermission("asset:read") {
-			return fmt.Errorf("缺少资产读取权限")
+			return fmt.Errorf("missing asset read permission")
 		}
 		if len(st.AssetIDs) > 32 {
-			return fmt.Errorf("最多一次关联 32 个资产，可分批添加")
+			return fmt.Errorf("at most 32 assets can be linked at once; add them in batches")
 		}
 		access := database.RBACListAccess{UserID: p.UserID, Scope: p.ScopeFor("asset:read")}
 		resolved := make([]string, 0, len(st.AssetIDs))
@@ -650,7 +650,7 @@ func (r *deepAssessmentRuntime) validateIntentAssets(t *deepassessment.Task, ste
 			a, getErr := r.h.db.GetAsset(id, access)
 			if getErr == nil {
 				if t.ProjectID != "" && a.ProjectID != t.ProjectID {
-					return fmt.Errorf("资产不属于测评关联项目")
+					return fmt.Errorf("asset does not belong to the project linked to this assessment")
 				}
 				for _, cand := range []string{a.Domain, a.Host, a.IP} {
 					if v := guard.CheckHostOrIP(cand); v != nil {
@@ -662,7 +662,7 @@ func (r *deepAssessmentRuntime) validateIntentAssets(t *deepassessment.Task, ste
 			}
 			hits := deepassessment.ExtractDeclaredTargets(id)
 			if len(hits) == 0 {
-				return fmt.Errorf("资产不存在或无权访问")
+				return fmt.Errorf("asset not found or access denied")
 			}
 			matchedAny := false
 			for _, hit := range hits {
@@ -680,11 +680,11 @@ func (r *deepAssessmentRuntime) validateIntentAssets(t *deepassessment.Task, ste
 				}
 			}
 			if !matchedAny {
-				return fmt.Errorf("asset_ids 仅接收 linked_asset_preview 或 assessment_assets 返回的资产 UUID（收到地址 %q 且当前暂无对应入库资产）；请改传 asset_ids: [] 直接按目标地址规划意图", rawID)
+				return fmt.Errorf("asset_ids only accepts asset UUIDs returned by linked_asset_preview or assessment_assets (got address %q with no matching asset record yet); pass asset_ids: [] instead and plan the intent directly by target address", rawID)
 			}
 		}
 		if len(resolved) > 32 {
-			return fmt.Errorf("最多一次关联 32 个资产，可分批添加")
+			return fmt.Errorf("at most 32 assets can be linked at once; add them in batches")
 		}
 		st.AssetIDs = resolved
 	}
@@ -699,7 +699,7 @@ func (r *deepAssessmentRuntime) intentSnapshot(t *deepassessment.Task, step deep
 		return "", err
 	}
 	if !p.HasPermission("asset:read") {
-		return "", fmt.Errorf("缺少资产读取权限")
+		return "", fmt.Errorf("missing asset read permission")
 	}
 	assets, err := intentAssets(r.h.db, t, step.AssetIDs, p.UserID, p.ScopeFor("asset:read"))
 	if err != nil {

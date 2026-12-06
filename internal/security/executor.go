@@ -141,7 +141,7 @@ func (e *Executor) ExecuteTool(ctx context.Context, toolName string, args map[st
 			zap.Int("totalTools", len(e.config.Tools)),
 			zap.Int("enabledTools", len(e.toolIndex)),
 		)
-		return nil, fmt.Errorf("工具 %s 未找到或未启用", toolName)
+		return nil, fmt.Errorf("tool %s not found or not enabled", toolName)
 	}
 
 	e.logger.Debug("找到工具配置",
@@ -178,7 +178,7 @@ func (e *Executor) ExecuteTool(ctx context.Context, toolName string, args map[st
 			Content: []mcp.Content{
 				{
 					Type: "text",
-					Text: fmt.Sprintf("错误: 工具 %s 缺少必需的参数。接收到的参数: %v", toolName, args),
+					Text: fmt.Sprintf("Error: tool %s is missing required arguments. Received: %v", toolName, args),
 				},
 			},
 			IsError: true,
@@ -784,7 +784,7 @@ func (e *Executor) executeSystemCommand(ctx context.Context, args map[string]int
 			Content: []mcp.Content{
 				{
 					Type: "text",
-					Text: "错误: 缺少command参数",
+					Text: "Error: missing command argument",
 				},
 			},
 			IsError: true,
@@ -796,7 +796,7 @@ func (e *Executor) executeSystemCommand(ctx context.Context, args map[string]int
 			Content: []mcp.Content{
 				{
 					Type: "text",
-					Text: "错误: command参数不能为空",
+					Text: "Error: command argument must not be empty",
 				},
 			},
 			IsError: true,
@@ -847,9 +847,9 @@ func (e *Executor) executeSystemCommand(ctx context.Context, args map[string]int
 		job := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(command), "&"))
 		session, err := StartManagedBackground(ctx, shell, job, workDir)
 		if err != nil {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("后台命令启动失败: %v", err)}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("failed to start background command: %v", err)}}, IsError: true}, nil
 		}
-		return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("后台命令已启动\n命令: %s\n进程组ID: %d\n\n后台进程由本轮任务托管，任务结束时自动清理。", command, session.rootPID)}}}, nil
+		return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("background command started\nCommand: %s\nProcess group ID: %d\n\nThe background process is owned by this turn and is cleaned up automatically when the turn ends.", command, session.rootPID)}}}, nil
 	}
 
 	// 非后台命令：等待输出
@@ -1397,7 +1397,7 @@ func (e *Executor) executeInternalTool(ctx context.Context, toolName string, com
 		Content: []mcp.Content{
 			{
 				Type: "text",
-				Text: fmt.Sprintf("错误: 未知的内部工具类型: %s", internalToolType),
+				Text: fmt.Sprintf("Error: unknown internal tool type: %s", internalToolType),
 			},
 		},
 		IsError: true,

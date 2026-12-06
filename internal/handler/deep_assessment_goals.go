@@ -57,7 +57,7 @@ func (r *deepAssessmentRuntime) Decompose(ctx context.Context, t *deepassessment
 		if runErr != nil {
 			lastErr = runErr
 		} else {
-			lastErr = fmt.Errorf("未调用 set_goals 结构化工具")
+			lastErr = fmt.Errorf("set_goals structured tool was not called")
 		}
 	}
 	// A canceled decompose must not be recorded as a successful fallback. The

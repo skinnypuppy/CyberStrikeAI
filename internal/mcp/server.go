@@ -101,7 +101,7 @@ type ToolHandler func(ctx context.Context, args map[string]interface{}) (*ToolRe
 
 func executionStatusAndMessage(err error) (status string, errMsg string) {
 	if errors.Is(err, context.Canceled) {
-		return "cancelled", "已手动终止（MCP 监控）"
+		return "cancelled", "manually terminated (MCP monitoring)"
 	}
 	return "failed", err.Error()
 }
@@ -233,7 +233,7 @@ func (s *Server) RegisterTool(tool Tool, handler ToolHandler) {
 	resourceURI := fmt.Sprintf("tool://%s", tool.Name)
 	s.resources[resourceURI] = &Resource{
 		URI:         resourceURI,
-		Name:        fmt.Sprintf("%s工具文档", tool.Name),
+		Name:        fmt.Sprintf("%s tool documentation", tool.Name),
 		Description: tool.Description,
 		MimeType:    "text/plain",
 	}
@@ -649,7 +649,7 @@ func (s *Server) handleCallTool(requestCtx context.Context, msg *Message) *Messa
 			if len(result.Content) > 0 {
 				execution.Error = result.Content[0].Text
 			} else {
-				execution.Error = "工具执行返回错误结果"
+				execution.Error = "tool execution returned an error result"
 			}
 			execution.Result = result
 		}
@@ -658,7 +658,7 @@ func (s *Server) handleCallTool(requestCtx context.Context, msg *Message) *Messa
 		if result == nil {
 			result = &ToolResult{
 				Content: []Content{
-					{Type: "text", Text: "工具执行完成，但未返回结果"},
+					{Type: "text", Text: "tool execution completed but returned no result"},
 				},
 			}
 		}
@@ -728,7 +728,7 @@ func (s *Server) handleCallTool(requestCtx context.Context, msg *Message) *Messa
 	if finalResult == nil {
 		finalResult = &ToolResult{
 			Content: []Content{
-				{Type: "text", Text: "工具执行完成，但未返回结果"},
+				{Type: "text", Text: "tool execution completed but returned no result"},
 			},
 		}
 	}
@@ -958,7 +958,7 @@ func (s *Server) CallTool(ctx context.Context, toolName string, args map[string]
 				return nil, errors.New("tool authorization policy is not configured")
 			}
 			if !exists {
-				return nil, fmt.Errorf("工具 %s 未找到", toolName)
+				return nil, fmt.Errorf("tool %s not found", toolName)
 			}
 			if blocked := s.checkToolGuard(toolName, args); blocked != nil {
 				return blocked, nil
@@ -989,7 +989,7 @@ func (s *Server) CallTool(ctx context.Context, toolName string, args map[string]
 		return nil, handle.ID, waitErr
 	}
 	if snapshot == nil || snapshot.Execution == nil {
-		return &ToolResult{Content: []Content{{Type: "text", Text: "工具执行完成，但未返回执行快照"}}, IsError: true}, handle.ID, nil
+		return &ToolResult{Content: []Content{{Type: "text", Text: "tool execution completed but returned no execution snapshot"}}, IsError: true}, handle.ID, nil
 	}
 	if snapshot.Execution.Result != nil {
 		return snapshot.Execution.Result, handle.ID, nil
@@ -997,7 +997,7 @@ func (s *Server) CallTool(ctx context.Context, toolName string, args map[string]
 	if snapshot.Execution.Error != "" {
 		return nil, handle.ID, errors.New(snapshot.Execution.Error)
 	}
-	return &ToolResult{Content: []Content{{Type: "text", Text: "工具执行完成，但未返回结果"}}, IsError: false}, handle.ID, nil
+	return &ToolResult{Content: []Content{{Type: "text", Text: "tool execution completed but returned no result"}}, IsError: false}, handle.ID, nil
 }
 
 func internalMCPWaitTimeoutResult(snapshot *ExecutionSnapshot, waitTimeout time.Duration) *ToolResult {
@@ -1015,7 +1015,7 @@ func internalMCPWaitTimeoutResult(snapshot *ExecutionSnapshot, waitTimeout time.
 	if waitTimeout > 0 {
 		waitText = waitTimeout.Round(time.Second).String()
 	}
-	msg := fmt.Sprintf(`工具已提交到后台执行，但本次等待已到达上限。
+	msg := fmt.Sprintf(`The tool was submitted for background execution, but this wait reached its limit.
 
 execution_id: %s
 tool: %s
@@ -1023,7 +1023,7 @@ status: %s
 wait_timeout: %s
 elapsed: %s
 
-你可以继续推理、改用其他工具，或调用 wait_tool_execution 继续等待该 execution_id；也可以调用 cancel_tool_execution 取消。`, execID, toolName, status, waitText, elapsed)
+You can keep reasoning, switch to another tool, or call wait_tool_execution to keep waiting for this execution_id; you can also call cancel_tool_execution to cancel it.`, execID, toolName, status, waitText, elapsed)
 	return &ToolResult{Content: []Content{{Type: "text", Text: msg}}, IsError: true}
 }
 
@@ -1136,7 +1136,7 @@ func (s *Server) FinishToolExecution(ctx context.Context, executionID, toolName 
 		exec.Status = "completed"
 		text := resultText
 		if strings.TrimSpace(text) == "" {
-			text = "（无输出）"
+			text = "(no output)"
 		}
 		finalResult = &ToolResult{Content: []Content{{Type: "text", Text: text}}}
 		finalResult = NormalizeToolResultForStorageWithSpill(finalResult, maxBytes, spill)
@@ -1395,20 +1395,20 @@ func (s *Server) initDefaultPrompts() {
 	// 网络安全测试提示词
 	s.prompts["security_scan"] = &Prompt{
 		Name:        "security_scan",
-		Description: "生成网络安全扫描任务的提示词",
+		Description: "Prompt for generating a network security scan task",
 		Arguments: []PromptArgument{
-			{Name: "target", Description: "扫描目标（IP地址或域名）", Required: true},
-			{Name: "scan_type", Description: "扫描类型（port, vuln, web等）", Required: false},
+			{Name: "target", Description: "Scan target (IP address or domain)", Required: true},
+			{Name: "scan_type", Description: "Scan type (port, vuln, web, etc.)", Required: false},
 		},
 	}
 
 	// 渗透测试提示词
 	s.prompts["penetration_test"] = &Prompt{
 		Name:        "penetration_test",
-		Description: "生成渗透测试任务的提示词",
+		Description: "Prompt for generating a penetration test task",
 		Arguments: []PromptArgument{
-			{Name: "target", Description: "测试目标", Required: true},
-			{Name: "scope", Description: "测试范围", Required: false},
+			{Name: "target", Description: "Test target", Required: true},
+			{Name: "scope", Description: "Test scope", Required: false},
 		},
 	}
 }
@@ -1710,10 +1710,10 @@ func (s *Server) HandleStdio() error {
 				Error:   &Error{Code: -32700, Message: "Parse error", Data: err.Error()},
 			}
 			if err := encoder.Encode(errorMsg); err != nil {
-				return fmt.Errorf("发送错误响应失败: %w", err)
+				return fmt.Errorf("failed to send error response: %w", err)
 			}
 			if err := stdout.Flush(); err != nil {
-				return fmt.Errorf("刷新 stdout 失败: %w", err)
+				return fmt.Errorf("failed to flush stdout: %w", err)
 			}
 			continue
 		}
@@ -1728,10 +1728,10 @@ func (s *Server) HandleStdio() error {
 
 		// 发送响应
 		if err := encoder.Encode(response); err != nil {
-			return fmt.Errorf("发送响应失败: %w", err)
+			return fmt.Errorf("failed to send response: %w", err)
 		}
 		if err := stdout.Flush(); err != nil {
-			return fmt.Errorf("刷新 stdout 失败: %w", err)
+			return fmt.Errorf("failed to flush stdout: %w", err)
 		}
 	}
 

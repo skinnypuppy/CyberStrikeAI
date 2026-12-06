@@ -42,7 +42,7 @@ func (h *AgentHandler) DeepAssessmentNode(c *gin.Context) {
 	if id := c.Query("node_id"); strings.HasPrefix(id, "finding:") {
 		session, _ := security.CurrentSession(c)
 		if !security.SessionHasPermission(c, "vulnerability:read") || !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("vulnerability:read"), "vulnerability", findingNodeID(id)) {
-			c.JSON(403, gin.H{"error": "无权读取漏洞"})
+			c.JSON(403, gin.H{"error": "no access to read the vulnerability"})
 			return
 		}
 	}
@@ -100,7 +100,7 @@ func (r *deepAssessmentRuntime) graphTool(task string, call agentruntime.ToolCal
 	case "assessment_node":
 		id, _ := call.Arguments["id"].(string)
 		if strings.HasPrefix(id, "finding:") && !allow(deepassessment.Node{ID: id, Kind: "finding"}) {
-			return agentruntime.ToolResult{}, fmt.Errorf("无权读取漏洞")
+			return agentruntime.ToolResult{}, fmt.Errorf("no access to read the vulnerability")
 		}
 		value, err = r.h.deepAssessments.Store.Node(task, id, offset)
 	default:

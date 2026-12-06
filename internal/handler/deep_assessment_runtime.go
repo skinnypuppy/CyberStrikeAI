@@ -47,19 +47,19 @@ type assessmentStepControl struct {
 func (r *deepAssessmentRuntime) principal(t *deepassessment.Task) (authctx.Principal, error) {
 	access, err := r.h.db.ResolveRBACAccess(t.ExecutorID)
 	if err != nil || access == nil || !access.User.Enabled {
-		return authctx.Principal{}, fmt.Errorf("执行账号不可用")
+		return authctx.Principal{}, fmt.Errorf("executor account is unavailable")
 	}
 	p := authctx.NewPrincipalWithScopes(access.User.ID, access.User.Username, access.Scope, access.Permissions, access.PermissionScopes)
 	for _, permission := range []string{"agent:execute", "assessments:write", "chat:read", "chat:write"} {
 		if !p.HasPermission(permission) {
-			return p, fmt.Errorf("缺少权限: %s", permission)
+			return p, fmt.Errorf("missing permission: %s", permission)
 		}
 	}
 	if !r.h.db.UserCanAccessResource(p.UserID, p.ScopeFor("assessments:write"), "deep_assessment", t.ID) {
-		return p, fmt.Errorf("任务访问权限已变更")
+		return p, fmt.Errorf("task access permissions have changed")
 	}
 	if t.ProjectID != "" && (!p.HasPermission("project:read") || !r.h.db.UserCanAccessResource(p.UserID, p.ScopeFor("project:read"), "project", t.ProjectID)) {
-		return p, fmt.Errorf("项目访问权限已变更")
+		return p, fmt.Errorf("project access permissions have changed")
 	}
 	return p, nil
 }
@@ -72,14 +72,14 @@ func (r *deepAssessmentRuntime) configuration(t *deepassessment.Task) (*config.C
 	if t.Model != "" {
 		oa, _, ok := cfg.ResolveAIChannel(t.Model)
 		if !ok {
-			return nil, fmt.Errorf("模型渠道不可用")
+			return nil, fmt.Errorf("model channel is unavailable")
 		}
 		cfg.OpenAI = oa
 	}
 	if t.Role != "" {
 		role, ok := cfg.Roles[t.Role]
 		if !ok || !role.Enabled {
-			return nil, fmt.Errorf("角色不可用")
+			return nil, fmt.Errorf("role is unavailable")
 		}
 	}
 	return cfg, nil
@@ -168,7 +168,7 @@ func (r *deepAssessmentRuntime) generate(ctx context.Context, t *deepassessment.
 		var planWarnings []string
 		if p, ok := out.(*deepassessment.Proposal); ok {
 			if len(t.Steps) == 0 && len(p.Steps) == 0 && strings.TrimSpace(p.Question) == "" {
-				return agentruntime.ToolResult{}, fmt.Errorf("当前测评尚无任何探索意图（steps 为空）：若用户已提供明确目标，请至少规划 1 条初始测试意图（若暂无入库资产记录，asset_ids 传 [] 即可）；若确实缺少目标或决定性授权信息，请填写 question 向用户确认")
+				return agentruntime.ToolResult{}, fmt.Errorf("this assessment has no exploration intents yet (steps is empty): if the user provided a clear objective, plan at least 1 initial test intent first (pass asset_ids as [] if no asset records exist yet); if objectives or decisive authorization are truly missing, fill in question to confirm with the user")
 			}
 			if err := r.validateIntentAssets(t, p.Steps); err != nil {
 				return agentruntime.ToolResult{}, err
@@ -228,7 +228,7 @@ func (r *deepAssessmentRuntime) generate(ctx context.Context, t *deepassessment.
 						}
 					}
 					if len(missingNums) > 0 {
-						return agentruntime.ToolResult{}, fmt.Errorf("验收项 %v 仍未关联证据（状态为缺证据）：若已验证满足，请先用 assessment_acceptance 工具或在 submit_review 的 acceptance 字段中绑定对应的 observed 事实 ID 或成功原始回执 ID；若尚未验证，请提交 complete=false 并在 missing 中说明缺口", missingNums)
+						return agentruntime.ToolResult{}, fmt.Errorf("acceptance items %v still have no linked evidence (status missing): if verified as met, first bind the corresponding observed fact IDs or successful raw receipt IDs via the assessment_acceptance tool or the acceptance field of submit_review; if not yet verified, submit complete=false and describe the gap in missing", missingNums)
 					}
 				}
 			}
@@ -281,7 +281,7 @@ func (r *deepAssessmentRuntime) generate(ctx context.Context, t *deepassessment.
 	}
 	if result != nil && result.Status == "yielded" && !submitted {
 		if t.RetryCount >= 2 {
-			return fmt.Errorf("控制会话连续多轮耗尽回合仍未调用 %s，请检查当前模型渠道的工具调用兼容性", toolName)
+			return fmt.Errorf("control session exhausted multiple consecutive rounds without calling %s; check the tool-calling compatibility of the current model channel", toolName)
 		}
 		return fmt.Errorf("%w: Pi control session saved its progress and will continue", deepassessment.ErrRetryable)
 	}
@@ -309,10 +309,10 @@ func decodeDeepAssessmentJSON(content string, out any) error {
 	dec := json.NewDecoder(strings.NewReader(s))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(decoded.Interface()); err != nil {
-		return fmt.Errorf("模型结构化输出无效: %w", err)
+		return fmt.Errorf("invalid structured output from model: %w", err)
 	}
 	if err := dec.Decode(new(any)); err != io.EOF {
-		return fmt.Errorf("模型返回了多余内容")
+		return fmt.Errorf("model returned extra content")
 	}
 	value.Elem().Set(decoded.Elem())
 	return nil
@@ -690,7 +690,7 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 	if step.ConversationID != "" {
 		conv, err = h.db.GetConversation(step.ConversationID)
 		if err != nil || conv == nil {
-			return out, fmt.Errorf("原执行会话不可用；请检查会话记录后重新规划")
+			return out, fmt.Errorf("original execution session is unavailable; check session records and replan")
 		}
 	} else {
 		meta := audit.ConversationCreateMeta("deep_assessment")
@@ -772,9 +772,9 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 	defer func() {
 		if cleanup := h.tasks.FinishTaskRun(conv.ID, active.RunID, finishStatus); cleanup != nil {
 			out.Status = "cleanup_unconfirmed"
-			err = fmt.Errorf("执行资源清理未完成: %w", cleanup)
+			err = fmt.Errorf("execution resource cleanup did not complete: %w", cleanup)
 		} else if _, repairErr := h.deepAssessments.Store.ReconcileKnownCalls(t.ID, step.ID); repairErr != nil {
-			err = fmt.Errorf("保存已结束的工具回执失败: %w", repairErr)
+			err = fmt.Errorf("failed to save finished tool receipts: %w", repairErr)
 		}
 	}()
 	runCtx = h.tasks.BindProcessScope(runCtx, conv.ID, active.RunID)
@@ -798,7 +798,7 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 		if !segmentWrappingUp.Load() || assessmentAllowedDuringWrapup(name) {
 			return nil
 		}
-		return fmt.Errorf("当前处于分段收尾窗口，禁止发起新的探测或命令执行；请先用 assessment_fact、record_coverage、assessment_endpoint 或 record_vulnerability 持久化已有结果，随后立即调用 assessment_result 提交 continue、blocked 或 completed")
+		return fmt.Errorf("currently in the segment wrap-up window; new probes or command execution are forbidden: persist existing results first via assessment_fact, record_coverage, assessment_endpoint, or record_vulnerability, then immediately call assessment_result to submit continue, blocked, or completed")
 	}
 	runCtx = multiagent.WithHITLToolInterceptor(runCtx, func(callCtx context.Context, name, args string) (string, error) {
 		if err := callCtx.Err(); err != nil {
@@ -1086,7 +1086,7 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 	}
 	resultMu.Unlock()
 	if submitted == nil || res == nil {
-		return out, fmt.Errorf("步骤未提交 assessment_result；执行记录已保留")
+		return out, fmt.Errorf("step did not submit assessment_result; execution records were preserved")
 	}
 	if out.Status == "continue" {
 		out.Status = "yielded"
@@ -1097,12 +1097,12 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 		return out, nil
 	}
 	if out.Status == "completed" && count == 0 && !observed.Load() && !reusedEvidence.Load() {
-		return out, fmt.Errorf("没有成功工具结果或已完成步骤的复用证据，不能确认本步骤完成")
+		return out, fmt.Errorf("no successful tool results or reuse evidence from completed steps; cannot confirm this step is complete")
 	}
 	res.Response = out.Summary
 	decision := h.finalizeAgentRunForDelivery(conv.ID, assistant.ID, "deep_assessment", res, res.MCPExecutionIDs, multiagent.AggregatedReasoningFromTraceJSON(res.LastAgentTraceInput))
 	if !decision.Finalizable {
-		return out, fmt.Errorf("步骤未满足执行收尾条件: %s", finalizationCheckMessage(decision))
+		return out, fmt.Errorf("step did not satisfy execution finalization conditions: %s", finalizationCheckMessage(decision))
 	}
 	finishStatus = "completed"
 	if out.Status == "blocked" {
@@ -1231,7 +1231,7 @@ func (r *deepAssessmentRuntime) reviewEvidence(t *deepassessment.Task) (string, 
 		return "", err
 	}
 	if len(unknown) > 0 {
-		return "", fmt.Errorf("存在尚未核对的工具调用，不能验收完成")
+		return "", fmt.Errorf("unverified tool calls remain; cannot accept completion")
 	}
 	env := promptguard.NewEnvelope()
 	var b strings.Builder

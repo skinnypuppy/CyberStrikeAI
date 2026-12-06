@@ -463,7 +463,7 @@ func sessionProtocolVersion(configured string) (string, error) {
 		return defaultExternalMCPProtocol, nil
 	}
 	if !externalMCPProtocols[v] {
-		return "", fmt.Errorf("不支持的 MCP 协议版本: %s（支持: 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05）", v)
+		return "", fmt.Errorf("unsupported MCP protocol version: %s (supported: 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)", v)
 	}
 	return v, nil
 }

@@ -95,7 +95,7 @@ var highRiskDraftRE = regexp.MustCompile(`(?i)(隔离|封禁|加固|修复|执�
 func GenerateDraftFromNaturalLanguage(ctx context.Context, req DraftRequest) (*DraftResult, error) {
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" {
-		return nil, fmt.Errorf("工作流需求不能为空")
+		return nil, fmt.Errorf("workflow requirement must not be empty")
 	}
 	capabilities := detectDraftCapabilities(prompt, req.AvailableTools)
 	wantsApproval := containsAnyFold(prompt, "审批", "确认", "审核", "负责人", "人工", "review", "approve", "approval", "human")
@@ -265,10 +265,10 @@ func GenerateDraftFromLLM(ctx context.Context, req DraftRequest, oa config.OpenA
 func GenerateDraftFromLLMWithRuntime(ctx context.Context, runtime config.AgentRuntimeConfig, req DraftRequest, oa config.OpenAIConfig) (*DraftResult, error) {
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" {
-		return nil, fmt.Errorf("工作流需求不能为空")
+		return nil, fmt.Errorf("workflow requirement must not be empty")
 	}
 	if strings.TrimSpace(oa.APIKey) == "" || strings.TrimSpace(oa.Model) == "" {
-		return nil, fmt.Errorf("AI 通道未配置 api_key 或 model")
+		return nil, fmt.Errorf("AI channel has no api_key or model configured")
 	}
 	callCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
@@ -310,7 +310,7 @@ func GenerateDraftFromLLMWithRuntime(ctx context.Context, runtime config.AgentRu
 		ExtraFields:  extraFields,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("调用大模型失败: %w", err)
+		return nil, fmt.Errorf("failed to call the LLM: %w", err)
 	}
 	env, err := parseLLMDraftEnvelope(raw)
 	if err != nil {
@@ -325,7 +325,7 @@ func GenerateDraftFromLLMWithRuntime(ctx context.Context, runtime config.AgentRu
 	result.Audit.Validation = validation
 	result.Audit.Savable = len(validation) == 0
 	if !result.Audit.Savable {
-		return nil, fmt.Errorf("大模型生成的工作流未通过校验: %s", strings.Join(validation, "；"))
+		return nil, fmt.Errorf("LLM-generated workflow failed validation: %s", strings.Join(validation, "; "))
 	}
 	return result, nil
 }
@@ -399,7 +399,7 @@ func parseLLMDraftEnvelope(raw string) (llmDraftEnvelope, error) {
 		var env llmDraftEnvelope
 		if err := json.Unmarshal([]byte(candidate), &env); err == nil {
 			if len(env.Graph.Nodes) == 0 {
-				lastErr = fmt.Errorf("大模型 JSON 缺少 graph.nodes")
+				lastErr = fmt.Errorf("LLM JSON is missing graph.nodes")
 				continue
 			}
 			return env, nil
@@ -408,9 +408,9 @@ func parseLLMDraftEnvelope(raw string) (llmDraftEnvelope, error) {
 		}
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("大模型响应为空")
+		lastErr = fmt.Errorf("LLM response is empty")
 	}
-	return llmDraftEnvelope{}, fmt.Errorf("解析大模型工作流 JSON 失败: %w", lastErr)
+	return llmDraftEnvelope{}, fmt.Errorf("failed to parse LLM workflow JSON: %w", lastErr)
 }
 
 func jsonObjectCandidates(raw string) []string {
