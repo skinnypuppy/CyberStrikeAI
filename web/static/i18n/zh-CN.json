@@ -1881,7 +1881,12 @@
             "certDomain": "Certificate domain",
             "plainCountry": "product:nginx country:CN",
             "amazon443": "Amazon 443"
-        }
+        },
+        "savedToLibrary": "，已写入资产库，并记下检索结果「{{name}}」",
+        "saveToProjectPlaceholder": "归入项目",
+        "collectionPlaceholder": "集合名称，留空则使用查询语句",
+        "fieldLimitWarning": "最多显示 {{limit}} 个字段",
+        "rawJsonTitle": "原始 JSON"
     },
     "assets": {
         "countryExample": "中国",

@@ -1829,7 +1829,12 @@
             "certDomain": "Certificate domain",
             "plainCountry": "product:nginx country:CN",
             "amazon443": "Amazon 443"
-        }
+        },
+        "savedToLibrary": "; تمت الكتابة في مكتبة الأصول كمجموعة \"{{name}}\"",
+        "saveToProjectPlaceholder": "إدراج في المشروع",
+        "collectionPlaceholder": "اسم المجموعة؛ اتركه فارغًا لاستخدام الاستعلام",
+        "fieldLimitWarning": "يُعرض {{limit}} حقلًا كحد أقصى",
+        "rawJsonTitle": "JSON خام"
     },
     "assets": {
         "countryExample": "الصين",

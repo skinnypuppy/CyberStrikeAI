@@ -1893,7 +1893,12 @@
             "certDomain": "Certificate domain",
             "plainCountry": "product:nginx country:CN",
             "amazon443": "Amazon 443"
-        }
+        },
+        "savedToLibrary": "; written to the asset library as collection \"{{name}}\"",
+        "saveToProjectPlaceholder": "File into project",
+        "collectionPlaceholder": "Collection name; leave empty to use the query",
+        "fieldLimitWarning": "At most {{limit}} fields can be displayed",
+        "rawJsonTitle": "Raw JSON"
     },
     "assets": {
         "countryExample": "China",

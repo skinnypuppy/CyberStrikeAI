@@ -1842,7 +1842,12 @@
             "certDomain": "Certificate domain",
             "plainCountry": "product:nginx country:CN",
             "amazon443": "Amazon 443"
-        }
+        },
+        "savedToLibrary": "; записано в библиотеку активов как коллекция «{{name}}»",
+        "saveToProjectPlaceholder": "Отнести к проекту",
+        "collectionPlaceholder": "Имя коллекции; оставьте пустым для использования запроса",
+        "fieldLimitWarning": "Отображается не более {{limit}} полей",
+        "rawJsonTitle": "Исходный JSON"
     },
     "assets": {
         "countryExample": "Китай",
