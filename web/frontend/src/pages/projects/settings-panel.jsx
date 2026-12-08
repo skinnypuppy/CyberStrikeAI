@@ -8,11 +8,19 @@ import { PROJECT_STATUS, errText } from './helpers';
 
 const { Text } = Typography;
 
-const SCOPE_EXAMPLE = {
+const SCOPE_EXAMPLE_FALLBACK = {
     targets: ['https://example.com'],
     exclude: ['*.cdn.example.com'],
-    notes: t('projects.scopeNoteAuthorizedWebOnly', null, '仅授权 Web 应用层测试')
+    notes: '仅授权 Web 应用层测试'
 };
+
+function scopeExample(t) {
+    return {
+        targets: SCOPE_EXAMPLE_FALLBACK.targets,
+        exclude: SCOPE_EXAMPLE_FALLBACK.exclude,
+        notes: t('projects.scopeNoteAuthorizedWebOnly', null, '仅授权 Web 应用层测试')
+    };
+}
 
 function readScopeObject(raw) {
     try {
@@ -74,7 +82,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
         }
     };
 
-    const insertExample = () => update({ scope_json: JSON.stringify(SCOPE_EXAMPLE, null, 2) });
+    const insertExample = () => update({ scope_json: JSON.stringify(scopeExample(t), null, 2) });
 
     const save = async () => {
         const name = form.name.trim();
