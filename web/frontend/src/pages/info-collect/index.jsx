@@ -209,7 +209,7 @@ export default function InfoCollectPage() {
                 : t('assets.importDone', { created: outcome.created, updated: outcome.updated },
                     `已新增 ${outcome.created} 条，更新 ${outcome.updated} 条`);
             const saved = outcome.collection?.name
-                ? `，已写入资产库，并记下检索结果「${outcome.collection.name}」`
+                ? t('infoCollect.savedToLibrary', { name: outcome.collection.name }, `，已写入资产库，并记下检索结果「${outcome.collection.name}」`)
                 : '';
             toastSuccess(`${message}${saved}`);
             setSelectedKeys([]);
@@ -339,14 +339,14 @@ export default function InfoCollectPage() {
                         <Select
                             value={projectId}
                             optionList={[{ value: '', label: t('infoCollect.projectNone', null, 'No project') }, ...activeProjectOptions(projects, t, { currentId: projectId })]}
-                            placeholder="归入项目"
+                            placeholder={t('infoCollect.saveToProjectPlaceholder', null, '归入项目')}
                             style={{ width: 220 }}
                             onChange={value => setProjectId(value || '')}
                         />
                         <Input
                             value={collectionName}
                             disabled={!projectId}
-                            placeholder="集合名称，留空则使用查询语句"
+                            placeholder={t('infoCollect.collectionPlaceholder', null, '集合名称，留空则使用查询语句')}
                             style={{ width: 280 }}
                             onChange={setCollectionName}
                         />
@@ -384,7 +384,7 @@ export default function InfoCollectPage() {
                             onChange={values => {
                                 const next = (values || []).slice(0, FOFA_RESULT_FIELD_LIMIT);
                                 if ((values || []).length > FOFA_RESULT_FIELD_LIMIT) {
-                                    toastWarning(`最多显示 ${FOFA_RESULT_FIELD_LIMIT} 个字段`);
+                                    toastWarning(t('infoCollect.fieldLimitWarning', { limit: FOFA_RESULT_FIELD_LIMIT }, `最多显示 ${FOFA_RESULT_FIELD_LIMIT} 个字段`));
                                 }
                                 setVisibleFields(next);
                             }}
@@ -455,7 +455,7 @@ export default function InfoCollectPage() {
                     <div className="info-collect-detail">
                         <Text strong>{inferTarget(detailRow, fields) || '—'}</Text>
                         <KeyValueList items={detailItems} columns={1} />
-                        <JsonViewer value={detailRow} title="原始 JSON" />
+                        <JsonViewer value={detailRow} title={t('infoCollect.rawJsonTitle', null, '原始 JSON')} />
                     </div>
                 )}
             </SideSheet>
