@@ -26,6 +26,7 @@ import (
 	"cyberstrike-ai/internal/security"
 	"cyberstrike-ai/internal/toolguard"
 	"cyberstrike-ai/internal/typesafe"
+	"cyberstrike-ai/internal/websearch"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -78,6 +79,8 @@ type RobotRestarter interface {
 
 // ConfigHandler 配置处理器
 type ConfigHandler struct {
+	operations                 *OperationsHandler
+	webSearch                  *websearch.Service
 	configPath                 string
 	config                     *config.Config
 	mcpServer                  *mcp.Server
@@ -150,7 +153,10 @@ func NewConfigHandler(configPath string, cfg *config.Config, mcpServer *mcp.Serv
 			APIKey:   cfg.Knowledge.Embedding.APIKey,
 		}
 	}
+	search := websearch.New(cfg.WebSearch)
+	search.Register(mcpServer)
 	return &ConfigHandler{
+		webSearch:           search,
 		configPath:          configPath,
 		config:              cfg,
 		mcpServer:           mcpServer,
@@ -1612,9 +1618,12 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 	start := time.Now()
 
 	var chatResp struct {
-		ID      string `json:"id"`
-		Object  string `json:"object"`
-		Model   string `json:"model"`
+		ID     string `json:"id"`
+		Object string `json:"object"`
+		Model  string `json:"model"`
+		Error  *struct {
+			Message string `json:"message"`
+		} `json:"error"`
 		Choices []struct {
 			Message struct {
 				Role    string `json:"role"`
@@ -1641,7 +1650,19 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		return
 	}
 
-	// 严格校验：必须包含 choices 且有 assistant 回复
+	// A gateway can send HTTP 200 before generation fails.
+	if chatResp.Error != nil {
+		message := strings.TrimSpace(chatResp.Error.Message)
+		if message == "" {
+			message = "The provider returned an error without a message."
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"error":   fmt.Sprintf("Model %q: %s", req.Model, message),
+		})
+		return
+	}
+
 	if len(chatResp.Choices) == 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
@@ -2116,6 +2137,12 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 	h.executor.SetToolOutputSpillRoot(h.config.MultiAgent.Runtime.ReductionRootDir)
 	h.executor.RegisterTools(h.mcpServer)
 	mcp.RegisterExecutionControlTools(h.mcpServer, h.externalMCPMgr)
+	if h.webSearch != nil {
+		h.webSearch.Register(h.mcpServer)
+	}
+	if h.operations != nil {
+		h.operations.RegisterTools()
+	}
 
 	// 重新注册漏洞记录工具（内置工具，必须注册）
 	if h.vulnerabilityToolRegistrar != nil {

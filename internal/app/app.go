@@ -20,6 +20,7 @@ import (
 	"cyberstrike-ai/internal/asm"
 	"cyberstrike-ai/internal/audit"
 	"cyberstrike-ai/internal/authctx"
+	"cyberstrike-ai/internal/backup"
 	"cyberstrike-ai/internal/c2"
 	"cyberstrike-ai/internal/config"
 	"cyberstrike-ai/internal/database"
@@ -31,6 +32,7 @@ import (
 	"cyberstrike-ai/internal/mcp/builtin"
 	"cyberstrike-ai/internal/monitor"
 	"cyberstrike-ai/internal/pluginhub"
+	"cyberstrike-ai/internal/sandbox"
 
 	"cyberstrike-ai/internal/robot"
 	"cyberstrike-ai/internal/security"
@@ -124,6 +126,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 		}
 	}()
 
+	if err := backup.RecoverInterrupted(cfg, configPath); err != nil {
+		return nil, fmt.Errorf("recover interrupted restore: %w", err)
+	}
 	db, err := database.NewDB(dbPath, log.Logger)
 	if err != nil {
 		return nil, fmt.Errorf("初始化数据库失败: %w", err)
@@ -508,6 +513,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	mcpServer.SetSurfaceIngest(agentHandler.IngestMCPSurface)
 	externalMCPMgr.SetSurfaceIngest(agentHandler.IngestMCPSurface)
 	configHandler.SetDB(db)
+	if err := configHandler.InitOperations(db); err != nil {
+		return nil, fmt.Errorf("initialize operations: %w", err)
+	}
 	configHandler.SetToolGuard(toolGuard)
 	configHandler.SetAudit(auditSvc)
 	agentHandler.SetHitlToolWhitelistSaver(configHandler)
@@ -1022,6 +1030,13 @@ func (a *App) Shutdown() {
 }
 
 func (a *App) shutdown() {
+	defer func() {
+		if sb := sandbox.Default(); sb != nil {
+			if err := sb.Close(); err != nil {
+				a.logger.Warn("Sandbox cleanup unconfirmed", zap.Error(err))
+			}
+		}
+	}()
 	if a.pluginHub != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 32*time.Second)
 		if err := a.pluginHub.Close(ctx); err != nil {
@@ -1231,6 +1246,7 @@ func setupRoutes(
 	}
 
 	protected := api.Group("")
+	protected.Use(handler.MaintenanceGate())
 	protected.Use(platformAuth)
 	protected.Use(security.RBACMiddlewareWithDenyHook(app.db, func(c *gin.Context, reason, permission string) {
 		if auditSvc != nil {
@@ -1418,7 +1434,11 @@ func setupRoutes(
 		protected.POST("/notifications/read", notificationHandler.MarkRead)
 
 		// 配置管理
+		configHandler.RegisterOperationsRoutes(protected)
 		protected.GET("/config", configHandler.GetConfig)
+		protected.GET("/config/web-search", configHandler.GetWebSearch)
+		protected.PUT("/config/web-search", configHandler.UpdateWebSearch)
+		protected.POST("/config/web-search/test", configHandler.TestWebSearch)
 		protected.GET("/tool-guard", configHandler.GetToolGuard)
 		protected.PUT("/tool-guard", configHandler.UpdateToolGuard)
 		protected.POST("/tool-guard/test", configHandler.TestToolGuard)
@@ -1811,10 +1831,21 @@ func setupRoutes(
 	// OpenAPI规范（需要认证，避免暴露API结构信息）
 	protected.GET("/openapi/spec", openAPIHandler.GetOpenAPISpec)
 
+	registerFrontendRoutes(router)
+}
+
+func registerFrontendRoutes(router *gin.Engine) {
 	// 静态文件（前端为 React + Semi Design 单页应用，构建产物在 web/static/app）
 	// 带内容哈希的 Vite 产物使用长期不可变缓存，减少跨境与高延迟链路重复下载。
+	// 仅显式挂载现行静态目录与文件，避免覆盖升级后磁盘上残留的旧版经典前端资源继续被访问。
 	staticGroup := router.Group("/static", staticCacheControlMiddleware())
-	staticGroup.Static("/", "./web/static")
+	staticGroup.Static("/app", "./web/static/app")
+	staticGroup.Static("/i18n", "./web/static/i18n")
+	staticGroup.Static("/images", "./web/static/images")
+	staticGroup.Static("/licenses", "./web/static/licenses")
+	staticGroup.StaticFile("/favicon.ico", "./web/static/favicon.ico")
+	staticGroup.StaticFile("/logo.png", "./web/static/logo.png")
+	staticGroup.StaticFile("/site.webmanifest", "./web/static/site.webmanifest")
 
 	// API 文档已并入单页应用路由（#/api-docs），保留旧地址跳转
 	router.GET("/api-docs", func(c *gin.Context) {

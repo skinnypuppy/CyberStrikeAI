@@ -40,6 +40,13 @@ const (
 	ToolDeprecateProjectFact = "deprecate_project_fact"
 	ToolRestoreProjectFact   = "restore_project_fact"
 
+	// 全局联网搜索
+	ToolWebSearch        = "web_search"
+	ToolWebFetch         = "web_fetch"
+	ToolHTTPRequest      = "http_request"
+	ToolReadHTTPEvidence = "read_http_evidence"
+	ToolBindHTTPEvidence = "bind_http_evidence"
+
 	// 知识库工具
 	ToolListKnowledgeRiskTypes = "list_knowledge_risk_types"
 	ToolSearchKnowledgeBase    = "search_knowledge_base"
@@ -134,6 +141,11 @@ func IsBuiltinTool(toolName string) bool {
 		ToolSearchKnowledgeBase,
 		ToolLookupSecurityTaxonomy,
 		ToolAnalyzeImage,
+		ToolWebSearch,
+		ToolWebFetch,
+		ToolHTTPRequest,
+		ToolReadHTTPEvidence,
+		ToolBindHTTPEvidence,
 		ToolGetToolExecution,
 		ToolWaitToolExecution,
 		ToolCancelToolExecution,
@@ -214,6 +226,11 @@ func GetAllBuiltinTools() []string {
 		ToolSearchKnowledgeBase,
 		ToolLookupSecurityTaxonomy,
 		ToolAnalyzeImage,
+		ToolWebSearch,
+		ToolWebFetch,
+		ToolHTTPRequest,
+		ToolReadHTTPEvidence,
+		ToolBindHTTPEvidence,
 		ToolGetToolExecution,
 		ToolWaitToolExecution,
 		ToolCancelToolExecution,

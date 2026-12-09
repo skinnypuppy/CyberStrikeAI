@@ -3,6 +3,7 @@ package mcp
 import (
 	"bufio"
 	"context"
+	"cyberstrike-ai/internal/maintenance"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -226,7 +227,14 @@ func (s *Server) effectiveHTTPToolCallDeadline(parent context.Context) (context.
 func (s *Server) RegisterTool(tool Tool, handler ToolHandler) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.tools[tool.Name] = handler
+	s.tools[tool.Name] = func(ctx context.Context, args map[string]interface{}) (*ToolResult, error) {
+		runCtx, release, err := maintenance.Lease(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		return handler(runCtx, args)
+	}
 	s.toolDefs[tool.Name] = tool
 
 	// 自动为工具创建资源文档
@@ -237,6 +245,15 @@ func (s *Server) RegisterTool(tool Tool, handler ToolHandler) {
 		Description: tool.Description,
 		MimeType:    "text/plain",
 	}
+}
+
+// UnregisterTool removes a dynamically disabled tool and its documentation.
+func (s *Server) UnregisterTool(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.tools, name)
+	delete(s.toolDefs, name)
+	delete(s.resources, "tool://"+name)
 }
 
 // ClearTools 清空所有工具（用于重新加载配置）
