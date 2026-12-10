@@ -155,7 +155,7 @@ func TestDeepAssessmentUpgradeEndpointsEndToEnd(t *testing.T) {
 		t.Fatalf("consolidate failed (%d): %s", w.Code, w.Body.String())
 	}
 	w = doJSON(http.MethodGet, "/api/deep-assessments/"+taskID+"/vulnerabilities/"+f1.ID+"/export", nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "```mermaid") || !strings.Contains(w.Body.String(), "归并案件") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "```mermaid") || !strings.Contains(w.Body.String(), "Consolidated case") {
 		t.Fatalf("markdown export missing mermaid or case info (%d): %s", w.Code, w.Body.String())
 	}
 }

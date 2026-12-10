@@ -171,7 +171,7 @@ func TestReadableProjectHidesUnreadableFactSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := request(http.MethodGet, "/deep-assessments/"+task.ID+"/report", "", http.StatusOK)
-	if strings.Count(report, "复测：修复已验证") != 1 || !strings.Contains(report, "尚无复测记录") || !strings.Contains(report, "证据待核对") || !strings.Contains(report, "其余内容仍导出") || !strings.Contains(report, "已标记修复") {
+	if strings.Count(report, "Retest: fix verified") != 1 || !strings.Contains(report, "no retest record yet") || !strings.Contains(report, "evidence pending review") || !strings.Contains(report, "Remaining content is still exported") || !strings.Contains(report, "marked as fixed") {
 		t.Fatalf("report conclusions: %s", report)
 	}
 	if strings.Contains(report, secret.ID) || strings.Contains(report, secretExecution) {
