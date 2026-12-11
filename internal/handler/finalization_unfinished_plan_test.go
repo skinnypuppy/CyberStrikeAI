@@ -22,18 +22,18 @@ func TestUnfinishedPlanPreservesDraftAndStepDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	message, err := db.AddMessage(conversation.ID, "assistant", "处理中...", nil)
+	message, err := db.AddMessage(conversation.ID, "assistant", "Processing...", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const draft = "这是已整理的 **笔记初稿**。"
+	const draft = "This is the organized **draft notes**."
 	result := &multiagent.RunResult{
 		Response:                draft,
 		RuntimeStatus:           agentfinalizer.StatusBlocked,
 		RuntimeCompletionReason: multiagent.ReasonUnfinishedPlan,
 		UnfinishedPlanSteps: []multiagent.PlanStep{
-			{ID: "1", Subject: "复核数字", Status: "in_progress"},
-			{ID: "2", Subject: "校对[标题]\n和摘要", Status: "pending"},
+			{ID: "1", Subject: "verify numbers", Status: "in_progress"},
+			{ID: "2", Subject: "proofread [title]\nand summary", Status: "pending"},
 		},
 	}
 	h := &AgentHandler{db: db}
@@ -42,7 +42,7 @@ func TestUnfinishedPlanPreservesDraftAndStepDetails(t *testing.T) {
 		t.Fatalf("a draft must not be promoted to a completed result: %+v", decision)
 	}
 	reply := finalizationBlockedMessage(decision)
-	for _, want := range []string{"本轮任务未完成", "进行中 · 复核数字", "待执行 · 校对\\[标题\\] 和摘要", "阶段性结果", draft} {
+	for _, want := range []string{"This round's task is not finished", "running · verify numbers", "pending · proofread \\[title\\] and summary", "interim results", draft} {
 		if !strings.Contains(reply, want) {
 			t.Fatalf("reply is missing %q: %q", want, reply)
 		}
@@ -67,20 +67,20 @@ func TestUnfinishedPlanPreservesDraftAndStepDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(details) != 1 || details[0].EventType != "finalization_check" ||
-		!strings.Contains(details[0].Message, "复核数字") || strings.Contains(details[0].Message, draft) {
+		!strings.Contains(details[0].Message, "verify numbers") || strings.Contains(details[0].Message, draft) {
 		t.Fatalf("expected a concise finalization check, got %+v", details)
 	}
 }
 
 func TestUnfinishedPlanWithoutDraftShowsOnlyNotice(t *testing.T) {
-	for _, response := range []string{"", "（Pi 会话已完成，但未捕获到助手文本输出。）"} {
+	for _, response := range []string{"", "(The Pi session completed, but no assistant text output was captured.)"} {
 		result := &multiagent.RunResult{
 			Response:                response,
 			RuntimeStatus:           agentfinalizer.StatusBlocked,
 			RuntimeCompletionReason: multiagent.ReasonUnfinishedPlan,
 		}
 		reply := finalizationBlockedMessage(agentfinalizer.FromRunResult(nil, result, agentfinalizer.Input{}))
-		if reply != "本轮任务未完成，计划中仍有待执行或进行中的步骤。" {
+		if reply != "this round is unfinished: the plan still has pending or running steps." {
 			t.Fatalf("expected only the notice, got %q", reply)
 		}
 	}
@@ -89,11 +89,11 @@ func TestUnfinishedPlanWithoutDraftShowsOnlyNotice(t *testing.T) {
 func TestIterationLimitPreservesDraftAndUnfinishedStepsWithoutRawBlockedCheck(t *testing.T) {
 	for _, reason := range []string{multiagent.ReasonIterationLimit, multiagent.ReasonPlanningIterationLimit} {
 		result := &multiagent.RunResult{
-			Response:                "已确认入口服务开放 8080 端口。",
+			Response:                "The first half already written.",
 			RuntimeStatus:           agentfinalizer.StatusBlocked,
 			RuntimeCompletionReason: reason,
 			UnfinishedPlanSteps: []multiagent.PlanStep{
-				{ID: "2", Subject: "验证后台弱口令", Status: "in_progress"},
+				{ID: "2", Subject: "verify backend weak credentials", Status: "in_progress"},
 			},
 		}
 		decision := agentfinalizer.FromRunResult(nil, result, agentfinalizer.Input{})
@@ -101,7 +101,7 @@ func TestIterationLimitPreservesDraftAndUnfinishedStepsWithoutRawBlockedCheck(t 
 			t.Fatalf("unexpected decision for %s: %+v", reason, decision)
 		}
 		reply := finalizationBlockedMessage(decision)
-		for _, want := range []string{"继续", "进行中 · 验证后台弱口令", "阶段性结果", "已确认入口服务开放 8080 端口。"} {
+		for _, want := range []string{"continue", "running · verify backend weak credentials", "interim results", "The first half already written."} {
 			if !strings.Contains(reply, want) {
 				t.Fatalf("reason=%s reply missing %q: %q", reason, want, reply)
 			}
@@ -110,7 +110,7 @@ func TestIterationLimitPreservesDraftAndUnfinishedStepsWithoutRawBlockedCheck(t 
 			t.Fatalf("reason=%s reply leaked raw internal check: %q", reason, reply)
 		}
 		checkMsg := finalizationCheckMessage(decision)
-		if strings.Contains(checkMsg, "已确认入口服务开放 8080 端口。") || !strings.Contains(checkMsg, "验证后台弱口令") {
+		if strings.Contains(checkMsg, "The first half already written.") || !strings.Contains(checkMsg, "verify backend weak credentials") {
 			t.Fatalf("reason=%s expected concise check message, got %q", reason, checkMsg)
 		}
 	}
