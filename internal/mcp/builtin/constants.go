@@ -106,7 +106,7 @@ const (
 	ToolC2File       = "c2_file"        // 文件管理（list/get_result）
 )
 
-// IsBuiltinTool 检查工具名称是否是内置工具
+// IsBuiltinTool check工具名称是否是内置工具
 func IsBuiltinTool(toolName string) bool {
 	switch toolName {
 	case ToolRecordVulnerability,

@@ -18,15 +18,15 @@ type noiseSpec struct {
 var noiseSpecs = map[string]noiseSpec{
 	"quiet": {
 		rps: 2, concurrent: 1, nmapTiming: "-T2", nmapRetry: 2, sqlDelay: "0.5",
-		summary: "优先使用已有证据。网络请求串行进行。",
+		summary: "Prefer existing evidence. Serial network requests.",
 	},
 	"balanced": {
 		rps: 5, concurrent: 2, nmapTiming: "-T3", nmapRetry: 2, sqlDelay: "0.2",
-		summary: "遵守项目明确批准的请求速率和并发上限。",
+		summary: "Respect the project's explicitly approved request rate and concurrency limits.",
 	},
 	"aggressive": {
 		rps: 20, concurrent: 5, nmapTiming: "-T4", nmapRetry: 1, sqlDelay: "0.05",
-		summary: "仅在批准的维护窗口内操作，并遵守批准的请求速率和并发上限。",
+		summary: "Operate only within approved maintenance windows and respect the approved request rate and concurrency limits.",
 	},
 }
 
@@ -76,7 +76,7 @@ func BuildNoiseProfileBlock(profile string) string {
 		return ""
 	}
 	return fmt.Sprintf("\n[Noise Profile] %s\n%s\n"+
-		"调用扫描与探测工具时严格按以下速率上限传参（单主机上限 %d RPS、最多 %d 并发）：\n"+
+		"When calling scanning and probing tools, strictly pass parameters within these rate limits (per-host limit %d RPS, at most %d concurrent):\n"+
 		"- nmap: %s --max-rate %d --max-retries %d\n"+
 		"- nuclei: -rate-limit %d -c %d\n"+
 		"- httpx: -rl %d -t %d\n"+
@@ -84,7 +84,7 @@ func BuildNoiseProfileBlock(profile string) string {
 		"- ffuf: -rate %d -t %d\n"+
 		"- dalfox: --rate-limit %d --workers %d\n"+
 		"- sqlmap: --delay=%s --threads=1\n"+
-		"遇到 HTTP 429 或 503 时暂停请求，遵守 Retry-After，持续异常时停止并反馈。\n",
+		"Pause on HTTP 429 or 503 and honor Retry-After; stop and report back if errors persist.\n",
 		profile, spec.summary, spec.rps, spec.concurrent,
 		spec.nmapTiming, spec.rps, spec.nmapRetry,
 		spec.rps, spec.concurrent,
