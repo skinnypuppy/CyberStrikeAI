@@ -25,7 +25,7 @@ func RBACMiddlewareWithDenyHook(db *database.DB, denyHook RBACDenyHook) gin.Hand
 				denyHook(c, "unmapped_route", "")
 			}
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-				"error": "access permissions not configured",
+				"error": "未配置访问权限",
 			})
 			return
 		}
@@ -35,7 +35,7 @@ func RBACMiddlewareWithDenyHook(db *database.DB, denyHook RBACDenyHook) gin.Hand
 				denyHook(c, "permission_denied", permission)
 			}
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-				"error":      "insufficient permissions",
+				"error":      "权限不足",
 				"permission": permission,
 			})
 			return
@@ -51,7 +51,7 @@ func RBACMiddlewareWithDenyHook(db *database.DB, denyHook RBACDenyHook) gin.Hand
 			if denyHook != nil {
 				denyHook(c, "resource_denied", permission)
 			}
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "no permission to access this resource"})
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "无权访问该资源"})
 			return
 		}
 		c.Next()
@@ -81,7 +81,7 @@ func permissionAlternativesForRequest(method, path string) []string {
 	}
 	switch {
 	case strings.HasPrefix(path, "/config/tools"):
-		// MCP 管理页只需 mcp:read；系统设置页仍可用 config:read 访问同一endpoint。
+		// MCP 管理页只需 mcp:read；系统设置页仍可用 config:read 访问同一接口。
 		return []string{"mcp:read", "config:read"}
 	default:
 		return nil
@@ -91,7 +91,7 @@ func permissionAlternativesForRequest(method, path string) []string {
 func permissionForRequest(method, fullPath string) string {
 	path := strings.TrimPrefix(fullPath, "/api")
 	switch {
-	case path == "/evidence/request", path == "/evidence/import":
+	case path == "/evidence/request":
 		return "agent:execute"
 	case path == "/evidence/:id/bind":
 		return "vulnerability:write"

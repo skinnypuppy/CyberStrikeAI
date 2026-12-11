@@ -3,8 +3,8 @@ kind: WebPlugin
 metadata:
   id: artex
   title: ARTEX
-  summary: AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持直接复用 CSAI 模型通道。
-  version: "0.7.1"
+  summary: ARTEX autonomous penetration testing platform (Go backend + Next.js frontend + PostgreSQL), supports direct reuse of CSAI model channels.
+  version: "1.0.0"
   repository: https://github.com/BaaRai/ARTEX
   license: AGPL-3.0
 distribution:
@@ -13,11 +13,13 @@ distribution:
     services:
       - name: artex
         role: web
-        image: ghcr.io/baarai/artex:0.7.1
+        image: ghcr.io/baarai/artex:latest
         containerPort: 8787
         staticEnv:
           TZ: Asia/Shanghai
           ARTEX_EVENT_BUS: memory
+          ARTEX_ALLOW_UNISOLATED: "1"
+          ARTEX_JWT_KEY_DIR: /app/keys
         secretEnv:
           ARTEX_PG_DSN:
             kind: connection_uri
@@ -36,6 +38,8 @@ distribution:
         dataVolumes:
           - name: app-data
             mountPath: /app/data
+          - name: keys
+            mountPath: /app/keys
       - name: postgres
         role: dependency
         image: postgres:16-alpine

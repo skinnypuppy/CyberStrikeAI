@@ -12,7 +12,6 @@ import (
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/mcp"
 	"cyberstrike-ai/internal/mcp/builtin"
-	"cyberstrike-ai/internal/project"
 )
 
 func mcpToolAuthorizer(db *database.DB) func(context.Context, string, map[string]interface{}) error {
@@ -49,10 +48,6 @@ func mcpToolAuthorizer(db *database.DB) func(context.Context, string, map[string
 				return fmt.Errorf("no access to tool execution %s", id)
 			}
 			return nil
-		}
-
-		if err := project.EvaluateProjectScope(db, ctx, mcp.MCPProjectIDFromContext(ctx), mcpAuthorizationConversationID(ctx), toolName, args); err != nil {
-			return err
 		}
 
 		switch toolName {
@@ -171,7 +166,7 @@ func mcpToolAuthorizer(db *database.DB) func(context.Context, string, map[string
 			return resource("asset:delete", "asset", "id")
 		case builtin.ToolUpsertProjectFact, builtin.ToolDeprecateProjectFact, builtin.ToolRestoreProjectFact:
 			return authorizeProjectTool(ctx, principal, db, "project:write")
-		case builtin.ToolGetProjectFact, builtin.ToolListProjectFacts, builtin.ToolSearchProjectFacts, builtin.ToolProjectCredentials:
+		case builtin.ToolGetProjectFact, builtin.ToolListProjectFacts, builtin.ToolSearchProjectFacts:
 			return authorizeProjectTool(ctx, principal, db, "project:read")
 		case builtin.ToolListKnowledgeRiskTypes, builtin.ToolSearchKnowledgeBase, builtin.ToolLookupSecurityTaxonomy:
 			return require("knowledge:read")
@@ -319,12 +314,8 @@ func mcpToolAuthorizer(db *database.DB) func(context.Context, string, map[string
 	}
 }
 
-func externalMCPToolAuthorizer(dbs ...*database.DB) func(context.Context, string, map[string]interface{}) error {
-	var db *database.DB
-	if len(dbs) > 0 {
-		db = dbs[0]
-	}
-	return func(ctx context.Context, toolName string, args map[string]interface{}) error {
+func externalMCPToolAuthorizer() func(context.Context, string, map[string]interface{}) error {
+	return func(ctx context.Context, toolName string, _ map[string]interface{}) error {
 		principal, ok := authctx.PrincipalFromContext(ctx)
 		if !ok {
 			return fmt.Errorf("missing authenticated principal")
@@ -337,9 +328,6 @@ func externalMCPToolAuthorizer(dbs ...*database.DB) func(context.Context, string
 		}
 		if strings.TrimSpace(toolName) == "" {
 			return fmt.Errorf("missing external tool name")
-		}
-		if err := project.EvaluateProjectScope(db, ctx, mcp.MCPProjectIDFromContext(ctx), mcpAuthorizationConversationID(ctx), toolName, args); err != nil {
-			return err
 		}
 		return nil
 	}

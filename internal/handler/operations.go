@@ -2,12 +2,9 @@ package handler
 
 import (
 	"context"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"cyberstrike-ai/internal/audit"
 	"cyberstrike-ai/internal/authctx"
@@ -15,7 +12,6 @@ import (
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/evidence"
 	"cyberstrike-ai/internal/mcp"
-	"cyberstrike-ai/internal/project"
 	"cyberstrike-ai/internal/sandbox"
 	"cyberstrike-ai/internal/security"
 	"cyberstrike-ai/internal/webresearch"
@@ -26,18 +22,10 @@ import (
 )
 
 type OperationsHandler struct {
-	Store       *evidence.Store
-	Research    *webresearch.Service
-	Governor    *project.NoiseGovernor
-	ExternalMCP *mcp.ExternalMCPManager
-	DB          *database.DB
-	Config      *ConfigHandler
-}
-
-func (h *ConfigHandler) SetExternalMCPManager(mgr *mcp.ExternalMCPManager) {
-	if h != nil && h.operations != nil {
-		h.operations.ExternalMCP = mgr
-	}
+	Store    *evidence.Store
+	Research *webresearch.Service
+	DB       *database.DB
+	Config   *ConfigHandler
 }
 
 func (h *ConfigHandler) InitOperations(db *database.DB) error {
@@ -49,22 +37,13 @@ func (h *ConfigHandler) InitOperations(db *database.DB) error {
 	if e != nil {
 		return e
 	}
-	gov := project.NewNoiseGovernor()
-	ops := &OperationsHandler{Store: store, Governor: gov, DB: db, Config: h}
-	ops.Research = &webresearch.Service{
-		Store:    store,
-		Governor: gov,
-		Proxy:    func() string { return h.webSearch.Config().ProxyURL },
-		TestProxy: func(ctx context.Context) config.ProxyConfig {
-			h.mu.RLock()
-			base := h.config.Proxy
-			h.mu.RUnlock()
-			return security.ResolveHTTPProxyPolicy(ctx, base)
-		},
-		NoisePolicy: func(ctx context.Context) string {
-			return ops.resolveNoiseProfile(ctx)
-		},
-	}
+	ops := &OperationsHandler{Store: store, DB: db, Config: h}
+	ops.Research = &webresearch.Service{Store: store, Proxy: func() string { return h.webSearch.Config().ProxyURL }, TestProxy: func(ctx context.Context) config.ProxyConfig {
+		h.mu.RLock()
+		base := h.config.Proxy
+		h.mu.RUnlock()
+		return security.ResolveHTTPProxyPolicy(ctx, base)
+	}}
 	base := h.config.Agent.WorkspaceRootDir
 	if base == "" {
 		base = "tmp/workspace"
@@ -75,7 +54,7 @@ func (h *ConfigHandler) InitOperations(db *database.DB) error {
 	defer stopReconcile()
 	if err := sb.Reconcile(reconcileCtx); err != nil {
 		if h.logger != nil {
-			h.logger.Warn("could not verify the historical task sandbox containers at startup; sandbox tasks will refuse to run until Docker recovers", zap.Error(err))
+			h.logger.Warn("启动时未能核对历史任务沙箱容器；Docker 恢复前沙箱任务将拒绝执行", zap.Error(err))
 		}
 	}
 	sandbox.SetDefault(sb)
@@ -103,14 +82,11 @@ func (h *ConfigHandler) RegisterOperationsRoutes(r *gin.RouterGroup) {
 	r.POST("/config/backup/export", o.BackupExport)
 	r.POST("/config/backup/inspect", o.BackupInspect)
 	r.GET("/config/operations/sandbox", o.SandboxStatus)
-	r.GET("/config/operations/health", o.Health)
 	r.PUT("/config/operations", o.UpdateConfig)
 	r.GET("/evidence", o.List)
-	r.GET("/evidence/review", o.ReviewTimeline)
 	r.GET("/evidence/:id", o.Get)
 	r.GET("/evidence/:id/export", o.Export)
 	r.POST("/evidence/request", o.Send)
-	r.POST("/evidence/import", o.Import)
 	r.POST("/evidence/:id/bind", o.Bind)
 	r.DELETE("/evidence/:id", o.Delete)
 }
@@ -118,7 +94,7 @@ func (h *OperationsHandler) GetConfig(c *gin.Context) { c.JSON(200, h.Store.Conf
 func (h *OperationsHandler) UpdateConfig(c *gin.Context) {
 	var next config.OperationsConfig
 	if c.ShouldBindJSON(&next) != nil {
-		c.JSON(400, gin.H{"error": "invalid capability config"})
+		c.JSON(400, gin.H{"error": "无效的能力配置"})
 		return
 	}
 	next = evidence.Normalize(next)
@@ -129,13 +105,13 @@ func (h *OperationsHandler) UpdateConfig(c *gin.Context) {
 	h.Config.mu.Lock()
 	defer h.Config.mu.Unlock()
 	if e := saveConfigSection(h.Config.configPath, "operations", next); e != nil {
-		c.JSON(500, gin.H{"error": "failed to save the capability config"})
+		c.JSON(500, gin.H{"error": "保存能力配置失败"})
 		return
 	}
 	h.Config.config.Operations = next
 	h.Store.Configure(next)
 	h.RegisterTools()
-	h.record(c, "configure", "update global research, recording, and execution capabilities", nil)
+	h.record(c, "configure", "更新全局研究、记录与执行能力", nil)
 	c.JSON(200, next)
 }
 func saveConfigSection(path, key string, value any) error {
@@ -203,7 +179,7 @@ func (h *OperationsHandler) List(c *gin.Context) {
 	}
 	session, ok := security.CurrentSession(c)
 	if !ok || !security.SessionHasPermission(c, "monitor:read") {
-		c.JSON(403, gin.H{"error": "no permission to view records"})
+		c.JSON(403, gin.H{"error": "无权查看记录"})
 		return
 	}
 	visibility := &evidence.Visibility{UserID: session.UserID, AllHTTP: session.ScopeFor("monitor:read") == database.RBACScopeAll, OwnConversations: session.ScopeFor("monitor:read") == database.RBACScopeOwn, LLM: security.SessionHasPermission(c, "config:read") && session.ScopeFor("config:read") == database.RBACScopeAll && session.ScopeFor("monitor:read") == database.RBACScopeAll, ProjectRead: security.SessionHasPermission(c, "project:read"), AllProjects: session.ScopeFor("project:read") == database.RBACScopeAll, OwnProjects: session.ScopeFor("project:read") == database.RBACScopeOwn}
@@ -215,7 +191,7 @@ func (h *OperationsHandler) List(c *gin.Context) {
 		ExecutionID:     c.Query("execution_id"),
 	}, limit, offset, visibility)
 	if e != nil {
-		c.JSON(500, gin.H{"error": "failed to read records"})
+		c.JSON(500, gin.H{"error": "读取记录失败"})
 		return
 	}
 	hasMore := len(rows) > limit
@@ -231,13 +207,13 @@ func (h *OperationsHandler) List(c *gin.Context) {
 func (h *OperationsHandler) authorized(c *gin.Context, body bool) (evidence.Record, bool) {
 	r, e := h.Store.Get(c.Request.Context(), c.Param("id"), false)
 	if e != nil || !h.visible(c, r) {
-		c.JSON(404, gin.H{"error": "the record does not exist or you lack permission to access it"})
+		c.JSON(404, gin.H{"error": "记录不存在或无权访问"})
 		return r, false
 	}
 	if body {
 		r, e = h.Store.Get(c.Request.Context(), r.ID, true)
 		if e != nil {
-			c.JSON(500, gin.H{"error": "record validation failed"})
+			c.JSON(500, gin.H{"error": "记录校验失败"})
 			return r, false
 		}
 	}
@@ -252,7 +228,7 @@ func (h *OperationsHandler) Get(c *gin.Context) {
 func (h *OperationsHandler) Export(c *gin.Context) {
 	if r, ok := h.authorized(c, true); ok {
 		c.Header("Content-Disposition", `attachment; filename="evidence-`+r.ID+`.json"`)
-		h.record(c, "export", "export sanitized diagnostics or HTTP evidence", gin.H{"id": r.ID})
+		h.record(c, "export", "导出脱敏诊断或 HTTP 证据", gin.H{"id": r.ID})
 		c.JSON(200, evidence.Redacted(r))
 	}
 }
@@ -264,103 +240,7 @@ func (h *OperationsHandler) Send(c *gin.Context) {
 		ReplayOf       string `json:"replay_of"`
 	}
 	if c.ShouldBindJSON(&req) != nil {
-		c.JSON(400, gin.H{"error": "invalid request format"})
-		return
-	}
-	s, ok := security.CurrentSession(c)
-	if !ok {
-		c.JSON(401, gin.H{"error": "not signed in"})
-		return
-	}
-	id := evidence.Identity{OwnerID: s.UserID}
-	if req.ConversationID != "" {
-		if !security.SessionHasPermission(c, "chat:read") || !h.DB.UserCanAccessResource(s.UserID, s.ScopeFor("chat:read"), "conversation", req.ConversationID) {
-			c.JSON(403, gin.H{"error": "no permission to access this conversation"})
-			return
-		}
-		id.ConversationID = req.ConversationID
-		_ = h.DB.QueryRow(`SELECT COALESCE(project_id,'') FROM conversations WHERE id=?`, req.ConversationID).Scan(&id.ProjectID)
-	}
-	if req.ProjectID != "" {
-		if !security.SessionHasPermission(c, "project:read") || !h.DB.UserCanAccessResource(s.UserID, s.ScopeFor("project:read"), "project", req.ProjectID) {
-			c.JSON(403, gin.H{"error": "no permission to access this project"})
-			return
-		}
-		if id.ProjectID != "" && id.ProjectID != req.ProjectID {
-			c.JSON(409, gin.H{"error": "the project and session ownership do not match"})
-			return
-		}
-		id.ProjectID = req.ProjectID
-	}
-	if req.ReplayOf != "" {
-		original, e := h.Store.Get(c.Request.Context(), req.ReplayOf, false)
-		if e != nil || original.Kind != "http" || !h.visible(c, original) {
-			c.JSON(404, gin.H{"error": "the raw evidence does not exist or you lack permission to access it"})
-			return
-		}
-		if req.ProjectID != "" && req.ProjectID != original.ProjectID {
-			c.JSON(409, gin.H{"error": "a replay must keep the original evidence's project ownership"})
-			return
-		}
-		if req.ConversationID == "" {
-			id.ConversationID = original.ConversationID
-			id.ProjectID = original.ProjectID
-		}
-	}
-	if scopeErr := project.EvaluateProjectScope(h.DB, c.Request.Context(), id.ProjectID, id.ConversationID, "http_request", map[string]any{"url": req.URL}); scopeErr != nil {
-		c.JSON(403, gin.H{"error": scopeErr.Error()})
-		return
-	}
-	ctx := evidence.WithIdentity(c.Request.Context(), id)
-	out, e := h.Research.Send(ctx, req.Request, false)
-	if e != nil {
-		c.JSON(400, gin.H{"error": e.Error()})
-		return
-	}
-	h.record(c, "http_request", "manually send an HTTP request", gin.H{"evidence_id": out.EvidenceID, "replay_of": req.ReplayOf, "method": req.Method})
-	c.JSON(200, out)
-}
-
-func parseFlexibleHeaders(raw map[string]any) http.Header {
-	headers := make(http.Header)
-	for k, v := range raw {
-		key := strings.TrimSpace(k)
-		if key == "" || v == nil {
-			continue
-		}
-		switch val := v.(type) {
-		case string:
-			headers.Add(key, val)
-		case []any:
-			for _, item := range val {
-				if s, ok := item.(string); ok {
-					headers.Add(key, s)
-				}
-			}
-		}
-	}
-	return headers
-}
-
-func (h *OperationsHandler) Import(c *gin.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<20)
-	var req struct {
-		Source          string         `json:"source"`
-		Method          string         `json:"method"`
-		URL             string         `json:"url"`
-		Status          int            `json:"status"`
-		DurationMS      int64          `json:"duration_ms"`
-		RequestHeaders  map[string]any `json:"request_headers"`
-		RequestBody     string         `json:"request_body"`
-		ResponseHeaders map[string]any `json:"response_headers"`
-		ResponseBody    string         `json:"response_body"`
-		Truncated       bool           `json:"truncated"`
-		ConversationID  string         `json:"conversation_id"`
-		ProjectID       string         `json:"project_id"`
-		Note            string         `json:"note"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(400, gin.H{"error": "导入请求格式无效"})
+		c.JSON(400, gin.H{"error": "请求格式无效"})
 		return
 	}
 	s, ok := security.CurrentSession(c)
@@ -368,41 +248,6 @@ func (h *OperationsHandler) Import(c *gin.Context) {
 		c.JSON(401, gin.H{"error": "未登录"})
 		return
 	}
-	rawURL := strings.TrimSpace(req.URL)
-	u, err := url.Parse(rawURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		c.JSON(400, gin.H{"error": "仅支持导入有效的 http(s) URL"})
-		return
-	}
-	method := strings.ToUpper(strings.TrimSpace(req.Method))
-	if method == "" {
-		method = "GET"
-	}
-	if len(method) > 16 {
-		c.JSON(400, gin.H{"error": "HTTP 方法无效"})
-		return
-	}
-	source := strings.TrimSpace(req.Source)
-	switch source {
-	case "", "external_import":
-		source = "external_import"
-	case "browser_extension", "burp_suite":
-	default:
-		c.JSON(400, gin.H{"error": "不支持的导入来源（仅允许 browser_extension / burp_suite / external_import）"})
-		return
-	}
-	if req.Status < 0 || req.Status > 999 {
-		c.JSON(400, gin.H{"error": "HTTP 状态码无效"})
-		return
-	}
-	if req.DurationMS < 0 {
-		req.DurationMS = 0
-	}
-	note := strings.TrimSpace(req.Note)
-	if len(note) > 2000 {
-		note = note[:2000]
-	}
-
 	id := evidence.Identity{OwnerID: s.UserID}
 	if req.ConversationID != "" {
 		if !security.SessionHasPermission(c, "chat:read") || !h.DB.UserCanAccessResource(s.UserID, s.ScopeFor("chat:read"), "conversation", req.ConversationID) {
@@ -423,40 +268,29 @@ func (h *OperationsHandler) Import(c *gin.Context) {
 		}
 		id.ProjectID = req.ProjectID
 	}
-
-	rec := evidence.Record{
-		Identity:   id,
-		Kind:       "http",
-		Source:     source,
-		Method:     method,
-		URL:        u.String(),
-		Status:     req.Status,
-		DurationMS: req.DurationMS,
-		Truncated:  req.Truncated,
-		Provenance: &evidence.Provenance{
-			CaptureMode:     evidence.CaptureModeExternalImport,
-			Importer:        source,
-			ClientTruncated: req.Truncated,
-			Note:            note,
-		},
+	if req.ReplayOf != "" {
+		original, e := h.Store.Get(c.Request.Context(), req.ReplayOf, false)
+		if e != nil || original.Kind != "http" || !h.visible(c, original) {
+			c.JSON(404, gin.H{"error": "原始证据不存在或无权访问"})
+			return
+		}
+		if req.ProjectID != "" && req.ProjectID != original.ProjectID {
+			c.JSON(409, gin.H{"error": "重发须保留原始证据的项目归属"})
+			return
+		}
+		if req.ConversationID == "" {
+			id.ConversationID = original.ConversationID
+			id.ProjectID = original.ProjectID
+		}
 	}
-	evID, err := h.Store.SaveExplicit(c.Request.Context(), rec, evidence.Payload{
-		RequestHeaders:  parseFlexibleHeaders(req.RequestHeaders),
-		Request:         []byte(req.RequestBody),
-		ResponseHeaders: parseFlexibleHeaders(req.ResponseHeaders),
-		Response:        []byte(req.ResponseBody),
-	})
-	if err != nil {
-		c.JSON(500, gin.H{"error": "导入 HTTP 证据失败: " + err.Error()})
+	ctx := evidence.WithIdentity(c.Request.Context(), id)
+	out, e := h.Research.Send(ctx, req.Request, false)
+	if e != nil {
+		c.JSON(400, gin.H{"error": e.Error()})
 		return
 	}
-	saved, err := h.Store.Get(c.Request.Context(), evID, false)
-	if err != nil {
-		saved = rec
-		saved.ID = evID
-	}
-	h.record(c, "evidence_import", "导入外部 HTTP 证据", gin.H{"evidence_id": evID, "source": source, "method": method, "project_id": id.ProjectID, "conversation_id": id.ConversationID})
-	c.JSON(201, gin.H{"evidence_id": evID, "record": saved})
+	h.record(c, "http_request", "手动发送 HTTP 请求", gin.H{"evidence_id": out.EvidenceID, "replay_of": req.ReplayOf, "method": req.Method})
+	c.JSON(200, out)
 }
 func (h *OperationsHandler) Bind(c *gin.Context) {
 	r, ok := h.authorized(c, false)
@@ -469,24 +303,24 @@ func (h *OperationsHandler) Bind(c *gin.Context) {
 		Note            string `json:"note"`
 	}
 	if c.ShouldBindJSON(&req) != nil {
-		c.JSON(400, gin.H{"error": "invalid parameters"})
+		c.JSON(400, gin.H{"error": "参数无效"})
 		return
 	}
 	s, _ := security.CurrentSession(c)
 	if !security.SessionHasPermission(c, "vulnerability:write") || !h.DB.UserCanAccessResource(s.UserID, s.ScopeFor("vulnerability:write"), "vulnerability", req.VulnerabilityID) {
-		c.JSON(403, gin.H{"error": "no permission to bind this vulnerability"})
+		c.JSON(403, gin.H{"error": "无权绑定该漏洞"})
 		return
 	}
 	v, e := h.DB.GetVulnerability(req.VulnerabilityID)
 	if e != nil || r.Kind != "http" || (r.Source == "web_fetch" && req.Role != "supporting") || v.Archived || !((r.ProjectID != "" && r.ProjectID == v.ProjectID) || (r.ConversationID != "" && r.ConversationID == v.ConversationID)) {
-		c.JSON(409, gin.H{"error": "only HTTP evidence from the same project or conversation can be linked; archived vulnerabilities are read-only"})
+		c.JSON(409, gin.H{"error": "仅可关联同项目或同对话的 HTTP 证据，归档漏洞只读"})
 		return
 	}
 	if e = h.Store.Bind(c.Request.Context(), r.ID, v.ID, req.Role, req.Note); e != nil {
 		c.JSON(400, gin.H{"error": e.Error()})
 		return
 	}
-	h.record(c, "bind", "bind vulnerability HTTP evidence", gin.H{"evidence_id": r.ID, "vulnerability_id": v.ID, "role": req.Role})
+	h.record(c, "bind", "绑定漏洞 HTTP 证据", gin.H{"evidence_id": r.ID, "vulnerability_id": v.ID, "role": req.Role})
 	c.JSON(200, gin.H{"success": true})
 }
 func (h *OperationsHandler) Delete(c *gin.Context) {
@@ -498,7 +332,7 @@ func (h *OperationsHandler) Delete(c *gin.Context) {
 		c.JSON(409, gin.H{"error": e.Error()})
 		return
 	}
-	h.record(c, "delete", "delete unbound records", gin.H{"id": r.ID})
+	h.record(c, "delete", "删除未绑定记录", gin.H{"id": r.ID})
 	c.JSON(200, gin.H{"success": true})
 }
 func (h *OperationsHandler) record(c *gin.Context, action, message string, detail map[string]interface{}) {

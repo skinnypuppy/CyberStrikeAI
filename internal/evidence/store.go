@@ -48,25 +48,6 @@ type Payload struct {
 	ResponseHeaders http.Header `json:"response_headers"`
 	Response        []byte      `json:"response"`
 }
-const (
-	CaptureModeDirectHTTP      = "direct_http"
-	CaptureModeStdoutBridge    = "tool_stdout_bridge"
-	CaptureModeExternalImport  = "external_import"
-	CaptureModeWebFetch        = "web_fetch"
-	CaptureModePiProviderHook  = "pi_provider_hook"
-	CaptureModeGoHTTPTransport = "go_http_transport"
-)
-
-type Provenance struct {
-	CaptureMode     string   `json:"capture_mode"`
-	Importer        string   `json:"importer,omitempty"`
-	ClientTruncated bool     `json:"client_truncated,omitempty"`
-	HeadersRedacted bool     `json:"headers_redacted,omitempty"`
-	BodyRedacted    bool     `json:"body_redacted,omitempty"`
-	Transforms      []string `json:"transforms,omitempty"`
-	Note            string   `json:"note,omitempty"`
-}
-
 type Binding struct {
 	Role string `json:"role"`
 	Note string `json:"note"`
@@ -74,18 +55,17 @@ type Binding struct {
 type Record struct {
 	ID string `json:"id"`
 	Identity
-	Kind       string      `json:"kind"`
-	Source     string      `json:"source"`
-	Method     string      `json:"method"`
-	URL        string      `json:"url"`
-	Status     int         `json:"status"`
-	DurationMS int64       `json:"duration_ms"`
-	Truncated  bool        `json:"truncated"`
-	SHA256     string      `json:"sha256"`
-	CreatedAt  string      `json:"created_at"`
-	Provenance *Provenance `json:"provenance,omitempty"`
-	Bindings   []Binding   `json:"bindings,omitempty"`
-	Payload    *Payload    `json:"payload,omitempty"`
+	Kind       string    `json:"kind"`
+	Source     string    `json:"source"`
+	Method     string    `json:"method"`
+	URL        string    `json:"url"`
+	Status     int       `json:"status"`
+	DurationMS int64     `json:"duration_ms"`
+	Truncated  bool      `json:"truncated"`
+	SHA256     string    `json:"sha256"`
+	CreatedAt  string    `json:"created_at"`
+	Bindings   []Binding `json:"bindings,omitempty"`
+	Payload    *Payload  `json:"payload,omitempty"`
 }
 type Store struct {
 	lastPurge atomic.Int64
@@ -106,14 +86,11 @@ func New(db *sql.DB, key []byte, cfg config.OperationsConfig) (*Store, error) {
 	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS operation_evidence (
  id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,project_id TEXT NOT NULL,conversation_id TEXT NOT NULL,execution_id TEXT NOT NULL,
  kind TEXT NOT NULL,source TEXT NOT NULL,method TEXT NOT NULL,url TEXT NOT NULL,status INTEGER NOT NULL,duration_ms INTEGER NOT NULL,truncated INTEGER NOT NULL,
- sha256 TEXT NOT NULL,created_at TEXT NOT NULL,payload BLOB NOT NULL,provenance TEXT NOT NULL DEFAULT '');
+ sha256 TEXT NOT NULL,created_at TEXT NOT NULL,payload BLOB NOT NULL);
  CREATE INDEX IF NOT EXISTS operation_evidence_scope ON operation_evidence(conversation_id,created_at);
  CREATE INDEX IF NOT EXISTS operation_evidence_created ON operation_evidence(kind,created_at);
  CREATE TABLE IF NOT EXISTS operation_evidence_bindings (evidence_id TEXT NOT NULL REFERENCES operation_evidence(id) ON DELETE CASCADE,vulnerability_id TEXT NOT NULL REFERENCES vulnerabilities(id) ON DELETE CASCADE,role TEXT NOT NULL,note TEXT NOT NULL,PRIMARY KEY(evidence_id,vulnerability_id,role));`)
 	if err != nil {
-		return nil, err
-	}
-	if err := ensureProvenanceColumn(db); err != nil {
 		return nil, err
 	}
 	s := &Store{db: db, key: append([]byte{}, key...)}
@@ -148,16 +125,16 @@ func Normalize(c config.OperationsConfig) config.OperationsConfig {
 func Validate(c config.OperationsConfig) error {
 	c = Normalize(c)
 	if c.RetentionDays < 1 || c.RetentionDays > 365 || c.MaxBodyBytes < 4096 || c.MaxBodyBytes > 2<<20 {
-		return errors.New("retention must be 1-365 days and body limit must be 4 KiB-2 MiB")
+		return errors.New("记录保留期须为 1–365 天，正文限制须为 4 KiB–2 MiB")
 	}
 	if c.Sandbox.MemoryMiB < 128 || c.Sandbox.MemoryMiB > 65536 || c.Sandbox.CPUs < 0.1 || c.Sandbox.CPUs > 64 || c.Sandbox.PIDs < 16 || c.Sandbox.PIDs > 4096 {
-		return errors.New("invalid sandbox resource limits")
+		return errors.New("沙箱资源限制无效")
 	}
 	if !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,240}$`).MatchString(c.Sandbox.Image) || !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$`).MatchString(c.Sandbox.Network) {
-		return errors.New("invalid sandbox image or network name")
+		return errors.New("沙箱镜像或网络名称无效")
 	}
 	if c.Sandbox.Network == "host" || c.Sandbox.Network == "container" {
-		return errors.New("sharing the host or another container's network is forbidden")
+		return errors.New("禁止共享宿主或其他容器网络")
 	}
 	return nil
 }
@@ -182,19 +159,10 @@ func (s *Store) Enabled(kind string) bool {
 	return (kind == "llm" && c.RecordLLM) || (kind == "http" && c.RecordHTTP)
 }
 func (s *Store) Save(ctx context.Context, r Record, p Payload) (string, error) {
-	return s.saveInternal(ctx, r, p, true)
-}
-
-// SaveExplicit persists explicitly operator-imported HTTP evidence even when passive recording switches are off.
-func (s *Store) SaveExplicit(ctx context.Context, r Record, p Payload) (string, error) {
-	return s.saveInternal(ctx, r, p, false)
-}
-
-func (s *Store) saveInternal(ctx context.Context, r Record, p Payload, requireEnabled bool) (string, error) {
 	if s == nil {
 		return "", nil
 	}
-	if requireEnabled && !s.Enabled(r.Kind) {
+	if !s.Enabled(r.Kind) {
 		return "", nil
 	}
 	now := time.Now().Unix()
@@ -217,50 +185,28 @@ func (s *Store) saveInternal(ctx context.Context, r Record, p Payload, requireEn
 	if r.ConversationID != "" && r.ProjectID == "" {
 		_ = s.db.QueryRowContext(ctx, `SELECT COALESCE(project_id,'') FROM conversations WHERE id=?`, r.ConversationID).Scan(&r.ProjectID)
 	}
-	prov := normalizeProvenance(r)
-	if prov.ClientTruncated {
-		r.Truncated = true
-		prov.Transforms = appendUniqueTransform(prov.Transforms, "client_truncated")
-	}
 	limit := s.Config().MaxBodyBytes
 	if len(p.Request) > limit {
 		p.Request = p.Request[:limit]
 		r.Truncated = true
-		prov.Transforms = appendUniqueTransform(prov.Transforms, "request_truncated")
 	}
 	if len(p.Response) > limit {
 		p.Response = p.Response[:limit]
 		r.Truncated = true
-		prov.Transforms = appendUniqueTransform(prov.Transforms, "response_truncated")
 	}
 	// Authorization headers are never stored, even in the encrypted payload.
 	secrets := []string{}
-	headersRedacted := false
 	for k, vs := range p.RequestHeaders {
 		if secretKey(k) {
-			headersRedacted = true
 			secrets = append(secrets, vs...)
-		}
-	}
-	for k := range p.ResponseHeaders {
-		if secretKey(k) {
-			headersRedacted = true
 		}
 	}
 	p.RequestHeaders = redactHeaders(p.RequestHeaders)
 	p.ResponseHeaders = redactHeaders(p.ResponseHeaders)
-	if headersRedacted {
-		prov.HeadersRedacted = true
-		prov.Transforms = appendUniqueTransform(prov.Transforms, "headers_redacted")
-	}
 	if r.Kind == "llm" {
 		p.Request = redactBytes(p.Request, secrets)
 		p.Response = redactBytes(p.Response, secrets)
-		prov.BodyRedacted = true
-		prov.Transforms = appendUniqueTransform(prov.Transforms, "body_redacted")
 	}
-	r.Provenance = prov
-	provJSON, _ := json.Marshal(prov)
 	data, err := json.Marshal(p)
 	if err != nil {
 		return "", err
@@ -277,99 +223,17 @@ func (s *Store) saveInternal(ctx context.Context, r Record, p Payload, requireEn
 		return "", err
 	}
 	sealed := gcm.Seal(nonce, nonce, data, []byte(r.ID))
-	_, err = s.db.ExecContext(ctx, `INSERT INTO operation_evidence(id,owner_id,project_id,conversation_id,execution_id,kind,source,method,url,status,duration_ms,truncated,sha256,created_at,payload,provenance) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		r.ID, r.OwnerID, r.ProjectID, r.ConversationID, r.ExecutionID, r.Kind, r.Source, r.Method, r.URL, r.Status, r.DurationMS, r.Truncated, r.SHA256, r.CreatedAt, sealed, string(provJSON))
+	_, err = s.db.ExecContext(ctx, `INSERT INTO operation_evidence VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, r.ID, r.OwnerID, r.ProjectID, r.ConversationID, r.ExecutionID, r.Kind, r.Source, r.Method, r.URL, r.Status, r.DurationMS, r.Truncated, r.SHA256, r.CreatedAt, sealed)
 	return r.ID, err
 }
 
-const columns = `id,owner_id,project_id,conversation_id,execution_id,kind,source,method,url,status,duration_ms,truncated,sha256,created_at,provenance`
+const columns = `id,owner_id,project_id,conversation_id,execution_id,kind,source,method,url,status,duration_ms,truncated,sha256,created_at`
 
 func scan(row interface{ Scan(...any) error }) (Record, error) {
 	r := Record{}
-	var provRaw string
-	e := row.Scan(&r.ID, &r.OwnerID, &r.ProjectID, &r.ConversationID, &r.ExecutionID, &r.Kind, &r.Source, &r.Method, &r.URL, &r.Status, &r.DurationMS, &r.Truncated, &r.SHA256, &r.CreatedAt, &provRaw)
-	if e != nil {
-		return r, e
-	}
-	if strings.TrimSpace(provRaw) != "" {
-		var p Provenance
-		if json.Unmarshal([]byte(provRaw), &p) == nil && p.CaptureMode != "" {
-			r.Provenance = &p
-		}
-	}
-	if r.Provenance == nil {
-		r.Provenance = normalizeProvenance(r)
-	}
-	return r, nil
+	e := row.Scan(&r.ID, &r.OwnerID, &r.ProjectID, &r.ConversationID, &r.ExecutionID, &r.Kind, &r.Source, &r.Method, &r.URL, &r.Status, &r.DurationMS, &r.Truncated, &r.SHA256, &r.CreatedAt)
+	return r, e
 }
-
-func ensureProvenanceColumn(db *sql.DB) error {
-	rows, err := db.Query(`PRAGMA table_info(operation_evidence)`)
-	if err != nil {
-		return err
-	}
-	hasCol := false
-	for rows.Next() {
-		var cid int
-		var name, colType string
-		var notNull int
-		var dflt sql.NullString
-		var pk int
-		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err == nil && name == "provenance" {
-			hasCol = true
-		}
-	}
-	_ = rows.Close()
-	if hasCol {
-		return nil
-	}
-	_, err = db.Exec(`ALTER TABLE operation_evidence ADD COLUMN provenance TEXT NOT NULL DEFAULT ''`)
-	return err
-}
-
-func normalizeProvenance(r Record) *Provenance {
-	p := &Provenance{}
-	if r.Provenance != nil {
-		*p = *r.Provenance
-		if len(r.Provenance.Transforms) > 0 {
-			p.Transforms = append([]string{}, r.Provenance.Transforms...)
-		}
-	}
-	if p.CaptureMode == "" {
-		switch {
-		case r.Kind == "llm" && r.Source == "pi_native_provider":
-			p.CaptureMode = CaptureModePiProviderHook
-		case r.Kind == "llm":
-			p.CaptureMode = CaptureModeGoHTTPTransport
-		case r.Source == "http-framework-test":
-			p.CaptureMode = CaptureModeStdoutBridge
-			p.Transforms = appendUniqueTransform(p.Transforms, "stdout_parsed")
-		case r.Source == "web_fetch":
-			p.CaptureMode = CaptureModeWebFetch
-		case r.Source == "browser_extension" || r.Source == "burp_suite" || r.Source == "external_import":
-			p.CaptureMode = CaptureModeExternalImport
-			if p.Importer == "" {
-				p.Importer = r.Source
-			}
-		default:
-			p.CaptureMode = CaptureModeDirectHTTP
-		}
-	}
-	if r.Truncated {
-		p.Transforms = appendUniqueTransform(p.Transforms, "truncated")
-	}
-	return p
-}
-
-func appendUniqueTransform(list []string, item string) []string {
-	for _, existing := range list {
-		if existing == item {
-			return list
-		}
-	}
-	return append(list, item)
-}
-
 type ListFilter struct {
 	Kind            string
 	ConversationID  string
@@ -473,10 +337,10 @@ func (s *Store) Get(ctx context.Context, id string, body bool) (Record, error) {
 }
 func (s *Store) Bind(ctx context.Context, id, vulnerability, role, note string) error {
 	if role != "baseline" && role != "proof" && role != "verification" && role != "supporting" {
-		return errors.New("invalid evidence purpose")
+		return errors.New("证据用途无效")
 	}
 	if len(note) > 2000 {
-		return errors.New("evidence note too long")
+		return errors.New("证据备注过长")
 	}
 	_, e := s.db.ExecContext(ctx, `INSERT INTO operation_evidence_bindings VALUES(?,?,?,?) ON CONFLICT(evidence_id,vulnerability_id,role) DO UPDATE SET note=excluded.note`, id, vulnerability, role, note)
 	return e
@@ -494,7 +358,7 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 		return e
 	}
 	if n > 0 {
-		return errors.New("evidence linked to a vulnerability cannot be purged")
+		return errors.New("已绑定漏洞的证据不能清理")
 	}
 	_, e := s.db.ExecContext(ctx, `DELETE FROM operation_evidence WHERE id=?`, id)
 	return e
@@ -593,9 +457,6 @@ func Redacted(r Record) Record {
 		p.Response = redactBytes(p.Response, nil)
 		r.Payload = &p
 	}
-	prov := normalizeProvenance(r)
-	prov.BodyRedacted = true
-	r.Provenance = prov
 	return r
 }
 func (s *Store) String() string {

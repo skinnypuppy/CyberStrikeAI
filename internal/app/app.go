@@ -99,7 +99,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	}
 	toolGuard, err := toolguard.NewManager(cfg.EffectiveToolGuard())
 	if err != nil {
-		return nil, fmt.Errorf("Failed to initialize call interception rules: %w", err)
+		return nil, fmt.Errorf("初始化调用拦截规则: %w", err)
 	}
 
 	gin.SetMode(gin.ReleaseMode)
@@ -131,24 +131,24 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	}
 	db, err := database.NewDB(dbPath, log.Logger)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to initialize database: %w", err)
+		return nil, fmt.Errorf("初始化数据库失败: %w", err)
 	}
 	asmService, err := asm.NewService(db, dbPath, log.Logger)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to initialize ASM resource service: %w", err)
+		return nil, fmt.Errorf("初始化 ASM 资源服务失败: %w", err)
 	}
 
 	// 认证管理器（数据库初始化后挂载 RBAC）
 	authManager := security.NewAuthManager(cfg.Auth.SessionDurationHours)
 	if generatedPassword, err := authManager.AttachRBACStore(db); err != nil {
-		return nil, fmt.Errorf("Failed to initialize RBAC: %w", err)
+		return nil, fmt.Errorf("初始化RBAC失败: %w", err)
 	} else if generatedPassword != "" {
 		config.PrintBootstrapAdminPassword(generatedPassword)
 	}
 	for platform, userID := range cfg.Robots.ServiceAccountUserIDs() {
 		user, userErr := db.GetRBACUserByID(userID)
 		if userErr != nil || !user.Enabled {
-			return nil, fmt.Errorf("robots.%s.auth.service_user_id must point to an enabled RBAC user", platform)
+			return nil, fmt.Errorf("robots.%s.auth.service_user_id 必须指向已启用的 RBAC 用户", platform)
 		}
 	}
 
@@ -157,14 +157,14 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	auditSvc.PurgeExpired()
 	audit.StartRetentionLoop(auditSvc, log.Logger)
 	if err := db.PurgeWorkflowPackageLifecycle(time.Now().UTC()); err != nil {
-		log.Logger.Warn("Failed to clean up expired workflow package records", zap.Error(err))
+		log.Logger.Warn("清理过期工作流包记录失败", zap.Error(err))
 	}
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
 		for range ticker.C {
 			if err := db.PurgeWorkflowPackageLifecycle(time.Now().UTC()); err != nil {
-				log.Logger.Warn("Failed to clean up expired workflow package records", zap.Error(err))
+				log.Logger.Warn("清理过期工作流包记录失败", zap.Error(err))
 			}
 		}
 	}()
@@ -205,7 +205,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 
 	// 创建外部MCP管理器（使用与内部MCP服务器相同的存储）
 	externalMCPMgr := mcp.NewExternalMCPManagerWithStorage(log.Logger, db)
-	externalMCPMgr.SetToolAuthorizer(externalMCPToolAuthorizer(db))
+	externalMCPMgr.SetToolAuthorizer(externalMCPToolAuthorizer())
 	externalMCPMgr.SetToolGuard(toolGuard)
 	externalMCPMgr.ConfigureToolWaitTimeoutSeconds(cfg.Agent.ToolWaitTimeoutSeconds)
 	externalMCPMgr.ConfigureToolResultMaxBytes(cfg.MultiAgent.Runtime.ReductionMaxLengthForTruncEffective())
@@ -245,7 +245,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	if !cfg.Knowledge.Enabled {
 		knowledge.RegisterTaxonomyTool(mcpServer, log.Logger)
 	}
-	log.Logger.Debug("Checking knowledge base configuration", zap.Bool("enabled", cfg.Knowledge.Enabled))
+	log.Logger.Debug("检查知识库配置", zap.Bool("enabled", cfg.Knowledge.Enabled))
 	if cfg.Knowledge.Enabled {
 		// 确定知识库数据库路径
 		knowledgeDBPath := cfg.Database.KnowledgeDBPath
@@ -255,20 +255,20 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 			// 使用独立的知识库数据库
 			// 确保目录存在
 			if err := os.MkdirAll(filepath.Dir(knowledgeDBPath), 0755); err != nil {
-				return nil, fmt.Errorf("Failed to create knowledge base database directory: %w", err)
+				return nil, fmt.Errorf("创建知识库数据库目录失败: %w", err)
 			}
 
 			var err error
 			knowledgeDBConn, err = database.NewKnowledgeDB(knowledgeDBPath, log.Logger)
 			if err != nil {
-				return nil, fmt.Errorf("Failed to initialize knowledge base database: %w", err)
+				return nil, fmt.Errorf("初始化知识库数据库失败: %w", err)
 			}
 			knowledgeDB = knowledgeDBConn.DB
-			log.Logger.Info("Using a dedicated knowledge base database", zap.String("path", knowledgeDBPath))
+			log.Logger.Info("使用独立的知识库数据库", zap.String("path", knowledgeDBPath))
 		} else {
 			// 向后兼容：使用会话数据库
 			knowledgeDB = db.DB
-			log.Logger.Info("Using the session database for knowledge base data (configure knowledge_db_path to separate the data)")
+			log.Logger.Info("使用会话数据库存储知识库数据（建议配置knowledge_db_path以分离数据）")
 		}
 
 		// 创建知识库管理器
@@ -285,7 +285,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 
 		embedder, err := knowledge.NewEmbedder(context.Background(), &cfg.Knowledge, &cfg.OpenAI, log.Logger)
 		if err != nil {
-			return nil, fmt.Errorf("Failed to initialize knowledge base embedder: %w", err)
+			return nil, fmt.Errorf("初始化知识库嵌入器失败: %w", err)
 		}
 
 		// 创建检索器（Agent MultiQuery + 重排流水线）
@@ -293,13 +293,13 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 		knowledgeRetriever = knowledge.NewRetriever(knowledgeDB, embedder, retrievalConfig, log.Logger)
 		knowledgeRetriever.SetAgentRuntime(cfg.AgentRuntime)
 		if err := knowledge.WireRetrieverPipeline(context.Background(), knowledgeRetriever, &cfg.OpenAI); err != nil {
-			return nil, fmt.Errorf("Failed to initialize knowledge base retrieval pipeline: %w", err)
+			return nil, fmt.Errorf("初始化知识库检索流水线失败: %w", err)
 		}
 
 		// 创建索引器（Agent Compose 链）
 		knowledgeIndexer, err = knowledge.NewIndexer(context.Background(), knowledgeDB, embedder, log.Logger, &cfg.Knowledge)
 		if err != nil {
-			return nil, fmt.Errorf("Failed to initialize knowledge base indexer: %w", err)
+			return nil, fmt.Errorf("初始化知识库索引器失败: %w", err)
 		}
 
 		// 注册知识检索工具到MCP服务器
@@ -308,27 +308,27 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 		// 创建知识库API处理器
 		knowledgeHandler = handler.NewKnowledgeHandler(knowledgeManager, knowledgeRetriever, knowledgeIndexer, db, log.Logger)
 		knowledgeHandler.SetAudit(auditSvc)
-		log.Logger.Info("Knowledge base module initialized", zap.Bool("handler_created", knowledgeHandler != nil))
+		log.Logger.Info("知识库模块初始化完成", zap.Bool("handler_created", knowledgeHandler != nil))
 
 		// 扫描知识库并建立索引（异步）
 		go func() {
 			itemsToIndex, err := knowledgeManager.ScanKnowledgeBase()
 			if err != nil {
-				log.Logger.Warn("Failed to scan knowledge base", zap.Error(err))
+				log.Logger.Warn("扫描知识库失败", zap.Error(err))
 				return
 			}
 
-			// check是否已有索引
+			// 检查是否已有索引
 			hasIndex, err := knowledgeIndexer.HasIndex()
 			if err != nil {
-				log.Logger.Warn("Failed to check index status", zap.Error(err))
+				log.Logger.Warn("检查索引状态失败", zap.Error(err))
 				return
 			}
 
 			if hasIndex {
 				// 如果已有索引，只索引新添加或更新的项
 				if len(itemsToIndex) > 0 {
-					log.Logger.Info("Existing knowledge base index detected; starting incremental indexing", zap.Int("count", len(itemsToIndex)))
+					log.Logger.Info("检测到已有知识库索引，开始增量索引", zap.Int("count", len(itemsToIndex)))
 					ctx := context.Background()
 					consecutiveFailures := 0
 					var firstFailureItemID string
@@ -343,12 +343,12 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 							if consecutiveFailures == 1 {
 								firstFailureItemID = itemID
 								firstFailureError = err
-								log.Logger.Warn("Failed to index knowledge item", zap.String("itemId", itemID), zap.Error(err))
+								log.Logger.Warn("索引知识项失败", zap.String("itemId", itemID), zap.Error(err))
 							}
 
 							// 如果连续失败2次，立即停止增量索引
 							if consecutiveFailures >= 2 {
-								log.Logger.Error("Too many consecutive indexing failures, stopping incremental indexing immediately",
+								log.Logger.Error("连续索引失败次数过多，立即停止增量索引",
 									zap.Int("consecutiveFailures", consecutiveFailures),
 									zap.Int("totalItems", len(itemsToIndex)),
 									zap.String("firstFailureItemId", firstFailureItemID),
@@ -366,18 +366,18 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 							firstFailureError = nil
 						}
 					}
-					log.Logger.Info("Incremental indexing finished", zap.Int("totalItems", len(itemsToIndex)), zap.Int("failedCount", failedCount))
+					log.Logger.Info("增量索引完成", zap.Int("totalItems", len(itemsToIndex)), zap.Int("failedCount", failedCount))
 				} else {
-					log.Logger.Info("Existing knowledge base index detected; no new or updated items to index")
+					log.Logger.Info("检测到已有知识库索引，没有需要索引的新项或更新项")
 				}
 				return
 			}
 
 			// 冷启动：仅为尚无向量的知识项构建索引（与 IndexMissing 语义一致）
-			log.Logger.Info("No knowledge base index found; starting automatic index build")
+			log.Logger.Info("未检测到知识库索引，开始自动构建索引")
 			ctx := context.Background()
 			if err := knowledgeIndexer.IndexMissing(ctx); err != nil {
-				log.Logger.Warn("Failed to auto-build knowledge base index", zap.Error(err))
+				log.Logger.Warn("自动构建知识库索引失败", zap.Error(err))
 			}
 		}()
 	}
@@ -389,7 +389,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	}
 
 	skillsDir := skillpackage.SkillsRootFromConfig(cfg.SkillsDir, configPath)
-	log.Logger.Debug("Skills directory (Pi skill middleware + web admin API)", zap.String("skillsDir", skillsDir))
+	log.Logger.Debug("Skills 目录（Pi skill 中间件 + Web 管理 API）", zap.String("skillsDir", skillsDir))
 	configDir := filepath.Dir(configPath)
 	plantaskRel := strings.TrimSpace(cfg.MultiAgent.Runtime.PlantaskRelDir)
 	if plantaskRel == "" {
@@ -462,11 +462,11 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 		agentsDir = filepath.Join(configDir, agentsDir)
 	}
 	if err := os.MkdirAll(agentsDir, 0755); err != nil {
-		log.Logger.Warn("Failed to create agents directory", zap.String("path", agentsDir), zap.Error(err))
+		log.Logger.Warn("创建 agents 目录失败", zap.String("path", agentsDir), zap.Error(err))
 	}
 	markdownAgentsHandler := handler.NewMarkdownAgentsHandler(agentsDir)
 	markdownAgentsHandler.SetAudit(auditSvc)
-	log.Logger.Debug("Multi-agent Markdown sub-agent directory", zap.String("agentsDir", agentsDir))
+	log.Logger.Debug("多代理 Markdown 子 Agent 目录", zap.String("agentsDir", agentsDir))
 
 	// 创建处理器
 	agentHandler := handler.NewAgentHandler(agent, db, cfg, log.Logger)
@@ -522,8 +522,6 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	agentHandler.SetHitlAuditStrategySaver(configHandler)
 	agentHandler.SetHitlDefaultReviewerSaver(configHandler)
 	externalMCPHandler := handler.NewExternalMCPHandler(externalMCPMgr, cfg, configPath, log.Logger)
-	externalMCPHandler.SetDB(db)
-	configHandler.SetExternalMCPManager(externalMCPMgr)
 	externalMCPHandler.SetAudit(auditSvc)
 	asmHandler := handler.NewASMHandler(asmService, log.Logger)
 	asmHandler.SetAudit(auditSvc)
@@ -614,29 +612,29 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 					return nil
 				}
 				if claimed.Status == "user_stopped" {
-					return fmt.Errorf("User stopped the source agent conversation")
+					return fmt.Errorf("用户已停止来源 Agent 对话")
 				}
-				return fmt.Errorf("ASM agent handoff cannot run in current state: %s", claimed.Status)
+				return fmt.Errorf("ASM Agent 联动当前状态不可执行: %s", claimed.Status)
 			}
 			*continuation = *claimed
 		}
 		prompt, hasPendingResults, err := asmService.PrepareAgentContinuationPrompt(continuation)
 		if err != nil {
-			return fmt.Errorf("Failed to generate ASM agent handoff prompt: %w", err)
+			return fmt.Errorf("生成 ASM Agent 联动提示词失败: %w", err)
 		}
 		if !hasPendingResults {
 			return nil
 		}
 		if continuation.Status == "user_stopped" {
-			return fmt.Errorf("User stopped the source agent conversation")
+			return fmt.Errorf("用户已停止来源 Agent 对话")
 		}
 
 		access, err := db.ResolveRBACAccess(continuation.OwnerUserID)
 		if err != nil {
-			return fmt.Errorf("Failed to restore ASM conversation permissions: %w", err)
+			return fmt.Errorf("恢复 ASM 对话权限失败: %w", err)
 		}
 		if !access.User.Enabled {
-			return fmt.Errorf("User owning the ASM conversation is disabled")
+			return fmt.Errorf("ASM 对话所属用户已停用")
 		}
 		conversation, err := db.GetConversation(continuation.ConversationID)
 		if err != nil {
@@ -650,12 +648,12 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 		if logicalStartedAt.IsZero() {
 			logicalStartedAt, err = db.GetPendingAssistantTurnStartedAt(continuation.ConversationID)
 			if err != nil {
-				return fmt.Errorf("Failed to restore ASM continuation accumulated time: %w", err)
+				return fmt.Errorf("恢复 ASM 续跑累计时间失败: %w", err)
 			}
 		}
 		if !continuation.AgentWasRunning && !logicalStartedAt.IsZero() {
 			if _, err = db.FinalizePendingAssistantForASMContinuation(continuation.ConversationID, logicalStartedAt, time.Now().UTC()); err != nil {
-				return fmt.Errorf("Failed to finish ASM continuation prerequisite task: %w", err)
+				return fmt.Errorf("结束 ASM 续跑前置任务失败: %w", err)
 			}
 		}
 		_, _, err = agentHandler.ProcessMessageForRobotAt(turnCtx, "asm-auto-resume", principal, continuation.ConversationID, prompt, conversation.RoleName, conversation.AgentMode, logicalStartedAt, func() error {
@@ -664,7 +662,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 				return readErr
 			}
 			if latest.Status == "user_stopped" {
-				return fmt.Errorf("User stopped the source agent conversation")
+				return fmt.Errorf("用户已停止来源 Agent 对话")
 			}
 			now := time.Now().UTC()
 			continuation.Status = "completed"
@@ -678,7 +676,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 				return readErr
 			}
 			if latest.Status == "user_stopped" {
-				return fmt.Errorf("User stopped the source agent conversation")
+				return fmt.Errorf("用户已停止来源 Agent 对话")
 			}
 			return nil
 		})
@@ -692,7 +690,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 			if continuation.DeliveryMode == asm.ContinuationDeliveryNextCheckpoint && continuation.AgentWasRunning {
 				prompt, hasPendingResults, err := asmService.PrepareAgentContinuationPrompt(continuation)
 				if err != nil {
-					return fmt.Errorf("Failed to generate ASM agent handoff prompt: %w", err)
+					return fmt.Errorf("生成 ASM Agent 联动提示词失败: %w", err)
 				}
 				if !hasPendingResults {
 					return nil
@@ -706,9 +704,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 						return nil
 					}
 					if claimed.Status == "user_stopped" {
-						return fmt.Errorf("User stopped the source agent conversation")
+						return fmt.Errorf("用户已停止来源 Agent 对话")
 					}
-					return fmt.Errorf("ASM agent handoff cannot run in current state: %s", claimed.Status)
+					return fmt.Errorf("ASM Agent 联动当前状态不可执行: %s", claimed.Status)
 				}
 				*continuation = *claimed
 				if agentHandler.TaskManager().PushAgentTurnLoopSafePoint(continuation.ConversationID, prompt) {
@@ -779,7 +777,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 			configHandler.SetKnowledgeToolRegistrar(registrar)
 			// 设置检索器更新器，以便在ApplyConfig时更新检索器配置
 			configHandler.SetRetrieverUpdater(app.knowledgeRetriever)
-			log.Logger.Info("Knowledge base tool registrar and retriever updater set after dynamic initialization")
+			log.Logger.Info("动态初始化后已设置知识库工具注册器和检索器更新器")
 		}
 
 		return knowledgeHandler, nil
@@ -871,7 +869,7 @@ func (a *App) mcpHandlerWithAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get(cfg.AuthHeader)), []byte(cfg.AuthHeaderValue)) != 1 {
-		a.logger.Logger.Debug("MCP auth failed: header missing or value mismatch", zap.String("header", cfg.AuthHeader))
+		a.logger.Logger.Debug("MCP 鉴权失败：header 缺失或值不匹配", zap.String("header", cfg.AuthHeader))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		w.Write([]byte(`{"error":"unauthorized"}`))
@@ -898,7 +896,7 @@ func (a *App) RestoreUpdateSessions(handoff *os.File) {
 	}
 	defer handoff.Close()
 	if err := a.auth.RestoreRestartSessions(handoff); err != nil {
-		a.logger.Warn("Could not restore login sessions from before the update", zap.Error(err))
+		a.logger.Warn("无法恢复更新前的登录会话", zap.Error(err))
 	}
 }
 
@@ -908,7 +906,7 @@ func (a *App) RunWithContext(ctx context.Context) error {
 	var mcpServer *http.Server
 	if a.config.MCP.Enabled {
 		mcpAddr := fmt.Sprintf("%s:%d", a.config.MCP.Host, a.config.MCP.Port)
-		a.logger.Info("Starting MCP server", zap.String("address", mcpAddr))
+		a.logger.Info("启动MCP服务器", zap.String("address", mcpAddr))
 
 		mux := http.NewServeMux()
 		mux.HandleFunc("/mcp", a.mcpHandlerWithAuth)
@@ -916,7 +914,7 @@ func (a *App) RunWithContext(ctx context.Context) error {
 		mcpServer = &http.Server{Addr: mcpAddr, Handler: mux}
 		go func() {
 			if err := mcpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-				a.logger.Error("Failed to start MCP server", zap.Error(err))
+				a.logger.Error("MCP服务器启动失败", zap.Error(err))
 			}
 		}()
 	}
@@ -934,7 +932,7 @@ func (a *App) RunWithContext(ctx context.Context) error {
 		if tlsMode != mainTLSOff {
 			pluginTLS, tlsErr = ensureMainTLSConfigCerts(tlsMode, tlsConf, certFile, keyFile)
 			if tlsErr != nil {
-				return fmt.Errorf("Failed to initialize plugin listener certificate: %w", tlsErr)
+				return fmt.Errorf("初始化插件监听证书: %w", tlsErr)
 			}
 		}
 		if err := a.pluginHub.StartServices(a.config.Server.Host, a.config.Server.Port, pluginTLS); err != nil {
@@ -952,24 +950,24 @@ func (a *App) RunWithContext(ctx context.Context) error {
 	if tlsMode != mainTLSOff {
 		srv.TLSConfig = tlsConf
 		if err := http2.ConfigureServer(srv, &http2.Server{}); err != nil {
-			return fmt.Errorf("Failed to configure HTTP/2 for the main server: %w", err)
+			return fmt.Errorf("主服务 HTTP/2 配置失败: %w", err)
 		}
 		switch tlsMode {
 		case mainTLSFromFiles:
-			a.logger.Debug("Starting HTTPS main server (HTTP/2 negotiation enabled)",
+			a.logger.Debug("启动 HTTPS 主服务（已启用 HTTP/2 协商）",
 				zap.String("address", addr),
 				zap.String("cert", certFile),
 			)
 		case mainTLSAutoSelfSigned:
-			a.logger.Debug("Starting HTTPS main server (auto self-signed certificate, testing only; HTTP/2 negotiation enabled)",
+			a.logger.Debug("启动 HTTPS 主服务（自动自签证书，仅测试；已启用 HTTP/2 协商）",
 				zap.String("address", addr),
 			)
 		}
 		if httpRedirect {
-			a.logger.Debug("HTTP→HTTPS auto-redirect enabled (same-port sniffing mux)", zap.String("address", addr))
+			a.logger.Debug("已启用 HTTP→HTTPS 自动跳转（同端口嗅探分流）", zap.String("address", addr))
 		}
 	} else {
-		a.logger.Debug("Starting HTTP main server", zap.String("address", addr))
+		a.logger.Debug("启动 HTTP 主服务", zap.String("address", addr))
 	}
 
 	// 监听 context 取消，优雅关闭 HTTP 服务器
@@ -979,14 +977,14 @@ func (a *App) RunWithContext(ctx context.Context) error {
 		defer cancel()
 		if mainMux != nil {
 			if err := mainMux.Shutdown(shutdownCtx); err != nil {
-				a.logger.Error("Failed to shut down HTTP/HTTPS mux server", zap.Error(err))
+				a.logger.Error("HTTP/HTTPS 分流服务器关闭失败", zap.Error(err))
 			}
 		} else if err := srv.Shutdown(shutdownCtx); err != nil {
-			a.logger.Error("Failed to shut down HTTP server", zap.Error(err))
+			a.logger.Error("HTTP服务器关闭失败", zap.Error(err))
 		}
 		if mcpServer != nil {
 			if err := mcpServer.Shutdown(shutdownCtx); err != nil {
-				a.logger.Error("Failed to shut down MCP server", zap.Error(err))
+				a.logger.Error("MCP服务器关闭失败", zap.Error(err))
 			}
 		}
 	}()
@@ -997,7 +995,7 @@ func (a *App) RunWithContext(ctx context.Context) error {
 		var tlsConfReady *tls.Config
 		tlsConfReady, err = ensureMainTLSConfigCerts(tlsMode, tlsConf, certFile, keyFile)
 		if err != nil {
-			return fmt.Errorf("Failed to load TLS certificate: %w", err)
+			return fmt.Errorf("加载 TLS 证书: %w", err)
 		}
 		srv.TLSConfig = tlsConfReady
 		var ln net.Listener
@@ -1081,14 +1079,14 @@ func (a *App) shutdown() {
 	// 关闭知识库数据库连接（如果使用独立数据库）
 	if a.knowledgeDB != nil {
 		if err := a.knowledgeDB.Close(); err != nil {
-			a.logger.Logger.Warn("Failed to close knowledge base database connection", zap.Error(err))
+			a.logger.Logger.Warn("关闭知识库数据库连接失败", zap.Error(err))
 		}
 	}
 
 	// 关闭主数据库连接
 	if a.db != nil {
 		if err := a.db.Close(); err != nil {
-			a.logger.Logger.Warn("Failed to close main database connection", zap.Error(err))
+			a.logger.Logger.Warn("关闭主数据库连接失败", zap.Error(err))
 		}
 	}
 	if a.instanceUnlock != nil {
@@ -1254,7 +1252,7 @@ func setupRoutes(
 		if auditSvc != nil {
 			auditSvc.Record(c, audit.Entry{
 				Level: "warn", Category: "rbac", Action: "access_denied", Result: "failure",
-				Message: "RBAC denied access", ResourceType: "route", ResourceID: c.FullPath(),
+				Message: "RBAC 拒绝访问", ResourceType: "route", ResourceID: c.FullPath(),
 				Detail: map[string]interface{}{"reason": reason, "permission": permission, "method": c.Request.Method},
 			})
 		}
@@ -1493,8 +1491,6 @@ func setupRoutes(
 		protected.DELETE("/external-mcp/:name", externalMCPHandler.DeleteExternalMCP)
 		protected.POST("/external-mcp/:name/start", externalMCPHandler.StartExternalMCP)
 		protected.POST("/external-mcp/:name/stop", externalMCPHandler.StopExternalMCP)
-		protected.GET("/external-mcp/:name/trust", externalMCPHandler.GetExternalMCPTrust)
-		protected.POST("/external-mcp/:name/trust/approve", externalMCPHandler.ApproveExternalMCPTrust)
 
 		// ASM 外部攻击面平台统一管理、任务中心、Agent 联动与资产/漏洞库深度导入
 		protected.GET("/asm/resources", asmHandler.List)
@@ -1710,11 +1706,6 @@ func setupRoutes(
 		protected.DELETE("/projects/:id/facts/:factId", projectHandler.DeleteFact)
 		protected.POST("/projects/:id/facts/deprecate", projectHandler.DeprecateFact)
 		protected.POST("/projects/:id/facts/restore", projectHandler.RestoreFact)
-		protected.GET("/projects/:id/credentials", projectHandler.ListCredentials)
-		protected.POST("/projects/:id/credentials", projectHandler.CreateCredential)
-		protected.PUT("/projects/:id/credentials/:credId", projectHandler.UpdateCredential)
-		protected.POST("/projects/:id/credentials/:credId/revoke", projectHandler.RevokeCredential)
-		protected.DELETE("/projects/:id/credentials/:credId", projectHandler.DeleteCredential)
 
 		// WebShell 管理（代理执行 + 连接配置存 SQLite）
 		protected.GET("/webshell/connections", webshellHandler.ListConnections)
@@ -1734,7 +1725,7 @@ func setupRoutes(
 			if app.c2Manager == nil {
 				c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
 					"error":   "c2_disabled",
-					"message": "C2 feature is disabled in system settings",
+					"message": "C2 功能已在系统设置中关闭",
 					"enabled": false,
 				})
 				return
@@ -1846,7 +1837,7 @@ func setupRoutes(
 func registerFrontendRoutes(router *gin.Engine) {
 	// 静态文件（前端为 React + Semi Design 单页应用，构建产物在 web/static/app）
 	// 带内容哈希的 Vite 产物使用长期不可变缓存，减少跨境与高延迟链路重复下载。
-	// 仅显式挂载现行静态目录与文件，避免覆盖升级后磁盘上残留的旧版经典前端资源continue被访问。
+	// 仅显式挂载现行静态目录与文件，避免覆盖升级后磁盘上残留的旧版经典前端资源继续被访问。
 	staticGroup := router.Group("/static", staticCacheControlMiddleware())
 	staticGroup.Static("/app", "./web/static/app")
 	staticGroup.Static("/i18n", "./web/static/i18n")
@@ -1871,7 +1862,7 @@ func registerFrontendRoutes(router *gin.Engine) {
 // registerWebshellTools 注册 WebShell 相关 MCP 工具，供 AI 助手在指定连接上执行命令与文件操作
 func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandler *handler.WebShellHandler, logger *zap.Logger) {
 	if db == nil || webshellHandler == nil {
-		logger.Warn("Skipping WebShell tool registration: db or webshellHandler is nil")
+		logger.Warn("跳过 WebShell 工具注册：db 或 webshellHandler 为空")
 		return
 	}
 
@@ -1885,11 +1876,11 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 			"properties": map[string]interface{}{
 				"connection_id": map[string]interface{}{
 					"type":        "string",
-					"description": "WebShell connection ID (e.g. ws_xxx)",
+					"description": "WebShell 连接 ID（如 ws_xxx）",
 				},
 				"command": map[string]interface{}{
 					"type":        "string",
-					"description": "System command to execute",
+					"description": "要执行的系统命令",
 				},
 			},
 			"required": []string{"connection_id", "command"},
@@ -1899,18 +1890,18 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 		cid, _ := args["connection_id"].(string)
 		cmd, _ := args["command"].(string)
 		if cid == "" || cmd == "" {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id and command are both required"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id 和 command 均为必填"}}, IsError: true}, nil
 		}
 		conn, err := db.GetWebshellConnection(cid)
 		if err != nil || conn == nil {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "WebShell connection not found or query failed"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "未找到该 WebShell 连接或查询失败"}}, IsError: true}, nil
 		}
 		output, ok, errMsg := webshellHandler.ExecWithConnection(conn, cmd)
 		if errMsg != "" {
 			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: errMsg}}, IsError: true}, nil
 		}
 		if !ok {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "HTTP non-200, output:\n" + output}}, IsError: false}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "HTTP 非 200，输出:\n" + output}}, IsError: false}, nil
 		}
 		return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: output}}, IsError: false}, nil
 	}
@@ -1924,8 +1915,8 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"connection_id": map[string]interface{}{"type": "string", "description": "WebShell connection ID"},
-				"path":          map[string]interface{}{"type": "string", "description": "Directory path, defaults to ."},
+				"connection_id": map[string]interface{}{"type": "string", "description": "WebShell 连接 ID"},
+				"path":          map[string]interface{}{"type": "string", "description": "目录路径，默认 ."},
 			},
 			"required": []string{"connection_id"},
 		},
@@ -1934,11 +1925,11 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 		cid, _ := args["connection_id"].(string)
 		path, _ := args["path"].(string)
 		if cid == "" {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id is required"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id 必填"}}, IsError: true}, nil
 		}
 		conn, err := db.GetWebshellConnection(cid)
 		if err != nil || conn == nil {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "WebShell connection not found"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "未找到该 WebShell 连接"}}, IsError: true}, nil
 		}
 		output, ok, errMsg := webshellHandler.FileOpWithConnection(conn, "list", path, "", "")
 		if errMsg != "" {
@@ -1956,8 +1947,8 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"connection_id": map[string]interface{}{"type": "string", "description": "WebShell connection ID"},
-				"path":          map[string]interface{}{"type": "string", "description": "File path"},
+				"connection_id": map[string]interface{}{"type": "string", "description": "WebShell 连接 ID"},
+				"path":          map[string]interface{}{"type": "string", "description": "文件路径"},
 			},
 			"required": []string{"connection_id", "path"},
 		},
@@ -1966,11 +1957,11 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 		cid, _ := args["connection_id"].(string)
 		path, _ := args["path"].(string)
 		if cid == "" || path == "" {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id and path are required"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id 和 path 必填"}}, IsError: true}, nil
 		}
 		conn, err := db.GetWebshellConnection(cid)
 		if err != nil || conn == nil {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "WebShell connection not found"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "未找到该 WebShell 连接"}}, IsError: true}, nil
 		}
 		output, ok, errMsg := webshellHandler.FileOpWithConnection(conn, "read", path, "", "")
 		if errMsg != "" {
@@ -1988,9 +1979,9 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"connection_id": map[string]interface{}{"type": "string", "description": "WebShell connection ID"},
-				"path":          map[string]interface{}{"type": "string", "description": "File path"},
-				"content":       map[string]interface{}{"type": "string", "description": "Content to write"},
+				"connection_id": map[string]interface{}{"type": "string", "description": "WebShell 连接 ID"},
+				"path":          map[string]interface{}{"type": "string", "description": "文件路径"},
+				"content":       map[string]interface{}{"type": "string", "description": "要写入的内容"},
 			},
 			"required": []string{"connection_id", "path", "content"},
 		},
@@ -2000,30 +1991,30 @@ func registerWebshellTools(mcpServer *mcp.Server, db *database.DB, webshellHandl
 		path, _ := args["path"].(string)
 		content, _ := args["content"].(string)
 		if cid == "" || path == "" {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id and path are required"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "connection_id 和 path 必填"}}, IsError: true}, nil
 		}
 		conn, err := db.GetWebshellConnection(cid)
 		if err != nil || conn == nil {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "WebShell connection not found"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "未找到该 WebShell 连接"}}, IsError: true}, nil
 		}
 		output, ok, errMsg := webshellHandler.FileOpWithConnection(conn, "write", path, content, "")
 		if errMsg != "" {
 			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: errMsg}}, IsError: true}, nil
 		}
 		if !ok {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "Write may have failed, output:\n" + output}}, IsError: false}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "写入可能失败，输出:\n" + output}}, IsError: false}, nil
 		}
-		return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "Write succeeded\n" + output}}, IsError: false}, nil
+		return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "写入成功\n" + output}}, IsError: false}, nil
 	}
 	mcpServer.RegisterTool(writeTool, writeHandler)
 
-	logger.Debug("WebShell tools registered")
+	logger.Debug("WebShell 工具注册成功")
 }
 
 // registerWebshellManagementTools 注册 WebShell 连接管理 MCP 工具
 func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, webshellHandler *handler.WebShellHandler, logger *zap.Logger) {
 	if db == nil {
-		logger.Warn("Skipping WebShell management tool registration: db is nil")
+		logger.Warn("跳过 WebShell 管理工具注册：db 为空")
 		return
 	}
 	projectIDFromToolArgs := func(ctx context.Context, args map[string]interface{}) string {
@@ -2048,7 +2039,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		}
 		if !db.UserCanAccessResource(principal.UserID, principal.ScopeFor(permission), "project", projectID) {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "No access to project: " + projectID}},
+				Content: []mcp.Content{{Type: "text", Text: "无权访问项目: " + projectID}},
 				IsError: true,
 			}
 		}
@@ -2065,7 +2056,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{
 					"type":        "string",
-					"description": "Project ID; when empty, defaults to the current project in a project conversation.",
+					"description": "项目 ID；不填时在项目会话中默认使用当前项目。",
 				},
 			},
 		},
@@ -2083,37 +2074,37 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			}
 			connections, err = db.ListWebshellConnectionsForAccess(principal.UserID, principal.ScopeFor("webshell:read"), projectID)
 		} else {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "Missing authenticated identity"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "缺少认证身份"}}, IsError: true}, nil
 		}
 		if err != nil {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Failed to list connections: " + err.Error()}},
+				Content: []mcp.Content{{Type: "text", Text: "获取连接列表失败: " + err.Error()}},
 				IsError: true,
 			}, nil
 		}
 		if len(connections) == 0 {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "No WebShell connections yet"}},
+				Content: []mcp.Content{{Type: "text", Text: "暂无 WebShell 连接"}},
 				IsError: false,
 			}, nil
 		}
 		var sb strings.Builder
-		sb.WriteString(fmt.Sprintf("Found %d WebShell connections:\n\n", len(connections)))
+		sb.WriteString(fmt.Sprintf("找到 %d 个 WebShell 连接：\n\n", len(connections)))
 		for _, conn := range connections {
 			sb.WriteString(fmt.Sprintf("ID: %s\n", conn.ID))
 			sb.WriteString(fmt.Sprintf("  URL: %s\n", conn.URL))
-			sb.WriteString(fmt.Sprintf("  Type: %s\n", conn.Type))
-			sb.WriteString(fmt.Sprintf("  Method: %s\n", conn.Method))
-			sb.WriteString(fmt.Sprintf("  Command parameter: %s\n", conn.CmdParam))
+			sb.WriteString(fmt.Sprintf("  类型: %s\n", conn.Type))
+			sb.WriteString(fmt.Sprintf("  请求方式: %s\n", conn.Method))
+			sb.WriteString(fmt.Sprintf("  命令参数: %s\n", conn.CmdParam))
 			if conn.ProjectID != "" {
-				sb.WriteString(fmt.Sprintf("  Project ID: %s\n", conn.ProjectID))
+				sb.WriteString(fmt.Sprintf("  项目ID: %s\n", conn.ProjectID))
 			} else {
-				sb.WriteString("  Project: unbound\n")
+				sb.WriteString("  项目: 未绑定\n")
 			}
 			if conn.Remark != "" {
-				sb.WriteString(fmt.Sprintf("  Remark: %s\n", conn.Remark))
+				sb.WriteString(fmt.Sprintf("  备注: %s\n", conn.Remark))
 			}
-			sb.WriteString(fmt.Sprintf("  Created at: %s\n", conn.CreatedAt.Format("2006-01-02 15:04:05")))
+			sb.WriteString(fmt.Sprintf("  创建时间: %s\n", conn.CreatedAt.Format("2006-01-02 15:04:05")))
 			sb.WriteString("\n")
 		}
 		return &mcp.ToolResult{
@@ -2133,29 +2124,29 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			"properties": map[string]interface{}{
 				"url": map[string]interface{}{
 					"type":        "string",
-					"description": "Shell URL, e.g. http://target.com/shell.php (required)",
+					"description": "Shell 地址，如 http://target.com/shell.php（必填）",
 				},
 				"password": map[string]interface{}{
 					"type":        "string",
-					"description": "Connection password/key, e.g. the connection password of Behinder/AntSword",
+					"description": "连接密码/密钥，如冰蝎/蚁剑的连接密码",
 				},
 				"type": map[string]interface{}{
 					"type":        "string",
-					"description": "Shell type: php, asp, aspx, jsp; defaults to php",
+					"description": "Shell 类型：php、asp、aspx、jsp，默认为 php",
 					"enum":        []string{"php", "asp", "aspx", "jsp"},
 				},
 				"method": map[string]interface{}{
 					"type":        "string",
-					"description": "HTTP method: GET or POST, defaults to POST",
+					"description": "请求方式：GET 或 POST，默认为 POST",
 					"enum":        []string{"GET", "POST"},
 				},
 				"cmd_param": map[string]interface{}{
 					"type":        "string",
-					"description": "Command parameter name; defaults to cmd if empty",
+					"description": "命令参数名，不填默认为 cmd",
 				},
 				"remark": map[string]interface{}{
 					"type":        "string",
-					"description": "Remark, an easily recognizable name",
+					"description": "备注，便于识别的备注名",
 				},
 			},
 			"required": []string{"url"},
@@ -2165,7 +2156,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		urlStr, _ := args["url"].(string)
 		if urlStr == "" {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Error: url parameter is required"}},
+				Content: []mcp.Content{{Type: "text", Text: "错误: url 参数必填"}},
 				IsError: true,
 			}, nil
 		}
@@ -2186,7 +2177,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		remark, _ := args["remark"].(string)
 		principal, ok := authctx.PrincipalFromContext(ctx)
 		if !ok {
-			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "Missing authenticated identity"}}, IsError: true}, nil
+			return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "缺少认证身份"}}, IsError: true}, nil
 		}
 		projectID := projectIDFromToolArgs(ctx, args)
 		if result := authorizeWebshellToolProject(principal, "webshell:write", projectID); result != nil {
@@ -2209,21 +2200,21 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 
 		if err := db.CreateWebshellConnection(conn); err != nil {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Failed to add WebShell connection: " + err.Error()}},
+				Content: []mcp.Content{{Type: "text", Text: "添加 WebShell 连接失败: " + err.Error()}},
 				IsError: true,
 			}, nil
 		}
 		_ = db.SetResourceOwner("webshell", conn.ID, principal.UserID)
 		_ = db.AssignResourceToUser(principal.UserID, "webshell", conn.ID)
-		projectLine := "Project: unbound"
+		projectLine := "项目: 未绑定"
 		if conn.ProjectID != "" {
-			projectLine = "Project ID: " + conn.ProjectID
+			projectLine = "项目ID: " + conn.ProjectID
 		}
 
 		return &mcp.ToolResult{
 			Content: []mcp.Content{{
 				Type: "text",
-				Text: fmt.Sprintf("WebShell connection added!\n\nConnection ID: %s\nURL: %s\nType: %s\nMethod: %s\nCommand parameter: %s\n%s", conn.ID, conn.URL, conn.Type, conn.Method, conn.CmdParam, projectLine),
+				Text: fmt.Sprintf("WebShell 连接添加成功！\n\n连接ID: %s\nURL: %s\n类型: %s\n请求方式: %s\n命令参数: %s\n%s", conn.ID, conn.URL, conn.Type, conn.Method, conn.CmdParam, projectLine),
 			}},
 			IsError: false,
 		}, nil
@@ -2240,37 +2231,37 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			"properties": map[string]interface{}{
 				"connection_id": map[string]interface{}{
 					"type":        "string",
-					"description": "WebShell connection ID to update (required)",
+					"description": "要更新的 WebShell 连接 ID（必填）",
 				},
 				"url": map[string]interface{}{
 					"type":        "string",
-					"description": "New shell URL",
+					"description": "新的 Shell 地址",
 				},
 				"password": map[string]interface{}{
 					"type":        "string",
-					"description": "New connection password/key",
+					"description": "新的连接密码/密钥",
 				},
 				"type": map[string]interface{}{
 					"type":        "string",
-					"description": "New shell type: php, asp, aspx, jsp",
+					"description": "新的 Shell 类型：php、asp、aspx、jsp",
 					"enum":        []string{"php", "asp", "aspx", "jsp"},
 				},
 				"method": map[string]interface{}{
 					"type":        "string",
-					"description": "New HTTP method: GET or POST",
+					"description": "新的请求方式：GET 或 POST",
 					"enum":        []string{"GET", "POST"},
 				},
 				"cmd_param": map[string]interface{}{
 					"type":        "string",
-					"description": "New command parameter name",
+					"description": "新的命令参数名",
 				},
 				"remark": map[string]interface{}{
 					"type":        "string",
-					"description": "New remark",
+					"description": "新的备注",
 				},
 				"project_id": map[string]interface{}{
 					"type":        "string",
-					"description": "New owning project ID; pass an empty string to unbind.",
+					"description": "新的所属项目 ID；传空字符串可取消绑定。",
 				},
 			},
 			"required": []string{"connection_id"},
@@ -2280,7 +2271,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		connID, _ := args["connection_id"].(string)
 		if connID == "" {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Error: connection_id parameter is required"}},
+				Content: []mcp.Content{{Type: "text", Text: "错误: connection_id 参数必填"}},
 				IsError: true,
 			}, nil
 		}
@@ -2289,7 +2280,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		existing, err := db.GetWebshellConnection(connID)
 		if err != nil || existing == nil {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Specified WebShell connection not found: " + connID}},
+				Content: []mcp.Content{{Type: "text", Text: "未找到指定的 WebShell 连接: " + connID}},
 				IsError: true,
 			}, nil
 		}
@@ -2318,7 +2309,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			if projectID != "" {
 				principal, ok := authctx.PrincipalFromContext(ctx)
 				if !ok {
-					return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "Missing authenticated identity"}}, IsError: true}, nil
+					return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: "缺少认证身份"}}, IsError: true}, nil
 				}
 				if result := authorizeWebshellToolProject(principal, "webshell:write", projectID); result != nil {
 					return result, nil
@@ -2329,7 +2320,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 
 		if err := db.UpdateWebshellConnection(existing); err != nil {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Failed to update WebShell connection: " + err.Error()}},
+				Content: []mcp.Content{{Type: "text", Text: "更新 WebShell 连接失败: " + err.Error()}},
 				IsError: true,
 			}, nil
 		}
@@ -2337,7 +2328,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		return &mcp.ToolResult{
 			Content: []mcp.Content{{
 				Type: "text",
-				Text: fmt.Sprintf("WebShell connection updated!\n\nConnection ID: %s\nURL: %s\nType: %s\nMethod: %s\nCommand parameter: %s\nProject ID: %s\nRemark: %s", existing.ID, existing.URL, existing.Type, existing.Method, existing.CmdParam, existing.ProjectID, existing.Remark),
+				Text: fmt.Sprintf("WebShell 连接更新成功！\n\n连接ID: %s\nURL: %s\n类型: %s\n请求方式: %s\n命令参数: %s\n项目ID: %s\n备注: %s", existing.ID, existing.URL, existing.Type, existing.Method, existing.CmdParam, existing.ProjectID, existing.Remark),
 			}},
 			IsError: false,
 		}, nil
@@ -2354,7 +2345,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			"properties": map[string]interface{}{
 				"connection_id": map[string]interface{}{
 					"type":        "string",
-					"description": "WebShell connection ID to delete (required)",
+					"description": "要删除的 WebShell 连接 ID（必填）",
 				},
 			},
 			"required": []string{"connection_id"},
@@ -2364,14 +2355,14 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		connID, _ := args["connection_id"].(string)
 		if connID == "" {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Error: connection_id parameter is required"}},
+				Content: []mcp.Content{{Type: "text", Text: "错误: connection_id 参数必填"}},
 				IsError: true,
 			}, nil
 		}
 
 		if err := db.DeleteWebshellConnection(connID); err != nil {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Failed to delete WebShell connection: " + err.Error()}},
+				Content: []mcp.Content{{Type: "text", Text: "删除 WebShell 连接失败: " + err.Error()}},
 				IsError: true,
 			}, nil
 		}
@@ -2379,7 +2370,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		return &mcp.ToolResult{
 			Content: []mcp.Content{{
 				Type: "text",
-				Text: fmt.Sprintf("WebShell connection %s deleted successfully", connID),
+				Text: fmt.Sprintf("WebShell 连接 %s 已成功删除", connID),
 			}},
 			IsError: false,
 		}, nil
@@ -2396,11 +2387,11 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			"properties": map[string]interface{}{
 				"connection_id": map[string]interface{}{
 					"type":        "string",
-					"description": "WebShell connection ID to test (required)",
+					"description": "要测试的 WebShell 连接 ID（必填）",
 				},
 				"command": map[string]interface{}{
 					"type":        "string",
-					"description": "Test command, defaults to whoami (Linux) or dir (Windows)",
+					"description": "测试命令，默认为 whoami（Linux）或 dir（Windows）",
 				},
 			},
 			"required": []string{"connection_id"},
@@ -2410,7 +2401,7 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		connID, _ := args["connection_id"].(string)
 		if connID == "" {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Error: connection_id parameter is required"}},
+				Content: []mcp.Content{{Type: "text", Text: "错误: connection_id 参数必填"}},
 				IsError: true,
 			}, nil
 		}
@@ -2419,12 +2410,12 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		conn, err := db.GetWebshellConnection(connID)
 		if err != nil || conn == nil {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: "Specified WebShell connection not found: " + connID}},
+				Content: []mcp.Content{{Type: "text", Text: "未找到指定的 WebShell 连接: " + connID}},
 				IsError: true,
 			}, nil
 		}
 
-		// 确定test命令
+		// 确定测试命令
 		testCmd, _ := args["command"].(string)
 		if testCmd == "" {
 			// 根据 shell 类型选择默认命令
@@ -2435,18 +2426,18 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 			}
 		}
 
-		// 执行test命令
+		// 执行测试命令
 		output, ok, errMsg := webshellHandler.ExecWithConnection(conn, testCmd)
 		if errMsg != "" {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("Connection test failed!\n\nConnection ID: %s\nURL: %s\nError: %s", connID, conn.URL, errMsg)}},
+				Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("连接测试失败！\n\n连接ID: %s\nURL: %s\n错误: %s", connID, conn.URL, errMsg)}},
 				IsError: true,
 			}, nil
 		}
 
 		if !ok {
 			return &mcp.ToolResult{
-				Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("Connection test failed! HTTP non-200\n\nConnection ID: %s\nURL: %s\nOutput: %s", connID, conn.URL, output)}},
+				Content: []mcp.Content{{Type: "text", Text: fmt.Sprintf("连接测试失败！HTTP 非 200\n\n连接ID: %s\nURL: %s\n输出: %s", connID, conn.URL, output)}},
 				IsError: true,
 			}, nil
 		}
@@ -2454,14 +2445,14 @@ func registerWebshellManagementTools(mcpServer *mcp.Server, db *database.DB, web
 		return &mcp.ToolResult{
 			Content: []mcp.Content{{
 				Type: "text",
-				Text: fmt.Sprintf("Connection test succeeded!\n\nConnection ID: %s\nURL: %s\nType: %s\n\nTest command: %s\nOutput:\n%s", connID, conn.URL, conn.Type, testCmd, output),
+				Text: fmt.Sprintf("连接测试成功！\n\n连接ID: %s\nURL: %s\n类型: %s\n\n测试命令: %s\n输出结果:\n%s", connID, conn.URL, conn.Type, testCmd, output),
 			}},
 			IsError: false,
 		}, nil
 	}
 	mcpServer.RegisterTool(testTool, testHandler)
 
-	logger.Debug("WebShell management tools registered")
+	logger.Debug("WebShell 管理工具注册成功")
 }
 
 // initializeKnowledge 初始化知识库组件（用于动态初始化）
@@ -2482,20 +2473,20 @@ func initializeKnowledge(
 		// 使用独立的知识库数据库
 		// 确保目录存在
 		if err := os.MkdirAll(filepath.Dir(knowledgeDBPath), 0755); err != nil {
-			return nil, fmt.Errorf("Failed to create knowledge base database directory: %w", err)
+			return nil, fmt.Errorf("创建知识库数据库目录失败: %w", err)
 		}
 
 		var err error
 		knowledgeDBConn, err = database.NewKnowledgeDB(knowledgeDBPath, logger)
 		if err != nil {
-			return nil, fmt.Errorf("Failed to initialize knowledge base database: %w", err)
+			return nil, fmt.Errorf("初始化知识库数据库失败: %w", err)
 		}
 		knowledgeDB = knowledgeDBConn.DB
-		logger.Info("Using a dedicated knowledge base database", zap.String("path", knowledgeDBPath))
+		logger.Info("使用独立的知识库数据库", zap.String("path", knowledgeDBPath))
 	} else {
 		// 向后兼容：使用会话数据库
 		knowledgeDB = db.DB
-		logger.Info("Using the session database for knowledge base data (configure knowledge_db_path to separate the data)")
+		logger.Info("使用会话数据库存储知识库数据（建议配置knowledge_db_path以分离数据）")
 	}
 
 	// 创建知识库管理器
@@ -2512,7 +2503,7 @@ func initializeKnowledge(
 
 	embedder, err := knowledge.NewEmbedder(context.Background(), &cfg.Knowledge, &cfg.OpenAI, logger)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to initialize knowledge base embedder: %w", err)
+		return nil, fmt.Errorf("初始化知识库嵌入器失败: %w", err)
 	}
 
 	// 创建检索器（Agent MultiQuery + 重排流水线）
@@ -2520,13 +2511,13 @@ func initializeKnowledge(
 	knowledgeRetriever := knowledge.NewRetriever(knowledgeDB, embedder, retrievalConfig, logger)
 	knowledgeRetriever.SetAgentRuntime(cfg.AgentRuntime)
 	if err := knowledge.WireRetrieverPipeline(context.Background(), knowledgeRetriever, &cfg.OpenAI); err != nil {
-		return nil, fmt.Errorf("Failed to initialize knowledge base retrieval pipeline: %w", err)
+		return nil, fmt.Errorf("初始化知识库检索流水线失败: %w", err)
 	}
 
 	// 创建索引器（Agent Compose 链）
 	knowledgeIndexer, err := knowledge.NewIndexer(context.Background(), knowledgeDB, embedder, logger, &cfg.Knowledge)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to initialize knowledge base indexer: %w", err)
+		return nil, fmt.Errorf("初始化知识库索引器失败: %w", err)
 	}
 
 	// 注册知识检索工具到MCP服务器
@@ -2537,7 +2528,7 @@ func initializeKnowledge(
 	if app != nil && app.auditSvc != nil {
 		knowledgeHandler.SetAudit(app.auditSvc)
 	}
-	logger.Info("Knowledge base module initialized", zap.Bool("handler_created", knowledgeHandler != nil))
+	logger.Info("知识库模块初始化完成", zap.Bool("handler_created", knowledgeHandler != nil))
 
 	// 设置知识库管理器到AgentHandler以便记录检索日志
 	agentHandler.SetKnowledgeManager(knowledgeManager)
@@ -2552,28 +2543,28 @@ func initializeKnowledge(
 		if knowledgeDBPath != "" {
 			app.knowledgeDB = knowledgeDBConn
 		}
-		logger.Info("Knowledge base components in App updated")
+		logger.Info("App 中的知识库组件已更新")
 	}
 
 	// 扫描知识库并建立索引（异步）
 	go func() {
 		itemsToIndex, err := knowledgeManager.ScanKnowledgeBase()
 		if err != nil {
-			logger.Warn("Failed to scan knowledge base", zap.Error(err))
+			logger.Warn("扫描知识库失败", zap.Error(err))
 			return
 		}
 
-		// check是否已有索引
+		// 检查是否已有索引
 		hasIndex, err := knowledgeIndexer.HasIndex()
 		if err != nil {
-			logger.Warn("Failed to check index status", zap.Error(err))
+			logger.Warn("检查索引状态失败", zap.Error(err))
 			return
 		}
 
 		if hasIndex {
 			// 如果已有索引，只索引新添加或更新的项
 			if len(itemsToIndex) > 0 {
-				logger.Info("Existing knowledge base index detected; starting incremental indexing", zap.Int("count", len(itemsToIndex)))
+				logger.Info("检测到已有知识库索引，开始增量索引", zap.Int("count", len(itemsToIndex)))
 				ctx := context.Background()
 				consecutiveFailures := 0
 				var firstFailureItemID string
@@ -2588,12 +2579,12 @@ func initializeKnowledge(
 						if consecutiveFailures == 1 {
 							firstFailureItemID = itemID
 							firstFailureError = err
-							logger.Warn("Failed to index knowledge item", zap.String("itemId", itemID), zap.Error(err))
+							logger.Warn("索引知识项失败", zap.String("itemId", itemID), zap.Error(err))
 						}
 
 						// 如果连续失败2次，立即停止增量索引
 						if consecutiveFailures >= 2 {
-							logger.Error("Too many consecutive indexing failures, stopping incremental indexing immediately",
+							logger.Error("连续索引失败次数过多，立即停止增量索引",
 								zap.Int("consecutiveFailures", consecutiveFailures),
 								zap.Int("totalItems", len(itemsToIndex)),
 								zap.String("firstFailureItemId", firstFailureItemID),
@@ -2611,18 +2602,18 @@ func initializeKnowledge(
 						firstFailureError = nil
 					}
 				}
-				logger.Info("Incremental indexing finished", zap.Int("totalItems", len(itemsToIndex)), zap.Int("failedCount", failedCount))
+				logger.Info("增量索引完成", zap.Int("totalItems", len(itemsToIndex)), zap.Int("failedCount", failedCount))
 			} else {
-				logger.Info("Existing knowledge base index detected; no new or updated items to index")
+				logger.Info("检测到已有知识库索引，没有需要索引的新项或更新项")
 			}
 			return
 		}
 
 		// 冷启动：仅为尚无向量的知识项构建索引（与 IndexMissing 语义一致）
-		logger.Info("No knowledge base index found; starting automatic index build")
+		logger.Info("未检测到知识库索引，开始自动构建索引")
 		ctx := context.Background()
 		if err := knowledgeIndexer.IndexMissing(ctx); err != nil {
-			logger.Warn("Failed to auto-build knowledge base index", zap.Error(err))
+			logger.Warn("自动构建知识库索引失败", zap.Error(err))
 		}
 	}()
 

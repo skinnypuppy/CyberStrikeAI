@@ -39,7 +39,6 @@ const (
 	ToolSearchProjectFacts   = "search_project_facts"
 	ToolDeprecateProjectFact = "deprecate_project_fact"
 	ToolRestoreProjectFact   = "restore_project_fact"
-	ToolProjectCredentials   = "project_credentials"
 
 	// 全局联网搜索
 	ToolWebSearch        = "web_search"
@@ -106,7 +105,7 @@ const (
 	ToolC2File       = "c2_file"        // 文件管理（list/get_result）
 )
 
-// IsBuiltinTool check工具名称是否是内置工具
+// IsBuiltinTool 检查工具名称是否是内置工具
 func IsBuiltinTool(toolName string) bool {
 	switch toolName {
 	case ToolRecordVulnerability,
@@ -138,7 +137,6 @@ func IsBuiltinTool(toolName string) bool {
 		ToolSearchProjectFacts,
 		ToolDeprecateProjectFact,
 		ToolRestoreProjectFact,
-		ToolProjectCredentials,
 		ToolListKnowledgeRiskTypes,
 		ToolSearchKnowledgeBase,
 		ToolLookupSecurityTaxonomy,
@@ -224,7 +222,6 @@ func GetAllBuiltinTools() []string {
 		ToolSearchProjectFacts,
 		ToolDeprecateProjectFact,
 		ToolRestoreProjectFact,
-		ToolProjectCredentials,
 		ToolListKnowledgeRiskTypes,
 		ToolSearchKnowledgeBase,
 		ToolLookupSecurityTaxonomy,
