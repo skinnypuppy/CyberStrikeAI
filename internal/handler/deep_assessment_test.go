@@ -96,8 +96,8 @@ func TestDeepAssessmentDetailUsesConfiguredChannelName(t *testing.T) {
 	h.config.AI = config.AIConfig{
 		DefaultChannel: "primary",
 		Channels: map[string]config.AIChannelConfig{
-			"primary":  {Name: "Default channel", Model: "fixture-default"},
-			"qwen-max": {Name: " Custom Channel ", Model: "fixture-model"},
+			"primary":  {Name: "默认渠道", Model: "fixture-default"},
+			"qwen-max": {Name: " 自定义渠道 ", Model: "fixture-model"},
 		},
 	}
 	r := assessmentRouter(h, task.OwnerID)
@@ -105,8 +105,8 @@ func TestDeepAssessmentDetailUsesConfiguredChannelName(t *testing.T) {
 		model string
 		name  string
 	}{
-		{model: "qwen-max", name: "Custom Channel"},
-		{model: "", name: "Default channel"},
+		{model: "qwen-max", name: "自定义渠道"},
+		{model: "", name: "默认渠道"},
 		{model: "retired-channel", name: ""},
 	} {
 		if err := h.deepAssessments.Store.Change(task.ID, "", "", "", func(saved *deepassessment.Task) error {
