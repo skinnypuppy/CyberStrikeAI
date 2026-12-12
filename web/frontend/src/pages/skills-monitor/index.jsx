@@ -52,7 +52,7 @@ export default function SkillsMonitorPage() {
         {
             title: t('common.actions', null, '操作'), width: 110, render: (_, record) => (
                 canDelete && Number(record.total_calls) > 0
-                    ? <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => clearOne(record.skill_name)}>清空</Button>
+                    ? <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => clearOne(record.skill_name)}>{t('ui.clear')}</Button>
                     : null
             )
         }

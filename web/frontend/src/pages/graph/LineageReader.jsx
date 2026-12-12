@@ -76,7 +76,7 @@ export default function LineageReader({graph, secondaryKind, secondaryLabel, kin
         {view ? <>
             <div className="lineage-heading"><strong tabIndex={-1}>{focusId ? '节点聚焦 · '+graph.byId.get(focusId).title
                 : active === 'all' ? '全部关联' : active === 'result' ? '漏洞来源' : secondaryLabel+'来源'}</strong>
-                {focusId && <Button size="small" onClick={back}>返回上一视图</Button>}
+                {focusId && <Button size="small" onClick={back}>{t('ui.backToPreviousView')}</Button>}
                 {view.moreSources && <Button size="small" onClick={() => setExpanded(v => !v)}>{expanded ? '只看直接上游' : '展开全部上游'}</Button>}
             </div>
             <DagCanvas key={viewKey} viewKey={viewKey} memory={memory} nodes={view.nodes} links={view.links} anchor={anchor} groupDetails={active === 'all' && !focusId}
@@ -86,9 +86,9 @@ export default function LineageReader({graph, secondaryKind, secondaryLabel, kin
                 : view.nodes.length+' 个节点 · '+view.links.length+' 条关系'}
                 {view.links.some(e => e.indirect) && '（含间接关联）'}</span>
                 {selected ? <div className="lineage-filters">
-                    {selected.result && (focusId || anchor !== selected.id) && <Button size="small" onClick={showResult}>查看漏洞来源</Button>}
-                    {selected.id !== focusId && <Button size="small" onClick={() => focus(selected.id)}>聚焦此节点</Button>}
-                </div> : <span>拖动画布或节点 · 单击查看详情 · 双击聚焦</span>}</div>
+                    {selected.result && (focusId || anchor !== selected.id) && <Button size="small" onClick={showResult}>{t('ui.viewVulnSource')}</Button>}
+                    {selected.id !== focusId && <Button size="small" onClick={() => focus(selected.id)}>{t('ui.focusNode')}</Button>}
+                </div> : <span>{t('ui.dragToInteract')}</span>}</div>
         </> : <p>暂无{active === 'result' ? '可见漏洞' : secondaryLabel}记录</p>}
     </section>;
 }

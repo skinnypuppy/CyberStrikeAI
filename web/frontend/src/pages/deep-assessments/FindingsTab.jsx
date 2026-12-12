@@ -278,7 +278,7 @@ export default function FindingsTab({ id, task, reloadToken }) {
                             ]}
                         />
                         {[
-                            [t('vulnerabilityPage.detailDescription', null, '描述'), vuln.description],
+                            [t('vulnerabilityPage.detailDescription'), vuln.description],
                             [t('vulnerabilityPage.detailPreconditions', null, '前置条件'), vuln.preconditions],
                             [t('vulnerabilityPage.detailReproductionSteps', null, '复现步骤'), vuln.reproduction_steps],
                             [t('vulnerabilityPage.detailEvidence', null, '复现证据'), vuln.evidence],

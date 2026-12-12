@@ -1145,7 +1145,8 @@
         "viewASMScanRecords": "عرض سجلات مسح ASM",
         "viewLibrary": "عرض مكتبة الأصول",
         "viewProject": "عرض المشروع",
-        "viewRelatedVulnerabilities": "عرض الثغرات المرتبطة"
+        "viewRelatedVulnerabilities": "عرض الثغرات المرتبطة",
+        "exportAllXlsx": "تصدير كل Excel"
     },
     "attackChainModal": {
         "action": "الإجراء",
@@ -2509,7 +2510,8 @@
         "yes": "نعم",
         "you": "أنت",
         "zoomIn": "تكبير الرسم",
-        "zoomOut": "تصغير الرسم"
+        "zoomOut": "تصغير الرسم",
+        "proxy": "الوسيط"
     },
     "editBatchTaskModal": {
         "taskMessage": "رسالة المهمّة",
@@ -6478,7 +6480,8 @@
         "viewTask": "حسب المهمة",
         "viewTaskGroup": "المهمة {{id}}",
         "vulnId": "معرّف الثغرة",
-        "workspaceSubtitle": "الأصول والتقارير والمعالجة"
+        "workspaceSubtitle": "الأصول والتقارير والمعالجة",
+        "detailDescription": "الوصف"
     },
     "vulnerabilityRetest": {
         "branchCreated": "تم إنشاء فرع إعادة الاختبار. تابع التحقّق في ذلك الفرع.",
@@ -6905,5 +6908,39 @@
         "versionColumn": "الإصدار",
         "versionPrefix": "الإصدار {{n}}",
         "workflowColumn": "سير العمل"
+    },
+    "ui": {
+        "cancel": "إلغاء",
+        "edit": "تعديل",
+        "refresh": "تحديث",
+        "previousPage": "الصف السابق",
+        "nextPage": "الصف الت下一",
+        "expand": "توسّع ›",
+        "focusNode": "تركيز على العقدة",
+        "viewVulnSource": "عرض مصدر الثغرة",
+        "dragToInteract": "اسحب لوحة الرسم أو العقدة · انقر لعرض التفاصيل · انقل للتركيز",
+        "clickViewAssets": "انقر لعرض الأصول المرتبطة · انقر مزدوجًا للتركيز",
+        "noLinkedAssets": "لا توجد أي أصول مرترطة في هذه الصفحة.",
+        "backToFullView": "العودة إلى العرض الكامل",
+        "fitToFullView": "تطبيق على العرض الكامل",
+        "readableSize": "الحجم القابل للقراءة",
+        "backToPreviousView": "العودة إلى العرض السابق",
+        "unreachable": "غير متاح",
+        "pending": "قيد الانتظار",
+        "hypothesesLedger": "دفتر المفاهيم (Hypotheses)",
+        "capabilitiesLedger": "دفتر القدرات (Capabilities)",
+        "discoveryGateArtifacts": "مقتطفات اكتشاف مسارات ببنية 5-D (بوابة الاكتشاف)",
+        "plannerNote": "يُنتج الخاططي والخطوات التنفيذية مقتطفات من المفاهيم والقدرات أو قوائم المسارات، تُعرض هنا.",
+        "freeCanvas": "لوحة حرية",
+        "closeDetails": "إغلاق التفاصيل",
+        "auto": "تلقائيًا",
+        "manual": "يدويًا",
+        "clear": "مسح",
+        "verifiedHeld": "تم التحقق باعتبارها قيد الاحتفاظ",
+        "pendingVerification": "في انتظار التحقق"
+    },
+    "attackChain": {
+        "regenerate": "إعادة توليد سلسلة الهجمات",
+        "regenerated": "تمت إعادة توليد سلسلة الهجمات"
     }
 }

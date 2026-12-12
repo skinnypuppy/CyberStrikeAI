@@ -77,7 +77,7 @@ const Scene = memo(function Scene({nodes, links, layout, moved, selectedId, anch
                 style={{left:box.x,top:box.y,width:box.width,height:box.height,'--graph-node-color':color}}
                 onClick={e => { if (e.detail < 2) { if (n.members) onExpand(n); else onSelect(n.id); } }} onDoubleClick={() => { if (!n.members) onFocus(n.id); }}>
                 <span className="dag-node-head"><GraphNodeIcon type={ASSET_ICON[type] || type} /><span>{groupTitle || kindLabel(n.kind)}</span>
-                    {n.members && <small className="dag-verdict">展开 ›</small>}
+                    {n.members && <small className="dag-verdict">{t('ui.expand')}</small>}
                     {n.status && <small className="dag-verdict">{n.group === '待确认' && n.status !== '待确认' ? '待确认 · ' : ''}{n.status}</small>}
                 </span>
                 <span className="dag-node-title" dir="auto">{n.members ? '例如：'+n.title : n.title}</span>
@@ -270,8 +270,8 @@ export default function DagCanvas({nodes: sourceNodes, links: sourceLinks, ancho
             <button type="button" aria-label="缩小图谱" onClick={() => zoom(1/1.25)}>−</button>
             <span aria-label="图谱缩放比例">{Math.round(camera.zoom*100)}%</span>
             <button type="button" aria-label="放大图谱" onClick={() => zoom(1.25)}>＋</button>
-            <button type="button" onClick={() => {manual.current=true; frame(false,true);}}>适应全图</button>
-            <button type="button" onClick={() => {manual.current=false; frame(true,true);}}>可读大小</button>
+            <button type="button" onClick={() => {manual.current=true; frame(false,true);}}>{t('ui.fitToFullView')}</button>
+            <button type="button" onClick={() => {manual.current=false; frame(true,true);}}>{t('ui.readableSize')}</button>
         </div>
         {groups.length > 0 && <button type="button" className="dag-group-toggle" data-camera-control
             onClick={() => {

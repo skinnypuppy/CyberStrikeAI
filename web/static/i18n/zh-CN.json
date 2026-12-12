@@ -1154,7 +1154,8 @@
         "viewASMScanRecords": "查看 ASM 扫描记录",
         "viewLibrary": "查看资产库",
         "viewProject": "查看项目",
-        "viewRelatedVulnerabilities": "查看关联漏洞"
+        "viewRelatedVulnerabilities": "查看关联漏洞",
+        "exportAllXlsx": "导出全部 Excel"
     },
     "attackChainModal": {
         "action": "行动",
@@ -3304,7 +3305,8 @@
         "yes": "是",
         "you": "你",
         "zoomIn": "放大图谱",
-        "zoomOut": "缩小图谱"
+        "zoomOut": "缩小图谱",
+        "proxy": "代理"
     },
     "editBatchTaskModal": {
         "taskMessage": "任务消息",
@@ -7459,7 +7461,8 @@
         "viewTask": "按任务",
         "viewTaskGroup": "任务 {{id}}",
         "vulnId": "漏洞ID",
-        "workspaceSubtitle": "资产、上报与处置进展"
+        "workspaceSubtitle": "资产、上报与处置进展",
+        "detailDescription": "描述"
     },
     "vulnerabilityRetest": {
         "branchCreated": "复测分支已创建，请在该分支继续验证。",
@@ -8062,5 +8065,39 @@
         "versionColumn": "版本",
         "versionPrefix": "版本 {{n}}",
         "workflowColumn": "工作流"
+    },
+    "ui": {
+        "cancel": "取消",
+        "edit": "编辑",
+        "refresh": "刷新",
+        "previousPage": "上一页",
+        "nextPage": "下一页",
+        "expand": "展开 ›",
+        "focusNode": "聚焦此节点",
+        "viewVulnSource": "查看漏洞来源",
+        "dragToInteract": "拖动画布或节点 · 单击查看详情 · 双击聚焦",
+        "clickViewAssets": "单击查看关联资产 · 双击聚焦",
+        "noLinkedAssets": "本页暂无已关联的资产节点。",
+        "backToFullView": "返回本页全图",
+        "fitToFullView": "适应全图",
+        "readableSize": "可读大小",
+        "backToPreviousView": "返回上一视图",
+        "unreachable": "不可达",
+        "pending": "待获取",
+        "hypothesesLedger": "假设账本（Hypotheses）",
+        "capabilitiesLedger": "利用能力账本（Capabilities）",
+        "discoveryGateArtifacts": "五维路由发现工件（Discovery Gate）",
+        "plannerNote": "规划器与执行步骤产生假设、能力或路由枚举工件后在此展示。",
+        "freeCanvas": "自由画布",
+        "closeDetails": "关闭详情",
+        "auto": "自动",
+        "manual": "人工",
+        "clear": "清空",
+        "verifiedHeld": "已验证持有",
+        "pendingVerification": "持有待证"
+    },
+    "attackChain": {
+        "regenerate": "重新生成攻击链",
+        "regenerated": "攻击链已重新生成"
     }
 }

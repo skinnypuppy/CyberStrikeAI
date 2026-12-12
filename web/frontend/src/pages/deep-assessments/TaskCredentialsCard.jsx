@@ -62,7 +62,7 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
             maskClosable={!saving}
             footer={(
                 <div className="assessment-form-actions">
-                    <Button onClick={onClose} disabled={saving}>取消</Button>
+                    <Button onClick={onClose} disabled={saving}>{t('ui.cancel')}</Button>
                     <Button theme="solid" type="primary" onClick={() => formRef.current?.submitForm()} loading={saving}>
                         加密保存
                     </Button>
@@ -171,7 +171,7 @@ export default function TaskCredentialsCard({ id, canWrite, reloadToken }) {
             width: 140,
             render: (_, record) => (
                 <Space>
-                    <Button size="small" theme="borderless" onClick={() => setEditing(record)}>编辑</Button>
+                    <Button size="small" theme="borderless" onClick={() => setEditing(record)}>{t('ui.edit')}</Button>
                     <Button size="small" type="danger" theme="borderless" icon={<IconDelete />} onClick={() => removeCred(record)} />
                 </Space>
             )

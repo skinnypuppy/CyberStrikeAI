@@ -34,17 +34,17 @@ export default function AssetDag({graph, onAsset}) {
     }, [data,focus]);
     const selected = data.raw.get(selectedId);
     const relatedAssets = (selected?.asset_ids || []).map(id => data.assets.get(id)).filter(Boolean);
-    if (!view.nodes.length) return <p className="assessment-hint">本页暂无已关联的资产节点。</p>;
+    if (!view.nodes.length) return <p className="assessment-hint">{t('ui.noLinkedAssets')}</p>;
     return <div className="lineage-reader">
         {focus && <div className="lineage-heading"><strong>节点聚焦 · {data.model.byId.get(focus).title}</strong>
-            <Button size="small" onClick={() => {setFocus(''); setSelected('');}}>返回本页全图</Button></div>}
+            <Button size="small" onClick={() => {setFocus(''); setSelected('');}}>{t('ui.backToFullView')}</Button></div>}
         <DagCanvas key={focus} viewKey={focus} memory={memory} groupDetails={!focus} nodes={view.nodes} links={view.links}
             selectedId={selectedId} anchor={focus} onSelect={setSelected} onFocus={setFocus} kindLabel={kindLabel} label="资产关系画布" />
         <div className="lineage-foot"><span>本页 {view.nodes.length} 个节点 · {view.links.length} 条关系</span>
             {selected ? <div className="lineage-filters">
-                {selectedId !== focus && <Button size="small" onClick={() => setFocus(selectedId)}>聚焦此节点</Button>}
+                {selectedId !== focus && <Button size="small" onClick={() => setFocus(selectedId)}>{t('ui.focusNode')}</Button>}
                 {relatedAssets.map(a => <Button key={a.id} size="small" onClick={() => onAsset(a)}>资产详情 · {serviceTitle(a)}</Button>)}
-            </div> : <span>单击查看关联资产 · 双击聚焦</span>}
+            </div> : <span>{t('ui.clickViewAssets')}</span>}
         </div>
     </div>;
 }

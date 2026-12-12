@@ -1159,7 +1159,8 @@
         "viewASMScanRecords": "Просмотреть записи ASM-сканирования",
         "viewLibrary": "Открыть библиотеку активов",
         "viewProject": "Посмотреть проект",
-        "viewRelatedVulnerabilities": "Посмотреть связанные уязвимости"
+        "viewRelatedVulnerabilities": "Посмотреть связанные уязвимости",
+        "exportAllXlsx": "Экспортировать все Excel"
     },
     "attackChainModal": {
         "action": "Действие",
@@ -3279,7 +3280,8 @@
         "yes": "Да",
         "you": "Вы",
         "zoomIn": "Увеличить граф",
-        "zoomOut": "Уменьшить граф"
+        "zoomOut": "Уменьшить граф",
+        "proxy": "Прокси"
     },
     "editBatchTaskModal": {
         "taskMessage": "Текст задачи",
@@ -7309,7 +7311,8 @@
         "viewTask": "По задачам",
         "viewTaskGroup": "Задача {{id}}",
         "vulnId": "ID уязвимости",
-        "workspaceSubtitle": "Активы, отчёты и устранение"
+        "workspaceSubtitle": "Активы, отчёты и устранение",
+        "detailDescription": "Описание"
     },
     "vulnerabilityRetest": {
         "branchCreated": "Ветка проверки создана. Продолжите проверку в этой ветке.",
@@ -7877,5 +7880,39 @@
         "versionColumn": "Версия",
         "versionPrefix": "Версия {{n}}",
         "workflowColumn": "Рабочий процесс"
+    },
+    "ui": {
+        "cancel": "Отмена",
+        "edit": "Редактировать",
+        "refresh": "Обновить",
+        "previousPage": "Предыдущая страница",
+        "nextPage": "Следующая страница",
+        "expand": "Развернуть ›",
+        "focusNode": "Фокусировать узел",
+        "viewVulnSource": "Просмотреть источник уязвимости",
+        "dragToInteract": "Перетаскивание холста или узлов · клик для просмотра деталей · двойной клик для фокуса",
+        "clickViewAssets": "Клик для просмотра связанных активов · двойной клик для фокуса",
+        "noLinkedAssets": "На этой странице нет связанных активов.",
+        "backToFullView": "Вернуться к полному виду",
+        "fitToFullView": "Подогнать к полному виду",
+        "readableSize": "Читаемый размер",
+        "backToPreviousView": "Вернуться к предыдущему представлению",
+        "unreachable": "Недоступно",
+        "pending": "Ожидается",
+        "hypothesesLedger": "Логотип гипотез (Hypotheses)",
+        "capabilitiesLedger": "Логотип возможностей (Capabilities)",
+        "discoveryGateArtifacts": "Артефакты обнаружения маршрутизации 5-D (Discovery Gate)",
+        "plannerNote": "Планировщик и шаги выполнения порождают артефакты гипотез, возможностей или перечислений маршрутов, показанные здесь.",
+        "freeCanvas": "Свободная канва",
+        "closeDetails": "Закрыть детали",
+        "auto": "Автоматически",
+        "manual": "Вручную",
+        "clear": "Очистить",
+        "verifiedHeld": "Подтверждено как удерживающий",
+        "pendingVerification": "Ожидает верификацию"
+    },
+    "attackChain": {
+        "regenerate": "Перегенерировать цепочку атак",
+        "regenerated": "Цепочка атак перегенерирована"
     }
 }

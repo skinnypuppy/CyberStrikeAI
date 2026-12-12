@@ -304,8 +304,8 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
             render: (value, record) => (
                 <Space spacing={4}>
                     <Tag color={ACCEPTANCE_COLOR[value] || 'grey'} shape="circle">{acceptanceText(t, value)}</Tag>
-                    {record.source === 'agent' ? <Tag size="small" color="cyan">自动</Tag> : null}
-                    {record.source === 'manual' ? <Tag size="small" color="blue">人工</Tag> : null}
+                    {record.source === 'agent' ? <Tag size="small" color="cyan">{t('ui.auto')}</Tag> : null}
+                    {record.source === 'manual' ? <Tag size="small" color="blue">{t('ui.manual')}</Tag> : null}
                 </Space>
             )
         },

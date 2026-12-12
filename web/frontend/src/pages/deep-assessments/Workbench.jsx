@@ -272,7 +272,7 @@ export default function Workbench({ id, tab, criterion, evidencePath, evidenceSt
                     {task && needsReview(task) ? <StatusTag status="needs_review" label={statusText(t, 'needs_review')} /> : null}
                     {task ? <Text type="tertiary">{t('deepAssessments.model', null, '模型')} {resource.data?.model_channel_name || task.model || t('deepAssessments.systemDefault', null, '系统默认')}</Text> : null}
                     {task ? <Text type="tertiary">{t('deepAssessments.concurrency', null, '并发')} {task.concurrency || 2}</Text> : null}
-                    {task?.proxy_mode ? <Text type="tertiary">{t('deepAssessments.proxy', null, '代理')} {task.proxy_mode}</Text> : null}
+                    {task?.proxy_mode ? <Text type="tertiary">{t('deepAssessments.proxy')} {task.proxy_mode}</Text> : null}
                     {task?.role ? <Text type="tertiary">{t('deepAssessments.role', null, '角色')} {task.role}</Text> : null}
                     {task ? <Text type="tertiary">{t('deepAssessments.rounds', null, '规划轮次')} {formatNumber(task.rounds || 0)}</Text> : null}
                     {task ? <Text type="tertiary">{t('deepAssessments.tokens', null, '累计 Token')} {formatNumber(task.tokens_used || 0)}</Text> : null}

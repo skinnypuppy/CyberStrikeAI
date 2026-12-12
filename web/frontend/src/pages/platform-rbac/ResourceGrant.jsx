@@ -75,9 +75,9 @@ export default function ResourceGrant({ users, onCancel, onSaved }) {
                 </Form.Slot>
                 <Form.Slot label="选择资源">
                     <Space wrap>
-                        <Button size="small" disabled={offset === 0 || result.loading} onClick={() => setOffset(value => Math.max(0, value - 20))}>上一页</Button>
+                        <Button size="small" disabled={offset === 0 || result.loading} onClick={() => setOffset(value => Math.max(0, value - 20))}>{t('ui.previousPage')}</Button>
                         <Typography.Text type="tertiary">{offset + resources.length} / {data?.total ?? '—'}</Typography.Text>
-                        <Button size="small" disabled={!data?.has_more || result.loading} onClick={() => setOffset(value => value + 20)}>下一页</Button>
+                        <Button size="small" disabled={!data?.has_more || result.loading} onClick={() => setOffset(value => value + 20)}>{t('ui.nextPage')}</Button>
                     </Space>
                     <Select multiple style={{ width: '100%', marginTop: 8 }} loading={result.loading}
                         value={picked.map(([id]) => id)}

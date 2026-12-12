@@ -1159,7 +1159,8 @@
         "viewASMScanRecords": "View ASM scan records",
         "viewLibrary": "View asset library",
         "viewProject": "View project",
-        "viewRelatedVulnerabilities": "View related vulnerabilities"
+        "viewRelatedVulnerabilities": "View related vulnerabilities",
+        "exportAllXlsx": "Export all Excel"
     },
     "attackChainModal": {
         "action": "Action",
@@ -3365,7 +3366,8 @@
         "yes": "Yes",
         "you": "You",
         "zoomIn": "Zoom in the graph",
-        "zoomOut": "Zoom out the graph"
+        "zoomOut": "Zoom out the graph",
+        "proxy": "Proxy"
     },
     "editBatchTaskModal": {
         "taskMessage": "Task message",
@@ -7520,7 +7522,8 @@
         "viewTask": "By task",
         "viewTaskGroup": "Task {{id}}",
         "vulnId": "Vuln ID",
-        "workspaceSubtitle": "Assets, reports and remediation"
+        "workspaceSubtitle": "Assets, reports and remediation",
+        "detailDescription": "Description"
     },
     "vulnerabilityRetest": {
         "branchCreated": "The retest branch was created. Continue verification in that branch.",
@@ -8123,5 +8126,39 @@
         "versionColumn": "Version",
         "versionPrefix": "Version {{n}}",
         "workflowColumn": "Workflow"
+    },
+    "ui": {
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "refresh": "Refresh",
+        "previousPage": "Previous page",
+        "nextPage": "Next page",
+        "expand": "Expand ›",
+        "focusNode": "Focus node",
+        "viewVulnSource": "View vulnerability source",
+        "dragToInteract": "Drag the canvas or nodes · click to view details · double-click to focus",
+        "clickViewAssets": "Click to view linked assets · double-click to focus",
+        "noLinkedAssets": "No linked assets on this page.",
+        "backToFullView": "Return to full view",
+        "fitToFullView": "Fit to full view",
+        "readableSize": "Readable size",
+        "backToPreviousView": "Return to previous view",
+        "unreachable": "Unreachable",
+        "pending": "Pending",
+        "hypothesesLedger": "Hypothesis ledger (Hypotheses)",
+        "capabilitiesLedger": "Capability ledger (Capabilities)",
+        "discoveryGateArtifacts": "5-D routing discovery artifacts (Discovery Gate)",
+        "plannerNote": "The planner and execution steps produce hypothesis, capability, or route enumeration artifacts, shown here.",
+        "freeCanvas": "Free canvas",
+        "closeDetails": "Close details",
+        "auto": "Automatic",
+        "manual": "Manual",
+        "clear": "Clear",
+        "verifiedHeld": "Verified as holding",
+        "pendingVerification": "Pending verification"
+    },
+    "attackChain": {
+        "regenerate": "Regenerate attack chain",
+        "regenerated": "Attack chain regenerated"
     }
 }

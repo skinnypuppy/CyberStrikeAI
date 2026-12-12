@@ -192,7 +192,7 @@ export default function FactGraphPanel({
                     onChange={event => { setSelectedId(''); setLocate(null); setView(event.target.value); }}>
                     <option value="path">{t('projects.graphViewPath', null, '攻击路径')}</option>
                     <option value="full">{t('projects.graphViewFull', null, '完整关系')}</option>
-                    <option value="canvas">自由画布</option>
+                    <option value="canvas">{t('ui.freeCanvas')}</option>
                 </select>
                 <GraphSearch nodes={nodes} onSelect={id => {
                     openNode(id);
@@ -278,7 +278,7 @@ export default function FactGraphPanel({
                                 <div className="project-detail-stack">
                                     <div>
                                         <Text strong>{nodeTitle(selected)}</Text>
-                                        {reading && <Button size="small" theme="borderless" onClick={() => openNode('')}>关闭详情</Button>}
+                                        {reading && <Button size="small" theme="borderless" onClick={() => openNode('')}>{t('ui.closeDetails')}</Button>}
                                         <code className="project-graph-node-key" dir="auto">{selected.fact_key || selected.id}</code>
                                         <div className="project-graph-side-tags">
                                             <Tag size="small" color="blue" type="light">{typeLabel(selected.type)}</Tag>

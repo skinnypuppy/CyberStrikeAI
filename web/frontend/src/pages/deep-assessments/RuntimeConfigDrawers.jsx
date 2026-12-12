@@ -118,7 +118,7 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
             maskClosable={!saving}
             footer={(
                 <div className="assessment-form-actions">
-                    <Button onClick={onCancel} disabled={saving}>取消</Button>
+                    <Button onClick={onCancel} disabled={saving}>{t('ui.cancel')}</Button>
                     <Button htmlType="submit" form={formId} theme="solid" type="primary" loading={saving} disabled={saving || loading}>
                         保存并立即生效
                     </Button>
@@ -276,7 +276,7 @@ export function ReopenAssessmentDrawer({ visible, task, onCancel, onSaved }) {
             maskClosable={!saving}
             footer={(
                 <div className="assessment-form-actions">
-                    <Button onClick={onCancel} disabled={saving}>取消</Button>
+                    <Button onClick={onCancel} disabled={saving}>{t('ui.cancel')}</Button>
                     <Button htmlType="submit" form={formId} theme="solid" type="primary" loading={saving}>
                         重开测评
                     </Button>
