@@ -4,6 +4,7 @@ CREATE TABLE assets (
     id TEXT PRIMARY KEY,
     dedup_key TEXT NOT NULL UNIQUE,
     project_id TEXT,
+    manually_unbound INTEGER NOT NULL DEFAULT 0,
     host TEXT NOT NULL DEFAULT '',
     ip TEXT NOT NULL DEFAULT '',
     port INTEGER NOT NULL DEFAULT 0,
@@ -36,6 +37,14 @@ CREATE TABLE assets (
     last_scan_queue_id TEXT NOT NULL DEFAULT '',
     last_scan_task_id TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS asset_suppressions (
+    scope_project_id TEXT NOT NULL DEFAULT '',
+    dedup_key TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT 'deleted',
+    updated_at DATETIME NOT NULL,
+    PRIMARY KEY (scope_project_id, dedup_key)
 );
 
 CREATE TABLE attack_chain_edges (
