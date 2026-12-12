@@ -1,0 +1,1 @@
+function e(e,t){return t&&e(`roleNames.${t}`,null,t)}function t(e,t){return t?e(`roleDescriptions.${t}`,null,``):``}export{e as n,t};
