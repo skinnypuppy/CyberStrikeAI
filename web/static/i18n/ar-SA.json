@@ -4514,7 +4514,12 @@
     "robotAlerts": {
         "expires": "تنتهي الصلاحية في {{time}}",
         "instructions": "أرسل «bind {{code}}» إلى روبوت التنبيهات.",
-        "unbind": "إلغاء ربط الحساب"
+        "unbind": "إلغاء ربط الحساب",
+        "bindRobotAccount": "ربط حساب الروبوت",
+        "bindingAlertsOnly": "تلقائيًا فقط التنبيهات",
+        "bindingFullPermissions": "الصلاحيات الكاملة",
+        "codeAlertsOnly": "تلقائيًا فقط تنبيهات الثغرات",
+        "codeFullPermissions": "وراثة صلاحيات مستخدم RBAC الحالي"
     },
     "roleDescriptions": {
         "API安全测试": "خبير اختبار أمان API؛ الكشف عن أمان واجهات API",

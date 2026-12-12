@@ -5317,7 +5317,12 @@
     "robotAlerts": {
         "expires": "Действует до {{time}}",
         "instructions": "Отправьте «bind {{code}}» боту для получения уведомлений.",
-        "unbind": "Отвязать аккаунт"
+        "unbind": "Отвязать аккаунт",
+        "bindRobotAccount": "Привязать аккаунт робота",
+        "bindingAlertsOnly": "Только получать оповещения",
+        "bindingFullPermissions": "Полные права",
+        "codeAlertsOnly": "Только получать оповещения об уязвимостях",
+        "codeFullPermissions": "Наследовать права текущего пользователя RBAC"
     },
     "roleDescriptions": {
         "API安全测试": "Эксперт по тестированию безопасности API; проверка безопасности API-интерфейсов",

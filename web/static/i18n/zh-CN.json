@@ -5352,7 +5352,12 @@
     "robotAlerts": {
         "expires": "有效期至 {{time}}",
         "instructions": "在接收提醒的机器人中发送「绑定 {{code}}」。",
-        "unbind": "解除绑定"
+        "unbind": "解除绑定",
+        "bindRobotAccount": "绑定机器人账号",
+        "bindingAlertsOnly": "仅接收提醒",
+        "bindingFullPermissions": "完整权限",
+        "codeAlertsOnly": "仅接收漏洞提醒",
+        "codeFullPermissions": "继承当前用户 RBAC 权限"
     },
     "roleDescriptions": {
         "API安全测试": "API安全测试专家，专注于API接口安全检测",

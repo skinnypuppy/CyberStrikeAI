@@ -67,16 +67,16 @@ export default function RobotAlerts() {
         {(bindings.data?.bindings || []).map(binding => <Space key={binding.id} wrap>
             <Typography.Text>{binding.platform} · {binding.external_user_hint}</Typography.Text>
             <Tag size="small" color={binding.alerts_only ? 'amber' : 'blue'}>
-                {binding.alerts_only ? '仅接收提醒' : '完整权限'}
+                {binding.alerts_only ? t('robotAlerts.bindingAlertsOnly') : t('robotAlerts.bindingFullPermissions')}
             </Tag>
             <Button size="small" onClick={() => unbind(binding)}>{t('robotAlerts.unbind')}</Button>
         </Space>)}
         <Space wrap>
             <Button disabled={busy} onClick={() => issueCode(true)}>
-                {t('vulnerabilityPage.alertBindAction', null, '绑定接收账号')}
+                {t('vulnerabilityPage.alertBindAction')}
             </Button>
             <Button type="primary" disabled={busy} onClick={() => issueCode(false)}>
-                绑定机器人账号
+                {t('robotAlerts.bindRobotAccount')}
             </Button>
         </Space>
         {code && <div>
@@ -84,7 +84,7 @@ export default function RobotAlerts() {
             <Space wrap>
                 <CopyButton text={code.code} />
                 <Tag size="small" color={code.alertsOnly ? 'amber' : 'blue'}>
-                    {code.alertsOnly ? '仅接收漏洞提醒' : '继承当前用户 RBAC 权限'}
+                    {code.alertsOnly ? t('robotAlerts.codeAlertsOnly') : t('robotAlerts.codeFullPermissions')}
                 </Tag>
             </Space>
             <div>
