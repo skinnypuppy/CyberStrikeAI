@@ -230,7 +230,7 @@ function UserMenu({ navigate }) {
                         { node: 'title', name: user?.display_name || user?.username || 'admin' },
                         {
                             node: 'item',
-                            name: t('auth.changePassword', null, '修改密码'),
+                            name: t('auth.changePassword'),
                             icon: <IconKey />,
                             onClick: () => setPasswordOpen(true)
                         },
@@ -241,7 +241,7 @@ function UserMenu({ navigate }) {
                         },
                         {
                             node: 'item',
-                            name: t('auth.refreshSession', null, '刷新会话权限'),
+                            name: t('auth.refreshSession'),
                             onClick: () => refresh().then(() => toastSuccess(t('auth.sessionRefreshed', null, '会话已刷新'))).catch(error => toastError(error))
                         },
                         { node: 'divider' },
@@ -262,7 +262,7 @@ function UserMenu({ navigate }) {
                 {alertsOpen && <RobotAlerts />}
             </SideSheet>
             <Drawer
-                title={t('auth.changePassword', null, '修改密码')}
+                title={t('auth.changePassword')}
                 visible={passwordOpen}
                 onCancel={() => setPasswordOpen(false)}
                 formId={passwordFormId}
